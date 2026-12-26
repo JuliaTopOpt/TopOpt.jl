@@ -568,22 +568,31 @@ window.Quarto = {
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#finite-strain-kinematics-and-hyperelasticity" id="toc-finite-strain-kinematics-and-hyperelasticity" class="nav-link active" data-scroll-target="#finite-strain-kinematics-and-hyperelasticity"><span class="header-section-number">28.1</span> Finite-strain kinematics and hyperelasticity</a></li>
-  <li><a href="#newton-continuation-residuals-and-tangents" id="toc-newton-continuation-residuals-and-tangents" class="nav-link" data-scroll-target="#newton-continuation-residuals-and-tangents"><span class="header-section-number">28.2</span> Newton continuation, residuals, and tangents</a></li>
-  <li><a href="#nand-sensitivities-and-compliant-mechanisms" id="toc-nand-sensitivities-and-compliant-mechanisms" class="nav-link" data-scroll-target="#nand-sensitivities-and-compliant-mechanisms"><span class="header-section-number">28.3</span> NAND sensitivities and compliant mechanisms</a>
+  <li><a href="#sec-nl-from-linear" id="toc-sec-nl-from-linear" class="nav-link active" data-scroll-target="#sec-nl-from-linear"><span class="header-section-number">28.1</span> From linear to nonlinear FEA</a>
   <ul class="collapse">
-  <li><a href="#structural-response-functions" id="toc-structural-response-functions" class="nav-link" data-scroll-target="#structural-response-functions"><span class="header-section-number">28.3.1</span> Structural response functions</a></li>
+  <li><a href="#two-configurations-and-the-deformation-gradient" id="toc-two-configurations-and-the-deformation-gradient" class="nav-link" data-scroll-target="#two-configurations-and-the-deformation-gradient"><span class="header-section-number">28.1.1</span> Two configurations and the deformation gradient</a></li>
+  <li><a href="#stress-measures" id="toc-stress-measures" class="nav-link" data-scroll-target="#stress-measures"><span class="header-section-number">28.1.2</span> Stress measures</a></li>
+  <li><a href="#hyperelastic-materials" id="toc-hyperelastic-materials" class="nav-link" data-scroll-target="#hyperelastic-materials"><span class="header-section-number">28.1.3</span> Hyperelastic materials</a></li>
+  <li><a href="#the-residual-the-tangent-and-newtons-method" id="toc-the-residual-the-tangent-and-newtons-method" class="nav-link" data-scroll-target="#the-residual-the-tangent-and-newtons-method"><span class="header-section-number">28.1.4</span> The residual, the tangent, and Newton’s method</a></li>
+  <li><a href="#sec-nl-path-limit" id="toc-sec-nl-path-limit" class="nav-link" data-scroll-target="#sec-nl-path-limit"><span class="header-section-number">28.1.5</span> Load steps, limit points, and snap-through</a></li>
+  <li><a href="#the-whole-solve" id="toc-the-whole-solve" class="nav-link" data-scroll-target="#the-whole-solve"><span class="header-section-number">28.1.6</span> The whole solve</a></li>
   </ul></li>
-  <li><a href="#sand-for-nonlinear-equilibrium" id="toc-sand-for-nonlinear-equilibrium" class="nav-link" data-scroll-target="#sand-for-nonlinear-equilibrium"><span class="header-section-number">28.4</span> SAND for nonlinear equilibrium</a></li>
-  <li><a href="#nonlinear-stability-at-the-target-equilibrium" id="toc-nonlinear-stability-at-the-target-equilibrium" class="nav-link" data-scroll-target="#nonlinear-stability-at-the-target-equilibrium"><span class="header-section-number">28.5</span> Nonlinear stability at the target equilibrium</a>
+  <li><a href="#finite-strain-kinematics-and-hyperelasticity" id="toc-finite-strain-kinematics-and-hyperelasticity" class="nav-link" data-scroll-target="#finite-strain-kinematics-and-hyperelasticity"><span class="header-section-number">28.2</span> Finite-strain kinematics and hyperelasticity</a></li>
+  <li><a href="#newton-continuation-residuals-and-tangents" id="toc-newton-continuation-residuals-and-tangents" class="nav-link" data-scroll-target="#newton-continuation-residuals-and-tangents"><span class="header-section-number">28.3</span> Newton continuation, residuals, and tangents</a></li>
+  <li><a href="#sec-nl-nand" id="toc-sec-nl-nand" class="nav-link" data-scroll-target="#sec-nl-nand"><span class="header-section-number">28.4</span> NAND sensitivities and compliant mechanisms</a>
   <ul class="collapse">
-  <li><a href="#sensitivities-of-aggregated-eigenvalues" id="toc-sensitivities-of-aggregated-eigenvalues" class="nav-link" data-scroll-target="#sensitivities-of-aggregated-eigenvalues"><span class="header-section-number">28.5.1</span> Sensitivities of aggregated eigenvalues</a></li>
-  <li><a href="#spurious-low-density-modes-and-pseudo-mass-filtering" id="toc-spurious-low-density-modes-and-pseudo-mass-filtering" class="nav-link" data-scroll-target="#spurious-low-density-modes-and-pseudo-mass-filtering"><span class="header-section-number">28.5.2</span> Spurious low-density modes and pseudo-mass filtering</a></li>
+  <li><a href="#structural-response-functions" id="toc-structural-response-functions" class="nav-link" data-scroll-target="#structural-response-functions"><span class="header-section-number">28.4.1</span> Structural response functions</a></li>
   </ul></li>
-  <li><a href="#truss-member-buckling-and-critical-load-continuation" id="toc-truss-member-buckling-and-critical-load-continuation" class="nav-link" data-scroll-target="#truss-member-buckling-and-critical-load-continuation"><span class="header-section-number">28.6</span> Truss member buckling and critical-load continuation</a></li>
-  <li><a href="#implementation-map-and-verification" id="toc-implementation-map-and-verification" class="nav-link" data-scroll-target="#implementation-map-and-verification"><span class="header-section-number">28.7</span> Implementation map and verification</a></li>
-  <li><a href="#limitations-and-practical-notes" id="toc-limitations-and-practical-notes" class="nav-link" data-scroll-target="#limitations-and-practical-notes"><span class="header-section-number">28.8</span> Limitations and practical notes</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">28.9</span> Exercises</a></li>
+  <li><a href="#sand-for-nonlinear-equilibrium" id="toc-sand-for-nonlinear-equilibrium" class="nav-link" data-scroll-target="#sand-for-nonlinear-equilibrium"><span class="header-section-number">28.5</span> SAND for nonlinear equilibrium</a></li>
+  <li><a href="#sec-nl-stability" id="toc-sec-nl-stability" class="nav-link" data-scroll-target="#sec-nl-stability"><span class="header-section-number">28.6</span> Nonlinear stability at the target equilibrium</a>
+  <ul class="collapse">
+  <li><a href="#sensitivities-of-aggregated-eigenvalues" id="toc-sensitivities-of-aggregated-eigenvalues" class="nav-link" data-scroll-target="#sensitivities-of-aggregated-eigenvalues"><span class="header-section-number">28.6.1</span> Sensitivities of aggregated eigenvalues</a></li>
+  <li><a href="#spurious-low-density-modes-and-pseudo-mass-filtering" id="toc-spurious-low-density-modes-and-pseudo-mass-filtering" class="nav-link" data-scroll-target="#spurious-low-density-modes-and-pseudo-mass-filtering"><span class="header-section-number">28.6.2</span> Spurious low-density modes and pseudo-mass filtering</a></li>
+  </ul></li>
+  <li><a href="#truss-member-buckling-and-critical-load-continuation" id="toc-truss-member-buckling-and-critical-load-continuation" class="nav-link" data-scroll-target="#truss-member-buckling-and-critical-load-continuation"><span class="header-section-number">28.7</span> Truss member buckling and critical-load continuation</a></li>
+  <li><a href="#implementation-map-and-verification" id="toc-implementation-map-and-verification" class="nav-link" data-scroll-target="#implementation-map-and-verification"><span class="header-section-number">28.8</span> Implementation map and verification</a></li>
+  <li><a href="#limitations-and-practical-notes" id="toc-limitations-and-practical-notes" class="nav-link" data-scroll-target="#limitations-and-practical-notes"><span class="header-section-number">28.9</span> Limitations and practical notes</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">28.10</span> Exercises</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/nonlinear-mechanics.qmd" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></nav>
     </div>
@@ -615,10 +624,190 @@ window.Quarto = {
 <li><strong>Large-displacement mechanisms.</strong> A compliant mechanism transmits motion through elastic deformation rather than rigid joints, so its output motion depends on a geometrically nonlinear equilibrium path <span class="citation" data-cites="Sigmund1997 PedersenBuhlSigmund2001">(<a href="references.html#ref-Sigmund1997" role="doc-biblioref">Sigmund 1997</a>; <a href="references.html#ref-PedersenBuhlSigmund2001" role="doc-biblioref">Pedersen et al. 2001</a>)</span>.</li>
 <li><strong>Nonlinear stability.</strong> The tangent stiffness around a finite-deformation equilibrium can lose positive definiteness through a limit point or a bifurcation, and a compressive truss member can buckle locally even when the global nodal tangent is still positive definite <span class="citation" data-cites="Dunning2023 ZhangKhandelwalGuo2023 Li2017">(<a href="references.html#ref-Dunning2023" role="doc-biblioref">Dunning 2023</a>; <a href="references.html#ref-ZhangKhandelwalGuo2023" role="doc-biblioref">Zhang et al. 2023</a>; <a href="references.html#ref-Li2017" role="doc-biblioref">Li and Khandelwal 2017</a>)</span>.</li>
 </ul>
-<p>TopOpt.jl keeps the linear <code>GenericFEASolver</code> and its functions unchanged and adds a separate total-Lagrangian nonlinear solver and a composable set of differentiable functions on top of it. This chapter presents the formulation, the sensitivity equations, the NAND and SAND interfaces, and the stability constraints, and points to the executable tutorial.</p>
-<section id="finite-strain-kinematics-and-hyperelasticity" class="level2" data-number="28.1">
-<h2 data-number="28.1" class="anchored" data-anchor-id="finite-strain-kinematics-and-hyperelasticity"><span class="header-section-number">28.1</span> Finite-strain kinematics and hyperelasticity</h2>
-<p>Let <span class="math inline">\(\Omega_0\)</span> be the reference configuration with coordinates <span class="math inline">\(X\)</span>, and let <span class="math inline">\(u(X)\)</span> be the displacement from <span class="math inline">\(\Omega_0\)</span> to the deformed configuration with coordinates <span class="math inline">\(x=X+u(X)\)</span>. The deformation gradient is</p>
+<p>TopOpt.jl keeps the linear <code>GenericFEASolver</code> and its functions unchanged and adds a separate total-Lagrangian nonlinear solver and a composable set of differentiable functions on top of it. This chapter first explains what changes when FEA becomes nonlinear (<a href="#sec-nl-from-linear" class="quarto-xref"><span>Section 28.1</span></a>), then presents the formulation, the sensitivity equations, the NAND and SAND interfaces, and the stability constraints, and points to the executable tutorial.</p>
+<section id="sec-nl-from-linear" class="level2" data-number="28.1">
+<h2 data-number="28.1" class="anchored" data-anchor-id="sec-nl-from-linear"><span class="header-section-number">28.1</span> From linear to nonlinear FEA</h2>
+<p>The <a href="./fea.html">Finite-Element Analysis</a> chapter solves one linear system, <span class="math inline">\(Ku=f\)</span>. Behind that single solve are three simplifications:</p>
+<div id="tbl-linear-vs-nonlinear" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-linear-vs-nonlinear-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;28.1: What changes from linear to nonlinear finite-element analysis.
+</figcaption>
+<div aria-describedby="tbl-linear-vs-nonlinear-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>linear FEA</th>
+<th>nonlinear FEA</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>geometry</td>
+<td>equilibrium is written on the undeformed body; strain is <span class="math inline">\(\varepsilon=\tfrac12(\nabla u+\nabla u^{\mathsf T})\)</span></td>
+<td>equilibrium is written on the deformed body (pulled back to the reference body); strain is <span class="math inline">\(E=\tfrac12(F^{\mathsf T}F-I)\)</span></td>
+</tr>
+<tr class="even">
+<td>material</td>
+<td><span class="math inline">\(\sigma=C:\varepsilon\)</span>, one constant matrix</td>
+<td>stress is a nonlinear function of the deformation, <span class="math inline">\(P=\partial W/\partial F\)</span></td>
+</tr>
+<tr class="odd">
+<td>solution</td>
+<td><span class="math inline">\(K u = f\)</span>: one factorization and one solve</td>
+<td><span class="math inline">\(R(u)=f_{\text{int}}(u)-\lambda f_{\text{ext}}=0\)</span>: Newton iterations inside load steps</td>
+</tr>
+<tr class="even">
+<td>stiffness</td>
+<td><span class="math inline">\(K\)</span>, independent of <span class="math inline">\(u\)</span></td>
+<td>tangent <span class="math inline">\(K_T(u)=\partial R/\partial u\)</span>, recomputed every iteration</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>This section explains each row with a small example computed with TopOpt.jl. The rest of the chapter then states the general formulation and its sensitivities.</p>
+<section id="two-configurations-and-the-deformation-gradient" class="level3" data-number="28.1.1">
+<h3 data-number="28.1.1" class="anchored" data-anchor-id="two-configurations-and-the-deformation-gradient"><span class="header-section-number">28.1.1</span> Two configurations and the deformation gradient</h3>
+<p>A nonlinear analysis keeps track of two shapes of the body (<a href="#fig-nl-configurations" class="quarto-xref">Figure&nbsp;<span>28.1</span></a>). The <strong>reference configuration</strong> <span class="math inline">\(\Omega_0\)</span> is the body before loading, with material coordinates <span class="math inline">\(X\)</span>. The <strong>deformed configuration</strong> <span class="math inline">\(\Omega\)</span> is the body under load, where the point that started at <span class="math inline">\(X\)</span> now sits at <span class="math inline">\(x=X+u(X)\)</span>. A short material fibre <span class="math inline">\(dX\)</span> is carried to <span class="math inline">\(dx=F\,dX\)</span>, where</p>
+<p><span class="math display">\[
+F=\frac{\partial x}{\partial X}=I+\nabla_X u
+\]</span></p>
+<p>is the <strong>deformation gradient</strong>. Its determinant <span class="math inline">\(J=\det F\)</span> is the local volume ratio, and <span class="math inline">\(J&gt;0\)</span> means the material has not been turned inside out. Every <span class="math inline">\(F\)</span> splits into a stretch followed by a rotation, <span class="math inline">\(F=RU\)</span>, with <span class="math inline">\(U\)</span> symmetric and <span class="math inline">\(R\)</span> a rotation (the polar decomposition). A useful strain measure must depend only on the stretch <span class="math inline">\(U\)</span>, because rotating a body rigidly does not deform it. The <strong>right Cauchy–Green tensor</strong> <span class="math inline">\(C=F^{\mathsf T}F=U^2\)</span> does this: <span class="math inline">\(R\)</span> drops out because <span class="math inline">\(R^{\mathsf T}R=I\)</span>. The <strong>Green–Lagrange strain</strong></p>
+<p><span class="math display">\[
+E=\tfrac12\,(C-I)=\tfrac12\bigl(\nabla u+\nabla u^{\mathsf T}+\nabla u^{\mathsf T}\nabla u\bigr)
+\]</span></p>
+<p>is zero for any rigid motion. The last form shows how linear elasticity arises: drop the quadratic term <span class="math inline">\(\nabla u^{\mathsf T}\nabla u\)</span> and <span class="math inline">\(E\)</span> becomes the small strain <span class="math inline">\(\varepsilon\)</span>. The quadratic term is negligible only when all displacement gradients are small, and this includes rotations. A rotation of 10° gives a quadratic term of about <span class="math inline">\(\theta^2/2\approx 1.5\%\)</span>, far larger than the strains of a stiff metal part.</p>
+<div id="fig-nl-configurations" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-nl-configurations-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/nonlinear-mechanics/nl_configurations.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-nl-configurations-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;28.1: Reference and deformed configurations (schematic). Left: the deformation gradient <span class="math inline">\(F\)</span> maps a fibre <span class="math inline">\(dX\)</span> of the reference body to <span class="math inline">\(dx=F\,dX\)</span> in the deformed body. Right: every <span class="math inline">\(F\)</span> is a stretch <span class="math inline">\(U\)</span> followed by a rigid rotation <span class="math inline">\(R\)</span>. The tensors <span class="math inline">\(C=F^{\mathsf T}F\)</span> and <span class="math inline">\(E=\tfrac12(C-I)\)</span> see only <span class="math inline">\(U\)</span>; the small-strain tensor <span class="math inline">\(\tfrac12(\nabla u+\nabla u^{\mathsf T})\)</span> also responds to <span class="math inline">\(R\)</span>.
+</figcaption>
+</figure>
+</div>
+<p><a href="#fig-nl-rotation" class="quarto-xref">Figure&nbsp;<span>28.2</span></a> makes this concrete. A block is stretched by 10% and then rotated rigidly. Its state of stress cannot depend on the rotation, and the Green–Lagrange strain <span class="math inline">\(E_{11}=0.105\)</span> indeed stays fixed. The small strain <span class="math inline">\(\varepsilon_{11}\)</span> falls from <span class="math inline">\(0.10\)</span> to <span class="math inline">\(-1.0\)</span> at 90°, so a linear analysis of the same block reports a stress <span class="math inline">\(\sigma_{11}\)</span> that goes from <span class="math inline">\(0.135\)</span> to <span class="math inline">\(-1.92\)</span>: a large compression in a body that is in fact stretched.</p>
+<div id="fig-nl-rotation" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-nl-rotation-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/nonlinear-mechanics/nl_rotation.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-nl-rotation-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;28.2: Strain under a rigid rotation, with stresses computed with TopOpt.jl. A block is stretched by 10% along its axis and then rotated by <span class="math inline">\(\theta\)</span> (left). Right: the Green–Lagrange strain <span class="math inline">\(E_{11}=0.105\)</span> and the second Piola–Kirchhoff stress <span class="math inline">\(S_{11}=0.141\)</span> of TopOpt.jl’s St.&nbsp;Venant–Kirchhoff model do not change with <span class="math inline">\(\theta\)</span>. The small strain <span class="math inline">\(\varepsilon_{11}\)</span> and the linear stress <span class="math inline">\(\sigma_{11}=(C:\varepsilon)_{11}\)</span> change with <span class="math inline">\(\theta\)</span> and reach <span class="math inline">\(-1.0\)</span> and <span class="math inline">\(-1.92\)</span> at 90°. The takeaway: the linear strain mistakes rotation for deformation, so linear FEA is wrong whenever parts of the structure rotate noticeably, even if the material is only slightly strained.
+</figcaption>
+</figure>
+</div>
+<p>The same error shows up in a structure. <a href="#fig-nl-cantilever" class="quarto-xref">Figure&nbsp;<span>28.3</span></a> loads a slender plane-stress cantilever (<span class="math inline">\(10\times2\)</span>) at its tip. In a linear analysis every point moves straight down, so the beam appears to stretch along its arc. In the nonlinear analysis the tip also moves inward, by 1.47, and as the beam rotates part of the load is carried in tension, which stiffens it. At the largest load the linear tip deflection is <span class="math inline">\(6.12\)</span> and the nonlinear one <span class="math inline">\(4.79\)</span> (22% less). The two agree to within 2% up to a deflection of about 15% of the length.</p>
+<div id="fig-nl-cantilever" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-nl-cantilever-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/nonlinear-mechanics/nl_cantilever.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-nl-cantilever-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;28.3: Linear versus geometrically nonlinear analysis of a cantilever, computed with TopOpt.jl (<code>FEASolver</code> and <code>NonlinearFEASolver</code> with the St.&nbsp;Venant–Kirchhoff model, plane stress, <span class="math inline">\(40\times8\)</span> elements). Left: deformed meshes at the largest load, drawn to scale. Right: tip deflection against load; the nonlinear curve (dots: load levels, each solved by Newton from the previous solution) bends away from the straight linear line. Differences: 0.8% at a deflection of 9% of the length, 2.1% at 15%, 7.5% at 31%, and 22% at the largest load. The takeaway: once deflections reach about a tenth of the length, a linear analysis misjudges both the size and the shape of the response.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="stress-measures" class="level3" data-number="28.1.2">
+<h3 data-number="28.1.2" class="anchored" data-anchor-id="stress-measures"><span class="header-section-number">28.1.2</span> Stress measures</h3>
+<p>Force per unit area depends on which area is meant, and at large deformation the reference and deformed areas differ. Three stress tensors are in common use:</p>
+<ul>
+<li>the <strong>Cauchy stress</strong> <span class="math inline">\(\sigma\)</span>: force per unit <em>deformed</em> area, the “true” stress used for strength and yield criteria;</li>
+<li>the <strong>first Piola–Kirchhoff stress</strong> <span class="math inline">\(P=J\,\sigma F^{-\mathsf T}\)</span>: force per unit <em>reference</em> area. It is not symmetric, but it is what the residual integrates over the reference body;</li>
+<li>the <strong>second Piola–Kirchhoff stress</strong> <span class="math inline">\(S=F^{-1}P\)</span>: symmetric, unchanged by a rigid rotation, and paired with <span class="math inline">\(E\)</span> in the strain energy.</li>
+</ul>
+<p>For small deformation all three coincide with the linear stress. TopOpt.jl returns any of them through <code>stress_measure(model, F; measure)</code>.</p>
+</section>
+<section id="hyperelastic-materials" class="level3" data-number="28.1.3">
+<h3 data-number="28.1.3" class="anchored" data-anchor-id="hyperelastic-materials"><span class="header-section-number">28.1.3</span> Hyperelastic materials</h3>
+<p>A hyperelastic material is described by a strain-energy density <span class="math inline">\(W(F)\)</span>. Every stress then follows by differentiation, <span class="math inline">\(P=\partial W/\partial F\)</span>, and the material tangent is <span class="math inline">\(\partial^2W/\partial F^2\)</span>. The simplest choice is the <strong>St.&nbsp;Venant–Kirchhoff</strong> model, which is the linear law written in the rotation-free measures,</p>
+<p><span class="math display">\[
+S=\lambda\,\operatorname{tr}(E)\,I+2\mu E .
+\]</span></p>
+<p>It is exact for large rotations with small strains, which is the typical situation in beams, trusses, and compliant mechanisms, and it is TopOpt.jl’s default. Under large compression it fails. <a href="#fig-nl-material-models" class="quarto-xref">Figure&nbsp;<span>28.4</span></a> shows that its nominal stress peaks at a stretch of 0.58 and then falls back to zero, so a strongly compressed element offers no resistance and can collapse. The neo-Hookean and Mooney–Rivlin models grow without bound as <span class="math inline">\(J\to0\)</span>. All models share the same slope at <span class="math inline">\(\lambda=1\)</span>, which is set by the small-strain moduli.</p>
+<div id="fig-nl-material-models" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-nl-material-models-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/nonlinear-mechanics/nl_material_models.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-nl-material-models-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;28.4: Hyperelastic models in uniaxial strain <span class="math inline">\(F=\operatorname{diag}(\lambda,1,1)\)</span>, computed with TopOpt.jl’s <code>first_piola_stress</code>, with the same small-strain moduli (<span class="math inline">\(E=1\)</span>, <span class="math inline">\(\nu=0.3\)</span>). All four curves are tangent at <span class="math inline">\(\lambda=1\)</span>. St.&nbsp;Venant–Kirchhoff stiffens in tension and softens in compression, with a peak of <span class="math inline">\(-0.26\)</span> at <span class="math inline">\(\lambda=0.58\)</span>. Neo-Hookean and Mooney–Rivlin stay close to linear elasticity in moderate tension and stiffen sharply in compression. The takeaway: at strains of a few percent the model hardly matters; beyond that, choose it for the strain range expected, and avoid St.&nbsp;Venant–Kirchhoff when elements may be strongly compressed.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="the-residual-the-tangent-and-newtons-method" class="level3" data-number="28.1.4">
+<h3 data-number="28.1.4" class="anchored" data-anchor-id="the-residual-the-tangent-and-newtons-method"><span class="header-section-number">28.1.4</span> The residual, the tangent, and Newton’s method</h3>
+<p>Virtual work on the reference body gives the discrete equilibrium equation</p>
+<p><span class="math display">\[
+R(u)=\underbrace{\sum_e \int_{\Omega_{0,e}} P(F)\,:\,\nabla_X N\,d\Omega_0}_{f_{\text{int}}(u)}-\lambda f_{\text{ext}}=0 ,
+\]</span></p>
+<p>where the load factor <span class="math inline">\(\lambda\)</span> scales the applied loads and <span class="math inline">\(f_{\text{int}}\)</span> is the vector of internal forces. In linear FEA <span class="math inline">\(f_{\text{int}}=Ku\)</span> exactly, so <span class="math inline">\(R(u)=Ku-f\)</span> is a straight line and one solve gives the answer. Here <span class="math inline">\(R\)</span> is curved, and <strong>Newton’s method</strong> replaces it by its tangent at the current guess:</p>
+<p><span class="math display">\[
+K_T(u^k)\,\Delta u=-R(u^k),\qquad u^{k+1}=u^k+\Delta u,
+\qquad K_T=\frac{\partial R}{\partial u} .
+\]</span></p>
+<p>The <strong>tangent stiffness</strong> <span class="math inline">\(K_T\)</span> has two parts. The <em>material</em> part comes from the material tangent and reduces to the linear <span class="math inline">\(K\)</span> at <span class="math inline">\(u=0\)</span>. The <em>geometric</em> (initial-stress) part is proportional to the current stresses. Tension adds stiffness and compression removes it; this is the source of buckling in <a href="#sec-nl-path-limit" class="quarto-xref"><span>Section 28.1.5</span></a> and in the <a href="./08-buckling.html">Buckling</a> chapter. When <span class="math inline">\(K_T\)</span> is the exact derivative of <span class="math inline">\(R\)</span> (the <em>consistent</em> tangent), Newton converges <strong>quadratically</strong> near the solution: the number of correct digits roughly doubles with each iteration. <a href="#fig-nl-newton" class="quarto-xref">Figure&nbsp;<span>28.5</span></a> shows this on a one-unknown problem.</p>
+<div id="fig-nl-newton" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-nl-newton-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/nonlinear-mechanics/nl_newton.mp4"></video></div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-nl-newton-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;28.5: <strong>Newton’s method on a real residual (animation, computed with TopOpt.jl).</strong> The residual of the two-bar truss of <a href="#fig-nl-truss-path" class="quarto-xref">Figure&nbsp;<span>28.6</span></a> at 60% of its limit load, as a function of the apex deflection (blue), evaluated by TopOpt.jl’s nonlinear solver. From <span class="math inline">\(v=0\)</span> each iteration follows the tangent line (orange) to zero. The residual drops as <span class="math inline">\(5.5\cdot10^{-3}\to9.1\cdot10^{-4}\to5.1\cdot10^{-5}\to1.9\cdot10^{-7}\to2.9\cdot10^{-12}\)</span>. The takeaway: with the consistent tangent, a handful of iterations reaches machine precision once the guess is close.
+</figcaption>
+</figure>
+</div>
+<p>Far from the solution a full Newton step can overshoot. TopOpt.jl therefore scales the step, <span class="math inline">\(u^{k+1}=u^k+\alpha\Delta u\)</span>, and accepts it only when the residual norm decreases (a <em>line search</em>).</p>
+</section>
+<section id="sec-nl-path-limit" class="level3" data-number="28.1.5">
+<h3 data-number="28.1.5" class="anchored" data-anchor-id="sec-nl-path-limit"><span class="header-section-number">28.1.5</span> Load steps, limit points, and snap-through</h3>
+<p>Newton needs a starting point close to the answer. The solver supplies one by <strong>load stepping</strong>: it applies the load in increments, <span class="math inline">\(\lambda=\Delta\lambda, 2\Delta\lambda,\dots,1\)</span>, and starts each step from the previous equilibrium. The sequence of equilibria <span class="math inline">\((u,\lambda)\)</span> traces the <strong>equilibrium path</strong>. <a href="#fig-nl-truss-path" class="quarto-xref">Figure&nbsp;<span>28.6</span></a> shows the path of the classic shallow two-bar truss under a downward apex load. Its stiffness drops as the bars flatten and lose their inclination. At the <strong>limit point</strong> (<span class="math inline">\(\lambda=0.913\)</span>, <span class="math inline">\(v=0.42h\)</span>) the path turns: <span class="math inline">\(K_T\)</span> is singular, and beyond that point no equilibrium with a larger load exists nearby. The dots are TopOpt.jl’s load steps. They converge up to the limit point, where the last step needs 9 Newton iterations instead of 3. The next step fails, and the solver stops with an error rather than returning a state that is not in equilibrium. A real structure under a fixed load <em>snaps through</em> to the distant stable branch (<span class="math inline">\(v\approx2.16h\)</span>). Following the descending, unstable part of the path requires controlling a displacement instead of the load, or arc-length continuation; TopOpt.jl does not implement either, so designs are analysed below their first limit point. The stability constraints of <a href="#sec-nl-stability" class="quarto-xref"><span>Section 28.6</span></a> keep an optimized design away from such points.</p>
+<div id="fig-nl-truss-path" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-nl-truss-path-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/nonlinear-mechanics/nl_truss_path.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-nl-truss-path-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;28.6: Equilibrium path of a shallow two-bar truss (half-span 1, rise <span class="math inline">\(h=0.3\)</span>, <span class="math inline">\(EA=1\)</span>), from TopOpt.jl’s residual and tangent. Left: the truss at the start, at the limit point, and after snap-through. Right: the load factor against the apex deflection. Black dots are the converged steps of TopOpt.jl’s load-controlled <code>NonlinearFEASolver</code>. They stop at the limit point (<span class="math inline">\(\lambda=0.913\)</span>), where <span class="math inline">\(K_T\)</span> is singular; the next load step has no nearby equilibrium. The takeaway: load control can follow a path only while it rises. Past a limit point the structure jumps, and an analysis must either stop or switch to displacement or arc-length control.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="the-whole-solve" class="level3" data-number="28.1.6">
+<h3 data-number="28.1.6" class="anchored" data-anchor-id="the-whole-solve"><span class="header-section-number">28.1.6</span> The whole solve</h3>
+<p><a href="#fig-nl-solve-loop" class="quarto-xref">Figure&nbsp;<span>28.7</span></a> assembles these pieces. Each load step runs Newton iterations. Each iteration loops over the elements, evaluates <span class="math inline">\(F\)</span>, the stress and the material tangent at every quadrature point, and assembles <span class="math inline">\(R\)</span> and <span class="math inline">\(K_T\)</span>. It then solves one linear system and updates <span class="math inline">\(u\)</span>. A step that does not converge is rolled back and retried with half the load increment, and <code>solver.history</code> records the accepted steps.</p>
+<div id="fig-nl-solve-loop" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-nl-solve-loop-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/nonlinear-mechanics/nl_solve_loop.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-nl-solve-loop-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;28.7: The nested loops of a nonlinear solve in TopOpt.jl (schematic). Load steps (purple) contain Newton iterations (blue), and each iteration contains an element loop (teal) that evaluates the deformation gradient, the stress and the material tangent at every quadrature point. Each iteration solves one linear system with the tangent <span class="math inline">\(K_T\)</span>. A diverging step is rolled back and retried with half the load increment.
+</figcaption>
+</figure>
+</div>
+<p>Three consequences matter for topology optimization:</p>
+<ul>
+<li><strong>Cost.</strong> One design evaluation costs (load steps) × (Newton iterations) linear solves instead of one, often 10–50 times the linear cost.</li>
+<li><strong>Gradients are still cheap.</strong> At the converged state the adjoint needs one more solve with <span class="math inline">\(K_T^{\mathsf T}\)</span>, whatever the number of iterations, because it differentiates the equilibrium equation and not the Newton loop (<a href="#sec-nl-nand" class="quarto-xref"><span>Section 28.4</span></a>).</li>
+<li><strong>Void elements are a hazard.</strong> Nearly empty elements are so soft that they can be distorted until <span class="math inline">\(J\le0\)</span>, which stalls Newton. The strain-energy interpolation described below treats them with the linear model.</li>
+</ul>
+</section>
+</section>
+<section id="finite-strain-kinematics-and-hyperelasticity" class="level2" data-number="28.2">
+<h2 data-number="28.2" class="anchored" data-anchor-id="finite-strain-kinematics-and-hyperelasticity"><span class="header-section-number">28.2</span> Finite-strain kinematics and hyperelasticity</h2>
+<p>This section states the general formulation that TopOpt.jl implements. Let <span class="math inline">\(\Omega_0\)</span> be the reference configuration with coordinates <span class="math inline">\(X\)</span>, and let <span class="math inline">\(u(X)\)</span> be the displacement from <span class="math inline">\(\Omega_0\)</span> to the deformed configuration with coordinates <span class="math inline">\(x=X+u(X)\)</span>. The deformation gradient is</p>
 <p><span class="math display">\[
 F(X) = \frac{\partial x}{\partial X} = I + \nabla_X u .
 \]</span></p>
@@ -663,8 +852,8 @@ K_T(x,u) = \frac{\partial R}{\partial u}.
 \]</span></p>
 <p>Here <span class="math inline">\(f_{\text{ext}}\)</span> contains point/distributed dead loads plus penalized body loads, and prescribed Dirichlet values are enforced by reducing to the free degrees of freedom. External dead loads are independent of material density; penalized body loads are the only load contribution that depends explicitly on the design.</p>
 </section>
-<section id="newton-continuation-residuals-and-tangents" class="level2" data-number="28.2">
-<h2 data-number="28.2" class="anchored" data-anchor-id="newton-continuation-residuals-and-tangents"><span class="header-section-number">28.2</span> Newton continuation, residuals, and tangents</h2>
+<section id="newton-continuation-residuals-and-tangents" class="level2" data-number="28.3">
+<h2 data-number="28.3" class="anchored" data-anchor-id="newton-continuation-residuals-and-tangents"><span class="header-section-number">28.3</span> Newton continuation, residuals, and tangents</h2>
 <p>At a fixed design <span class="math inline">\(x\)</span>, equilibrium is found by Newton iteration on the free DOFs:</p>
 <p><span class="math display">\[
 K_T(x,u^k)\,\Delta u = -R(x,u^k),
@@ -674,8 +863,8 @@ u^{k+1} = u^k + \alpha\,\Delta u .
 <p>The implementation uses a residual-norm line search and adaptive load stepping. A failed load step is rolled back and retried with a halved load increment, recording the accepted steps in <code>solver.history</code>; exhausting the cutback budget raises a descriptive error rather than returning a non-equilibrium state. The returned tangent is the consistent derivative of the discrete residual, not a separately approximated stiffness matrix.</p>
 <p>For SAND and stability sensitivity, the residual and tangent are also exposed as differentiable maps of both the design and the state: <code>ElementResidualFun</code>, <code>ElementTangentFun</code>, <code>AssembleResidualFun</code>, <code>AssembleTangentFun</code>, <code>NonlinearResidualFun</code>, and <code>NonlinearTangentFun</code>. Following the linear <code>ElementKFun</code>/<code>AssembleKFun</code> pattern, the element maps produce one small residual vector or tangent matrix per element and the assembly maps gather them onto the global DOFs. Reverse rules propagate a cotangent through the derivative with respect to the local displacement and the design. For the nonlinear tangent, the state derivative is the third derivative of the element potential; the implementation evaluates it locally by centered differences of the consistent element tangent. This keeps the SAND constraint differentiable at every design/state pair without differentiating through the Newton loop.</p>
 </section>
-<section id="nand-sensitivities-and-compliant-mechanisms" class="level2" data-number="28.3">
-<h2 data-number="28.3" class="anchored" data-anchor-id="nand-sensitivities-and-compliant-mechanisms"><span class="header-section-number">28.3</span> NAND sensitivities and compliant mechanisms</h2>
+<section id="sec-nl-nand" class="level2" data-number="28.4">
+<h2 data-number="28.4" class="anchored" data-anchor-id="sec-nl-nand"><span class="header-section-number">28.4</span> NAND sensitivities and compliant mechanisms</h2>
 <p>In a nested analysis-and-design (NAND) workflow, the equilibrium equation implicitly defines <span class="math inline">\(u^*(x)\)</span>. Differentiating <span class="math inline">\(R(x,u^*(x))=0\)</span> gives</p>
 <p><span class="math display">\[
 K_T\,\frac{\partial u^*}{\partial x_e}
@@ -696,8 +885,8 @@ K_T^{\mathsf T}\lambda_{\mathrm{adj}} = \frac{\partial J}{\partial u}
   \bigl(r_{0,e}-\lambda f_{\text{body},e}\bigr).
 \]</span></p>
 <p>This is the nonlinear counterpart of the linear adjoint formula in <a href="./04-sensitivities.html">Sensitivities</a>. <code>NonlinearComplianceFun</code> uses the external work <span class="math inline">\(J=f_{\text{ext}}^{\mathsf T}u^*\)</span> and <code>NonlinearDisplacementFun</code> exposes an arbitrary displacement cotangent; both cache the converged element states in an immutable solver snapshot so their pullbacks remain valid after another evaluation of the same solver. The small-strain limit reproduces the linear compliance and displacement gradient <span class="citation" data-cites="BuhlPetersenSigmund2000 BrunsTortorelli2001">(<a href="references.html#ref-BuhlPetersenSigmund2000" role="doc-biblioref">Buhl et al. 2000</a>; <a href="references.html#ref-BrunsTortorelli2001" role="doc-biblioref">Bruns and Tortorelli 2001</a>)</span>.</p>
-<section id="structural-response-functions" class="level3" data-number="28.3.1">
-<h3 data-number="28.3.1" class="anchored" data-anchor-id="structural-response-functions"><span class="header-section-number">28.3.1</span> Structural response functions</h3>
+<section id="structural-response-functions" class="level3" data-number="28.4.1">
+<h3 data-number="28.4.1" class="anchored" data-anchor-id="structural-response-functions"><span class="header-section-number">28.4.1</span> Structural response functions</h3>
 <p>The same equilibrium solve feeds four related but distinct differentiable maps from the design <span class="math inline">\(x\)</span> to a structural quantity:</p>
 <table class="caption-top table">
 <colgroup>
@@ -741,21 +930,21 @@ K_T^{\mathsf T}\lambda_{\mathrm{adj}} = \frac{\partial J}{\partial u}
 J(x) = \frac{\text{sign}}{\text{scale}}
        \sum_i w_i\,u_{\text{out},i}(x),
 \]</span></p>
-<p>with default <code>sign=-1</code> so minimization maximizes the output displacement. It accepts both linear and nonlinear solvers through <code>DisplacementFun</code> and composes the corresponding adjoint pullback, so the same objective works for small-deformation and large-displacement mechanism studies <span class="citation" data-cites="Sigmund1997 PedersenBuhlSigmund2001">(<a href="references.html#ref-Sigmund1997" role="doc-biblioref">Sigmund 1997</a>; <a href="references.html#ref-PedersenBuhlSigmund2001" role="doc-biblioref">Pedersen et al. 2001</a>)</span>. <a href="#fig-compliance-vs-compliant-mechanism" class="quarto-xref">Figure&nbsp;<span>28.1</span></a> contrasts the two objectives.</p>
+<p>with default <code>sign=-1</code> so minimization maximizes the output displacement. It accepts both linear and nonlinear solvers through <code>DisplacementFun</code> and composes the corresponding adjoint pullback, so the same objective works for small-deformation and large-displacement mechanism studies <span class="citation" data-cites="Sigmund1997 PedersenBuhlSigmund2001">(<a href="references.html#ref-Sigmund1997" role="doc-biblioref">Sigmund 1997</a>; <a href="references.html#ref-PedersenBuhlSigmund2001" role="doc-biblioref">Pedersen et al. 2001</a>)</span>. <a href="#fig-compliance-vs-compliant-mechanism" class="quarto-xref">Figure&nbsp;<span>28.8</span></a> contrasts the two objectives.</p>
 <div id="fig-compliance-vs-compliant-mechanism" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-compliance-vs-compliant-mechanism-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/nonlinear-mechanics/compliance_vs_compliant_mechanism.mp4"></video></div>
+<div class="quarto-video"><video id="video_shortcode_videojs_video2" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/nonlinear-mechanics/compliance_vs_compliant_mechanism.mp4"></video></div>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-compliance-vs-compliant-mechanism-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;28.1: <strong>Classical compliance versus a compliant mechanism (schematic animation).</strong> Left: minimizing compliance <span class="math inline">\(c=f^{\mathsf T}u\)</span> makes a cantilever stiff, with small tip motion along the load. Right: a flexure lever (a schematic displacement inverter) is loaded downward at its input while its output port moves up; the objective maximizes selected output displacement <span class="math inline">\(u_{\text{out}}\)</span> rather than minimizing compliance. Use the controls to pause or scrub; the loop holds the final frame before repeating.
+Figure&nbsp;28.8: <strong>Classical compliance versus a compliant mechanism (schematic animation).</strong> Left: minimizing compliance <span class="math inline">\(c=f^{\mathsf T}u\)</span> makes a cantilever stiff, with small tip motion along the load. Right: a flexure lever (a schematic displacement inverter) is loaded downward at its input while its output port moves up; the objective maximizes selected output displacement <span class="math inline">\(u_{\text{out}}\)</span> rather than minimizing compliance. Use the controls to pause or scrub; the loop holds the final frame before repeating.
 </figcaption>
 </figure>
 </div>
 </section>
 </section>
-<section id="sand-for-nonlinear-equilibrium" class="level2" data-number="28.4">
-<h2 data-number="28.4" class="anchored" data-anchor-id="sand-for-nonlinear-equilibrium"><span class="header-section-number">28.4</span> SAND for nonlinear equilibrium</h2>
+<section id="sand-for-nonlinear-equilibrium" class="level2" data-number="28.5">
+<h2 data-number="28.5" class="anchored" data-anchor-id="sand-for-nonlinear-equilibrium"><span class="header-section-number">28.5</span> SAND for nonlinear equilibrium</h2>
 <p>Simultaneous analysis and design (SAND) treats the displacement state as an optimization variable and enforces equilibrium as a constraint. In a linear-elastic SAND formulation the constraint is <span class="math inline">\(K(x)u-f=0\)</span>; the nonlinear form is</p>
 <p><span class="math display">\[
 R(x,u) = f_{\text{int}}(x,u) + f_{\text{spring}}(u) - \lambda f_{\text{ext}}(x) = 0 .
@@ -763,8 +952,8 @@ R(x,u) = f_{\text{int}}(x,u) + f_{\text{spring}}(u) - \lambda f_{\text{ext}}(x) 
 <p>To avoid the artificial mean-diagonal entries used to apply Dirichlet conditions to linear SAND matrices, the nonlinear SAND API works on the <strong>free-DOF reduced state</strong> <span class="math inline">\(u_f\)</span>: prescribed values <span class="math inline">\(u_p\)</span> are inserted from the boundary data (scaled by the load factor), the residual is evaluated on the full vector and restricted to the free rows, and <code>expand_state</code> reconstructs the full vector. <code>NonlinearSANDProblem(solver)</code> bundles the reduced residual <code>NonlinearResidualFun</code>, tangent <code>NonlinearTangentFun</code>, free/fixed DOF lists, and the state expansion. Both argument orders <code>(x, u_f)</code> and <code>(u_f, x)</code> are accepted when the design is wrapped as <code>PseudoDensities</code>.</p>
 <p>In an optimization model, the SAND problem minimizes <span class="math inline">\(J(x,u_f)\)</span> subject to <span class="math inline">\(R_f(x,u_f)=0\)</span>, volume/other constraints, and bounds on <span class="math inline">\(x\)</span> and <span class="math inline">\(u_f\)</span>. <code>NonconvexAugLagLab</code>’s augmented-Lagrangian method and generic nonlinear programming solvers can consume this formulation; the linear SAND tutorial’s workflow (<code>docs/tutorials/simultaneous.qmd</code>) is the small-strain analogue. The advantage is that the state equation is not solved inside the objective; the price is a larger optimization problem and the need for correct scaling of the residual constraints. The nonlinear residual and tangent building blocks are also the natural place to attach a stability matrix constraint, as described next.</p>
 </section>
-<section id="nonlinear-stability-at-the-target-equilibrium" class="level2" data-number="28.5">
-<h2 data-number="28.5" class="anchored" data-anchor-id="nonlinear-stability-at-the-target-equilibrium"><span class="header-section-number">28.5</span> Nonlinear stability at the target equilibrium</h2>
+<section id="sec-nl-stability" class="level2" data-number="28.6">
+<h2 data-number="28.6" class="anchored" data-anchor-id="sec-nl-stability"><span class="header-section-number">28.6</span> Nonlinear stability at the target equilibrium</h2>
 <p>For conservative dead loads, the free-DOF tangent stiffness at a converged equilibrium is symmetric. The equilibrium is locally stable under the design load when</p>
 <p><span class="math display">\[
 K_T(x,u^*(x)) \succeq \mu I
@@ -779,8 +968,8 @@ K_T(x,u^*(x)) \succeq \mu I
 <li><code>:pnorm</code>: the <span class="math inline">\(p\)</span>-norm of the positive violations <span class="math inline">\(\max(\mu-\lambda_i,0)\)</span>.</li>
 </ul>
 <p>Negative values are feasible. <code>TangentStabilityFun</code> exposes the matrix constraint <span class="math inline">\(K_T-\mu I\)</span> (or <span class="math inline">\(K_T-\mu M\)</span> with pseudo-mass <span class="math inline">\(M\)</span>) for semidefinite barriers such as <code>SDPBarrierAlg</code> and <code>NonconvexSemidefinite</code>, mirroring the linear buckling tutorial. <code>SANDStabilityFun</code> evaluates the same spectral constraint on the SAND state <code>(x,u_f)</code> without an inner solve, and its reverse rule composes the tangent rrule.</p>
-<section id="sensitivities-of-aggregated-eigenvalues" class="level3" data-number="28.5.1">
-<h3 data-number="28.5.1" class="anchored" data-anchor-id="sensitivities-of-aggregated-eigenvalues"><span class="header-section-number">28.5.1</span> Sensitivities of aggregated eigenvalues</h3>
+<section id="sensitivities-of-aggregated-eigenvalues" class="level3" data-number="28.6.1">
+<h3 data-number="28.6.1" class="anchored" data-anchor-id="sensitivities-of-aggregated-eigenvalues"><span class="header-section-number">28.6.1</span> Sensitivities of aggregated eigenvalues</h3>
 <p>For a simple eigenvalue <span class="math inline">\(\lambda_i\)</span> with normalized eigenvector <span class="math inline">\(v_i\)</span>,</p>
 <p><span class="math display">\[
 \frac{d\lambda_i}{dx_e}
@@ -796,8 +985,8 @@ W = \sum_i c_i\,v_i v_i^{\mathsf T}.
 \]</span></p>
 <p>The direct design term is <span class="math inline">\(\operatorname{tr}(W\,\partial K_T/\partial x_e)\)</span>. The displacement term requires the equilibrium adjoint with right-hand side <span class="math inline">\(g_u = (\partial K_T/\partial u)^{\mathsf T}W\)</span>, solved by <span class="math inline">\(K_T^{\mathsf T}\lambda_{\mathrm{adj}}=g_u\)</span> on the free DOFs, and the same design derivative of the residual as the compliance adjoint. For multiple eigenvalues the eigenvectors are not unique, but a smooth spectral aggregate such as <code>:ks</code> has a basis-independent weight matrix across the cluster; the single-eigenvalue <code>:min</code> path rejects a repeated lowest eigenvalue rather than returning an arbitrary mode derivative <span class="citation" data-cites="ZhangKhandelwalGuo2023 Dunning2023">(<a href="references.html#ref-ZhangKhandelwalGuo2023" role="doc-biblioref">Zhang et al. 2023</a>; <a href="references.html#ref-Dunning2023" role="doc-biblioref">Dunning 2023</a>)</span>. These are the nonlinear analogues of the eigenvalue sensitivities discussed in <a href="./08-buckling.html">Buckling Constraints</a> for the linearized matrix <span class="math inline">\(K+cK_\sigma\)</span>.</p>
 </section>
-<section id="spurious-low-density-modes-and-pseudo-mass-filtering" class="level3" data-number="28.5.2">
-<h3 data-number="28.5.2" class="anchored" data-anchor-id="spurious-low-density-modes-and-pseudo-mass-filtering"><span class="header-section-number">28.5.2</span> Spurious low-density modes and pseudo-mass filtering</h3>
+<section id="spurious-low-density-modes-and-pseudo-mass-filtering" class="level3" data-number="28.6.2">
+<h3 data-number="28.6.2" class="anchored" data-anchor-id="spurious-low-density-modes-and-pseudo-mass-filtering"><span class="header-section-number">28.6.2</span> Spurious low-density modes and pseudo-mass filtering</h3>
 <p>In density-based formulations, low-density elements can produce spurious low stiffness modes that dominate <span class="math inline">\(\lambda_{\min}(K_T)\)</span> even when the solid structure is stable. <code>stability_diagnostics</code> reports the lowest eigenvalues, their eigenvectors, and the fraction of modal strain energy stored in solid elements (<span class="math inline">\(\rho_e\ge\)</span> <code>solid_threshold</code>). A mode whose energy lives mostly in void material is flagged as spurious; its shape and density distribution should be inspected before it is trusted as a physical instability mode.</p>
 <p>As a spectral filter, <code>NonlinearStabilityFun</code> and <code>SANDStabilityFun</code> accept <code>pseudo_mass=true</code>. A diagonal pseudo-mass matrix <span class="math inline">\(M(x)\)</span> is assembled from nodal averages of adjacent element densities raised to <code>pseudo_mass_exponent</code> (with a positive <code>mass_floor</code>), so DOFs surrounded only by low-density material receive negligible mass. The generalized eigenproblem</p>
 <p><span class="math display">\[
@@ -807,8 +996,8 @@ K_T v_i = \lambda_i M v_i
 = v_i^{\mathsf T}(\partial K_T-\lambda_i\partial M)v_i\)</span> for <span class="math inline">\(M\)</span>-normalized eigenvectors. This is a practical implementation of the low-density mode filtering emphasized in <span class="citation" data-cites="ZhangKhandelwalGuo2023">Zhang et al. (<a href="references.html#ref-ZhangKhandelwalGuo2023" role="doc-biblioref">2023</a>)</span>; always inspect <code>stability_diagnostics</code> and vary <code>pseudo_mass_exponent</code>, <code>mass_floor</code>, and <code>solid_threshold</code> rather than treating a single eigenvalue as sufficient verification.</p>
 </section>
 </section>
-<section id="truss-member-buckling-and-critical-load-continuation" class="level2" data-number="28.6">
-<h2 data-number="28.6" class="anchored" data-anchor-id="truss-member-buckling-and-critical-load-continuation"><span class="header-section-number">28.6</span> Truss member buckling and critical-load continuation</h2>
+<section id="truss-member-buckling-and-critical-load-continuation" class="level2" data-number="28.7">
+<h2 data-number="28.7" class="anchored" data-anchor-id="truss-member-buckling-and-critical-load-continuation"><span class="header-section-number">28.7</span> Truss member buckling and critical-load continuation</h2>
 <p>The nodal tangent of a pin-jointed truss captures <strong>global/nodal instability</strong> of the bar network, but it cannot capture <strong>member Euler buckling</strong> of an individual slender bar because a two-node bar has no bending stiffness. For a bar in compression, the Euler capacity is</p>
 <p><span class="math display">\[
 N_{\mathrm{cr},e} = \frac{\pi^2 (EI)_e}{(K_{\mathrm{eff}}L_{0,e})^2},
@@ -819,8 +1008,8 @@ N_{\mathrm{cr},e} = \frac{\pi^2 (EI)_e}{(K_{\mathrm{eff}}L_{0,e})^2},
 x_e)/(\phi^{\mathsf T}\partial R/\partial\lambda)\)</span>, where <span class="math inline">\(\phi\)</span> is the lowest tangent eigenvector and <span class="math inline">\(\partial R/\partial\lambda=-f_{\mathrm{ext}}\)</span>. This is the direct critical-load viewpoint compared with fixed-load tangent constraints by <span class="citation" data-cites="Dunning2023">Dunning (<a href="references.html#ref-Dunning2023" role="doc-biblioref">2023</a>)</span> and used with nonlinear stability constraints by <span class="citation" data-cites="ZhangKhandelwalGuo2023">Zhang et al. (<a href="references.html#ref-ZhangKhandelwalGuo2023" role="doc-biblioref">2023</a>)</span>.</p>
 <p>For a symmetric two-bar toggle under a vertical apex load, the equilibrium branch has a maximum load factor <span class="math inline">\(\lambda_{\max}=\max_v P(v)\)</span> before the snap-through branch; the continuation routine finds it without knowing the analytic curve. This is a useful verification case in the tutorial and tests.</p>
 </section>
-<section id="implementation-map-and-verification" class="level2" data-number="28.7">
-<h2 data-number="28.7" class="anchored" data-anchor-id="implementation-map-and-verification"><span class="header-section-number">28.7</span> Implementation map and verification</h2>
+<section id="implementation-map-and-verification" class="level2" data-number="28.8">
+<h2 data-number="28.8" class="anchored" data-anchor-id="implementation-map-and-verification"><span class="header-section-number">28.8</span> Implementation map and verification</h2>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 33%">
@@ -909,8 +1098,8 @@ x_e)/(\phi^{\mathsf T}\partial R/\partial\lambda)\)</span>, where <span class="m
 </table>
 <p>The verification philosophy is the same as the rest of TopOpt.jl: each building block has an analytical or finite-difference check, and each public capability has a named literature or analytically solvable benchmark in the test suite. The executable tutorial <a href="../tutorials/nonlinear_mechanics.html">Nonlinear Mechanics and Stability</a> runs the full workflow on small meshes: hyperelastic cantilever, two-bar nonlinear truss, SAND residual/tangent recovery, stability diagnostics, pseudo-mass filtering, member buckling, and critical-load continuation.</p>
 </section>
-<section id="limitations-and-practical-notes" class="level2" data-number="28.8">
-<h2 data-number="28.8" class="anchored" data-anchor-id="limitations-and-practical-notes"><span class="header-section-number">28.8</span> Limitations and practical notes</h2>
+<section id="limitations-and-practical-notes" class="level2" data-number="28.9">
+<h2 data-number="28.9" class="anchored" data-anchor-id="limitations-and-practical-notes"><span class="header-section-number">28.9</span> Limitations and practical notes</h2>
 <ul>
 <li><strong>Dead loads and conservative elasticity.</strong> The stability derivative uses a symmetric consistent tangent for conservative dead loads. Follower loads, pressure stiffness, and nonconservative loads require additional terms and are rejected by the conservative stability assumptions rather than silently treated as symmetric.</li>
 <li><strong>Matrix-valued stability functions remain dense.</strong> For NAND equilibrium stability, <code>NonlinearStabilityFun</code> and <code>stability_diagnostics</code> use sparse Arpack eigenpairs when the free-DOF tangent is sparse and has at least 32 DOFs, and form eigenvalue-gradient weights in low-rank form. <code>SANDStabilityFun</code> and <code>TangentStabilityFun</code> still operate on dense matrices supplied by <code>NonlinearTangentFun</code>; for large SAND models use a matrix-free barrier or a sparse tangent workflow.</li>
@@ -931,6 +1120,8 @@ x_e)/(\phi^{\mathsf T}\partial R/\partial\lambda)\)</span>, where <span class="m
 </div>
 <div class="callout-body-container callout-body">
 <ul>
+<li>Linear FEA assumes small displacement gradients, <em>including rotations</em>. The small strain <span class="math inline">\(\tfrac12(\nabla u+\nabla u^{\mathsf T})\)</span> mistakes a rigid rotation for deformation; the Green–Lagrange strain <span class="math inline">\(E=\tfrac12(F^{\mathsf T}F-I)\)</span> does not (<a href="#fig-nl-rotation" class="quarto-xref">Figure&nbsp;<span>28.2</span></a>). Expect noticeable errors once deflections reach about a tenth of the length (<a href="#fig-nl-cantilever" class="quarto-xref">Figure&nbsp;<span>28.3</span></a>).</li>
+<li>Nonlinear FEA replaces one solve of <span class="math inline">\(Ku=f\)</span> by Newton iterations on <span class="math inline">\(R(u)=f_{\text{int}}(u)-\lambda f_{\text{ext}}=0\)</span> inside load steps. Load control stops at a limit point, where <span class="math inline">\(K_T\)</span> becomes singular and the structure would snap through (<a href="#fig-nl-truss-path" class="quarto-xref">Figure&nbsp;<span>28.6</span></a>).</li>
 <li>Use the total-Lagrangian deformation gradient <span class="math inline">\(F=I+\nabla_X u\)</span> and hyperelastic energy <span class="math inline">\(W(F)\)</span> for finite-strain continuum analysis; use the bar stretch <span class="math inline">\(\lambda=L/L_0\)</span> for trusses. The first Piola stress is <span class="math inline">\(P=\partial W/\partial F\)</span> and the material tangent is <span class="math inline">\(\partial P/\partial F\)</span> <span class="citation" data-cites="Bathe1996 Holzapfel2000">(<a href="references.html#ref-Bathe1996" role="doc-biblioref">Bathe 1996</a>; <a href="references.html#ref-Holzapfel2000" role="doc-biblioref">Holzapfel 2000</a>)</span>.</li>
 <li>Nonlinear equilibrium is solved by Newton with consistent tangent <span class="math inline">\(K_T=\partial R/\partial u\)</span>, line search, and adaptive load stepping; the linear solver is left unchanged.</li>
 <li>NAND sensitivities solve one adjoint system <span class="math inline">\(K_T^{\mathsf T}\lambda_{\mathrm{adj}}=\partial J/\partial u\)</span> and combine it with the explicit design derivative of the residual. Compliant mechanisms use the same machinery with an output-displacement objective <span class="citation" data-cites="Sigmund1997 PedersenBuhlSigmund2001 BrunsTortorelli2001">(<a href="references.html#ref-Sigmund1997" role="doc-biblioref">Sigmund 1997</a>; <a href="references.html#ref-PedersenBuhlSigmund2001" role="doc-biblioref">Pedersen et al. 2001</a>; <a href="references.html#ref-BrunsTortorelli2001" role="doc-biblioref">Bruns and Tortorelli 2001</a>)</span>.</li>
@@ -943,8 +1134,8 @@ x_e)/(\phi^{\mathsf T}\partial R/\partial\lambda)\)</span>, where <span class="m
 </div>
 </div>
 </section>
-<section id="exercises" class="level2" data-number="28.9">
-<h2 data-number="28.9" class="anchored" data-anchor-id="exercises"><span class="header-section-number">28.9</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="28.10">
+<h2 data-number="28.10" class="anchored" data-anchor-id="exercises"><span class="header-section-number">28.10</span> Exercises</h2>
 <ol type="1">
 <li><strong>Piola stress and tangent.</strong> For <span class="math inline">\(W(F)=\frac{\lambda}{2}(\operatorname{tr}E)^2+\mu\operatorname{tr}(E^2)\)</span> with <span class="math inline">\(E=(F^{\mathsf T}F-I)/2\)</span>, derive <span class="math inline">\(P=F(\lambda\operatorname{tr}E\,I+2\mu E)\)</span> and verify that a rigid rotation <span class="math inline">\(F\mapsto RF\)</span> leaves <span class="math inline">\(W\)</span> unchanged and rotates <span class="math inline">\(P\)</span> as <span class="math inline">\(P\mapsto RP\)</span>.</li>
 <li><strong>Small-strain limit.</strong> Expand the St.&nbsp;Venant–Kirchhoff energy in <span class="math inline">\(F=I+\varepsilon\nabla u\)</span> to order <span class="math inline">\(\varepsilon^2\)</span> and show that it reduces to the linear-elastic strain energy; explain why the nonlinear solver converges to the linear <code>FEASolver</code> displacement as the load tends to zero.</li>
@@ -953,6 +1144,8 @@ x_e)/(\phi^{\mathsf T}\partial R/\partial\lambda)\)</span>, where <span class="m
 <li><strong>Pseudo-mass generalized eigenproblem.</strong> For a single free DOF with tangent stiffness <span class="math inline">\(k\propto\rho^p\)</span> and pseudo-mass <span class="math inline">\(m\propto\rho^q\)</span>, compute the generalized eigenvalue <span class="math inline">\(\lambda=k/m\)</span> and determine when raising <span class="math inline">\(q\)</span> suppresses a low-density spurious mode.</li>
 <li><strong>Two-bar toggle (coding).</strong> For two bars with reference geometry <span class="math inline">\((\pm a,0)\)</span> and apex <span class="math inline">\((0,h)\)</span>, derive the vertical equilibrium load <span class="math inline">\(P(v)\)</span> as a function of apex displacement <span class="math inline">\(v\)</span>. Find the limit point <span class="math inline">\(P_{\max}\)</span> analytically or by dense sampling, then compare it with <code>nonlinear_critical_load</code> using <code>truss</code> with unit reference load.</li>
 <li><strong>Member versus nodal buckling.</strong> For a compressed truss bar in a stable triangulated network, show that the nodal tangent can remain positive definite while the bar Euler ratio <span class="math inline">\(N/N_{\mathrm{cr}}\)</span> exceeds one. Why does a two-node bar model not detect local bending?</li>
+<li><strong>Rotation test.</strong> For a rigid rotation <span class="math inline">\(F=R(\theta)\)</span> in 2D, compute the small strain <span class="math inline">\(\tfrac12(\nabla u+\nabla u^{\mathsf T})\)</span> and the Green–Lagrange strain <span class="math inline">\(E\)</span>. Show that <span class="math inline">\(\varepsilon_{11}=\cos\theta-1\)</span> while <span class="math inline">\(E=0\)</span>, and find the angle at which <span class="math inline">\(|\varepsilon_{11}|\)</span> reaches <span class="math inline">\(10^{-3}\)</span>, a typical elastic strain of steel. Reproduce <a href="#fig-nl-rotation" class="quarto-xref">Figure&nbsp;<span>28.2</span></a> with <code>first_piola_stress</code>.</li>
+<li><strong>Newton’s convergence rate.</strong> Run the Newton iteration of <a href="#fig-nl-newton" class="quarto-xref">Figure&nbsp;<span>28.5</span></a> with the exact tangent and then with the tangent frozen at <span class="math inline">\(v=0\)</span> (the “modified Newton” method). Count the iterations needed to reach <span class="math inline">\(|R|&lt;10^{-12}\)</span> and explain the difference.</li>
 </ol>
 
 
@@ -2727,6 +2920,7 @@ Zhang, Ke, Kapil Khandelwal, and Xu Guo. 2023. <span>“Finite Strain Topology O
   </div>
 </footer>
 <script>videojs(video_shortcode_videojs_video1);</script>
+<script>videojs(video_shortcode_videojs_video2);</script>
 
 
 

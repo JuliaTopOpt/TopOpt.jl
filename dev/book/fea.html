@@ -625,7 +625,10 @@ window.Quarto = {
   <li><a href="#load-assembly" id="toc-load-assembly" class="nav-link" data-scroll-target="#load-assembly"><span class="header-section-number">2.6.1</span> Load assembly</a></li>
   <li><a href="#dirichlet-conditions" id="toc-dirichlet-conditions" class="nav-link" data-scroll-target="#dirichlet-conditions"><span class="header-section-number">2.6.2</span> Dirichlet conditions</a></li>
   </ul></li>
-  <li><a href="#compliance-and-energy" id="toc-compliance-and-energy" class="nav-link" data-scroll-target="#compliance-and-energy"><span class="header-section-number">2.7</span> Compliance and energy</a></li>
+  <li><a href="#compliance-and-energy" id="toc-compliance-and-energy" class="nav-link" data-scroll-target="#compliance-and-energy"><span class="header-section-number">2.7</span> Compliance and energy</a>
+  <ul class="collapse">
+  <li><a href="#why-a-finite-element-model-is-too-stiff" id="toc-why-a-finite-element-model-is-too-stiff" class="nav-link" data-scroll-target="#why-a-finite-element-model-is-too-stiff"><span class="header-section-number">2.7.1</span> Why a finite-element model is too stiff</a></li>
+  </ul></li>
   <li><a href="#a-complete-finite-element-solver-in-plain-julia" id="toc-a-complete-finite-element-solver-in-plain-julia" class="nav-link" data-scroll-target="#a-complete-finite-element-solver-in-plain-julia"><span class="header-section-number">2.8</span> A complete finite-element solver in plain Julia</a></li>
   <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">2.9</span> Notation</a></li>
   <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">2.10</span> Exercises</a></li>
@@ -1298,6 +1301,30 @@ Figure&nbsp;2.20: Potential-energy contours for the two free DOFs of the bar of 
 </figcaption>
 </figure>
 </div>
+<section id="why-a-finite-element-model-is-too-stiff" class="level3" data-number="2.7.1">
+<h3 data-number="2.7.1" class="anchored" data-anchor-id="why-a-finite-element-model-is-too-stiff"><span class="header-section-number">2.7.1</span> Why a finite-element model is too stiff</h3>
+<p>The same minimization explains the most important property of the method. The exact displacement <span class="math inline">\(u\)</span> minimizes the potential energy over <em>all</em> admissible displacement fields. The finite-element solution <span class="math inline">\(u_h\)</span> minimizes it over the smaller set <span class="math inline">\(V_h\)</span> of fields the mesh can represent (piecewise bilinear fields on a Q4 mesh, for example). A minimum over a smaller set cannot be lower, so <span class="math inline">\(\Pi(u_h)\ge\Pi(u)\)</span>, and since <span class="math inline">\(\Pi=-c/2\)</span> at equilibrium,</p>
+<p><span class="math display">\[
+c_h\le c .
+\]</span></p>
+<p>A finite-element model is therefore always <em>too stiff</em>: it underestimates compliance and displacements under a fixed load. The size of the gap follows from the weak form. Subtracting the discrete equations from the exact ones gives <strong>Galerkin orthogonality</strong>, <span class="math inline">\(a(u-u_h,v_h)=0\)</span> for every <span class="math inline">\(v_h\in V_h\)</span>: the error is orthogonal to the finite-element space in the energy inner product <span class="math inline">\(a(\cdot,\cdot)\)</span>, the inner product whose norm <span class="math inline">\(\lVert v\rVert_E^2=a(v,v)\)</span> is twice the strain energy. Thus <span class="math inline">\(u_h\)</span> is the projection of <span class="math inline">\(u\)</span> onto <span class="math inline">\(V_h\)</span>, the closest field to <span class="math inline">\(u\)</span> in the energy norm, and Pythagoras’ theorem gives</p>
+<p><span class="math display">\[
+\lVert u\rVert_E^2=\lVert u_h\rVert_E^2+\lVert u-u_h\rVert_E^2
+\qquad\Longrightarrow\qquad
+c-c_h=\lVert u-u_h\rVert_E^2 .
+\]</span></p>
+<p>The compliance error is the <em>square</em> of the energy-norm error. For smooth problems and bilinear elements the energy-norm error falls like <span class="math inline">\(h\)</span>, the element size, so the compliance error falls like <span class="math inline">\(h^2\)</span>: each halving of the elements divides it by four (<a href="#fig-galerkin-projection" class="quarto-xref">Figure&nbsp;<span>2.21</span></a>). Mesh refinement therefore raises the compliance monotonically towards the exact value. Topology optimization inherits this bias. An optimizer that minimizes <span class="math inline">\(c_h\)</span> on a coarse mesh is rewarded for features the mesh models as too stiff, such as one-element-thick bars and the checkerboards of the <a href="./03-filters.html">Filters</a> chapter.</p>
+<div id="fig-galerkin-projection" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-galerkin-projection-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/fea/galerkin_projection.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-galerkin-projection-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2.21: Galerkin’s method as a projection (left, schematic), and its consequence computed with TopOpt.jl (right). Left: the finite-element solution <span class="math inline">\(u_h\)</span> is the point of the finite-element space <span class="math inline">\(V_h\)</span> closest to the exact solution <span class="math inline">\(u\)</span> in the energy norm, so the error <span class="math inline">\(u-u_h\)</span> is orthogonal to <span class="math inline">\(V_h\)</span> and <span class="math inline">\(c=c_h+\lVert u-u_h\rVert_E^2\)</span>. Right: a <span class="math inline">\(4\times1\)</span> beam in pure bending (a symmetry roller on the left edge and a linear end traction applied as consistent nodal loads), for which the exact compliance is <span class="math inline">\(c=M^2L/(EI)=48\)</span>. With <span class="math inline">\(1,2,4,\dots,32\)</span> Q4 elements through the depth the computed compliance is <span class="math inline">\(0.674c\)</span>, <span class="math inline">\(0.892c\)</span>, <span class="math inline">\(0.971c\)</span>, <span class="math inline">\(0.9925c\)</span>, <span class="math inline">\(0.9981c\)</span> and <span class="math inline">\(0.9995c\)</span>: always below <span class="math inline">\(c\)</span>. The relative error falls by factors 3.0, 3.7, 3.9, 4.0 and 4.0, approaching the <span class="math inline">\(O(h^2)\)</span> rate. The takeaway: a finite-element model never overestimates compliance, and its error shrinks predictably with the element size.
+</figcaption>
+</figure>
+</div>
+</section>
 </section>
 <section id="a-complete-finite-element-solver-in-plain-julia" class="level2" data-number="2.8">
 <h2 data-number="2.8" class="anchored" data-anchor-id="a-complete-finite-element-solver-in-plain-julia"><span class="header-section-number">2.8</span> A complete finite-element solver in plain Julia</h2>
@@ -1330,25 +1357,25 @@ Figure&nbsp;2.20: Potential-energy contours for the two free DOFs of the bar of 
 <span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="fu">dot</span>(f, u)          <span class="co"># compliance: 39.543</span></span>
 <span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="fu">dot</span>(u, K <span class="op">*</span> u)      <span class="co"># the same number, u'Ku = f'u at equilibrium</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The compliance agrees with an independent NumPy implementation of the 88-line code (39.543). TopOpt.jl does the same work with Ferrite’s meshes and DOF handlers, caches <span class="math inline">\(K_e^0\)</span>, applies <span class="math inline">\(g(\rho_e)\)</span>, and adds derivative rules, but the mathematics is exactly this.</p>
-<p><a href="#fig-cantilever-solution" class="quarto-xref">Figure&nbsp;<span>2.21</span></a> shows what this program computes. Before a solve becomes one step inside an optimization loop, it is worth seeing its output once.</p>
+<p><a href="#fig-cantilever-solution" class="quarto-xref">Figure&nbsp;<span>2.22</span></a> shows what this program computes. Before a solve becomes one step inside an optimization loop, it is worth seeing its output once.</p>
 <div id="fig-cantilever-solution" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-cantilever-solution-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/fea/cantilever_solution.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-cantilever-solution-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;2.21: The solution of the listing above (computed with an equivalent NumPy implementation, same compliance 39.543). Left: displacement magnitude on the deformed mesh, deformation scaled by 0.15; the largest displacement, 39.5, is at the loaded right edge, and with a unit load the compliance equals the deflection of the load point. Right: von Mises stress at element centres. It is largest in the top and bottom fibres next to the clamp, where the bending moment is largest, and at the point load, where the exact stress is singular, so the element value there (0.62) depends on the mesh; the colour scale stops at 0.3.
+Figure&nbsp;2.22: The solution of the listing above (computed with an equivalent NumPy implementation, same compliance 39.543). Left: displacement magnitude on the deformed mesh, deformation scaled by 0.15; the largest displacement, 39.5, is at the loaded right edge, and with a unit load the compliance equals the deflection of the load point. Right: von Mises stress at element centres. It is largest in the top and bottom fibres next to the clamp, where the bending moment is largest, and at the point load, where the exact stress is singular, so the element value there (0.62) depends on the mesh; the colour scale stops at 0.3.
 </figcaption>
 </figure>
 </div>
-<p>How fine must the mesh be? <a href="#fig-mesh-refinement" class="quarto-xref">Figure&nbsp;<span>2.22</span></a> solves one beam problem on successively finer meshes. The answer converges, but coarse Q4 meshes are much too stiff in bending (<em>shear locking</em>: the element cannot bend without also producing spurious shear strain), which is one reason topology optimization uses many small elements.</p>
+<p>How fine must the mesh be? <a href="#fig-mesh-refinement" class="quarto-xref">Figure&nbsp;<span>2.23</span></a> solves one beam problem on successively finer meshes. The answer converges, but coarse Q4 meshes are much too stiff in bending (<em>shear locking</em>: the element cannot bend without also producing spurious shear strain), which is one reason topology optimization uses many small elements.</p>
 <div id="fig-mesh-refinement" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Four deformed beam meshes from 4x1 to 32x8 with their tip deflections, and a plot of tip deflection against number of DOFs converging toward the Timoshenko value 268.5.">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-mesh-refinement-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/fea/mesh_refinement.png" class="img-fluid figure-img" alt="Four deformed beam meshes from 4x1 to 32x8 with their tip deflections, and a plot of tip deflection against number of DOFs converging toward the Timoshenko value 268.5.">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-mesh-refinement-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;2.22: <strong>Mesh refinement on a clamped <span class="math inline">\(4\times1\)</span> beam under a unit end shear (computed, plane stress, <span class="math inline">\(\nu=0.3\)</span>).</strong> With one element through the depth the tip deflection is 180, 33% below the converged value; refining gives 236, 258, 265, 266.6 and 267.1 (8,514 DOFs). The error falls by a factor approaching 4 each time <span class="math inline">\(h\)</span> is halved, the <span class="math inline">\(O(h^2)\)</span> rate of bilinear elements for this quantity, and Richardson extrapolation estimates the limit as 267.3. Timoshenko beam theory gives 268.5 and Euler–Bernoulli theory 256; the small gap to Timoshenko theory is expected, because beam theory idealizes the clamp and the end load differently from the plane-stress model.
+Figure&nbsp;2.23: <strong>Mesh refinement on a clamped <span class="math inline">\(4\times1\)</span> beam under a unit end shear (computed, plane stress, <span class="math inline">\(\nu=0.3\)</span>).</strong> With one element through the depth the tip deflection is 180, 33% below the converged value; refining gives 236, 258, 265, 266.6 and 267.1 (8,514 DOFs). The error falls by a factor approaching 4 each time <span class="math inline">\(h\)</span> is halved, the <span class="math inline">\(O(h^2)\)</span> rate of bilinear elements for this quantity, and Richardson extrapolation estimates the limit as 267.3. Timoshenko beam theory gives 268.5 and Euler–Bernoulli theory 256; the small gap to Timoshenko theory is expected, because beam theory idealizes the clamp and the end load differently from the plane-stress model.
 </figcaption>
 </figure>
 </div>
