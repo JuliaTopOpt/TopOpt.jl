@@ -1,8 +1,8 @@
 """Static figures for "Automatic Differentiation" (ad.qmd).
 
-The gradient-check figure is computed: it differentiates the compliance of a
-20 x 10 SIMP cantilever (NumPy reference in ../simp88.py) with the adjoint
-formula and compares it with finite differences.
+The gradient-check figure is computed with TopOpt.jl (see render.sh). The
+forward/reverse animation and the adjoint diagram use the closed-form
+arithmetic of f = x² sin x and the structure of the compliance graph.
 """
 
 from __future__ import annotations
@@ -192,3 +192,130 @@ class GradientCheck(Scene):
             M(f"so the best h is ≈ {hs[ib]:.0e} here,", 16, GREEN), M("not ε<sub>mach</sub><sup>1/3</sup> ≈ 6e-6", 16, GREEN),
             M("a bug shows as a floor", 16, ROSE), M("at 1e-3 or worse for all h", 15, ROSE),
         ).arrange(DOWN, buff=0.1).move_to([pc[0], pc[1], 0]))
+
+
+class ADPasses(Scene):
+    """Forward mode with dual numbers, then reverse mode with cotangents, on f = x² sin x."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        x = 2.0
+        a, b = x ** 2, np.sin(x)
+        da, db = 2 * x, np.cos(x)
+        f, df = a * b, a * db + da * b
+        abar, bbar = b, a
+        xa, xb = 2 * x * abar, np.cos(x) * bbar
+        xbar = xa + xb
+        self.add(header("Forward mode and reverse mode on one graph", "f(x) = x² sin x at x = 2"))
+        pos = {"x": (-5.0, 0.35), "a": (-0.6, 1.75), "b": (-0.6, -1.05), "f": (4.2, 0.35)}
+        names = {"x": "x", "a": "a = x²", "b": "b = sin x", "f": "f = a·b"}
+        widths = {"x": 2.9, "a": 3.3, "b": 3.3, "f": 3.3}
+        boxes = {}
+        for k, (cx, cy) in pos.items():
+            bg = rounded_panel((cx, cy), widths[k], 1.55, fill=AMBER_BG if k == "x" else PANEL,
+                               stroke=AMBER_STROKE if k == "x" else PANEL_STROKE, radius=0.16)
+            title = M(names[k], 23, INK, BOLD).move_to([cx, cy + 0.45, 0])
+            boxes[k] = (bg, title)
+            self.add(bg, title)
+
+        def val(k, text, color, dy):
+            cx, cy = pos[k]
+            return M(text, 19, color).move_to([cx, cy + dy, 0])
+
+        def link(p, q, color, shift):
+            p = np.array(p + (0,)) + shift
+            q = np.array(q + (0,)) + shift
+            return arrow(p, q, color, 4, 0.16)
+
+        up, dn = np.array([0, 0.13, 0]), np.array([0, -0.13, 0])
+        caption = M("", 20)
+
+        def say(text, color=INK):
+            nonlocal caption
+            new = M(text, 21, color).move_to([0, -2.7, 0])
+            self.play(FadeOut(caption, run_time=0.25), FadeIn(new, run_time=0.35))
+            caption = new
+
+        self.wait(0.4)
+        say("<b>Forward mode</b>: seed ẋ = 1 and carry a dual number a + ȧε through every step", BLUE)
+        self.play(FadeIn(val("x", "2 + 1ε", BLUE, -0.05)), run_time=0.6)
+        self.wait(0.4)
+        e_xa = link((-3.55, 0.85), (-2.25, 1.55), BLUE, up)
+        self.play(GrowArrow(e_xa), run_time=0.6)
+        self.play(FadeIn(val("a", f"{a:.0f} + {da:.0f}ε", BLUE, -0.05)), run_time=0.5)
+        e_xb = link((-3.55, -0.15), (-2.25, -0.85), BLUE, dn)
+        self.play(GrowArrow(e_xb), run_time=0.6)
+        self.play(FadeIn(val("b", f"{b:.4f} − {abs(db):.4f}ε", BLUE, -0.05)), run_time=0.5)
+        self.wait(0.3)
+        e_af = link((1.05, 1.55), (2.55, 0.85), BLUE, up)
+        e_bf = link((1.05, -0.85), (2.55, -0.15), BLUE, dn)
+        self.play(GrowArrow(e_af), GrowArrow(e_bf), run_time=0.7)
+        fv = val("f", f"{f:.4f} + <b>{df:.4f}</b>ε", BLUE, -0.05)
+        self.play(FadeIn(fv), run_time=0.6)
+        self.play(Indicate(fv, color=BLUE, scale_factor=1.15), run_time=0.9)
+        say("the ε part of f is f′(2) = 1.9726, one input direction per pass", BLUE)
+        self.wait(1.6)
+
+        say("<b>Reverse mode</b>: store the values, seed f̄ = 1, and walk back multiplying local partials",
+            ORANGE)
+        self.play(FadeIn(val("f", "f̄ = 1", ORANGE, -0.45)), run_time=0.6)
+        r_fa = link((2.55, 0.65), (1.05, 1.35), ORANGE, up)
+        r_fb = link((2.55, 0.05), (1.05, -0.65), ORANGE, dn)
+        self.play(GrowArrow(r_fa), GrowArrow(r_fb), run_time=0.7)
+        self.play(FadeIn(val("a", f"ā = b·f̄ = {abar:.4f}", ORANGE, -0.45)),
+                  FadeIn(val("b", f"b̄ = a·f̄ = {bbar:.0f}", ORANGE, -0.45)), run_time=0.6)
+        self.wait(0.5)
+        r_ax = link((-2.25, 1.35), (-3.55, 0.65), ORANGE, up)
+        r_bx = link((-2.25, -0.65), (-3.55, 0.05), ORANGE, dn)
+        la = M(f"2x·ā = {xa:.4f}", 18, ORANGE).move_to([-4.45, 1.5, 0])
+        lb = M(f"cos x·b̄ = −{abs(xb):.4f}", 18, ORANGE).move_to([-4.45, -0.8, 0])
+        self.play(GrowArrow(r_ax), FadeIn(la), run_time=0.7)
+        self.play(GrowArrow(r_bx), FadeIn(lb), run_time=0.7)
+        say("x feeds two steps, so its cotangent is the <b>sum</b> of what comes back along both", ORANGE)
+        xv = val("x", f"x̄ = <b>{xbar:.4f}</b>", ORANGE, -0.45)
+        self.play(FadeIn(xv), run_time=0.6)
+        self.play(Indicate(xv, color=ORANGE, scale_factor=1.15), run_time=0.9)
+        self.wait(0.6)
+        say("same derivative; one reverse pass gives ∂f/∂xᵢ for every input at once", INK)
+        self.wait(3.0)
+
+
+class AdjointPullback(Scene):
+    """The compliance graph: forward steps on top, their pullbacks underneath."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("The adjoint method is the reverse pass of the compliance graph",
+                        "<span foreground='#2563EB'>forward: values</span>   "
+                        "<span foreground='#EA580C'>reverse: cotangents, one pullback per step</span>"))
+        xs = [-5.7, -2.85, 0.0, 2.85, 5.7]
+        yf, yr = 1.05, -1.75
+        fwd = [("design", "x"), ("filter", "ρ̃ = P x"), ("assemble", "K = Σ g(ρ̃<sub>e</sub>) K<sub>e</sub>"),
+               ("solve", "K u = f"), ("compliance", "c = f<sup>T</sup> u")]
+        rev = [("gradient", "∇c = x̄"), ("x̄ = P<sup>T</sup> ρ̃̄", None),
+               ("ρ̃̄<sub>e</sub> = −g′(ρ̃<sub>e</sub>)", "λ<sub>e</sub><sup>T</sup> K<sub>e</sub> u<sub>e</sub>"),
+               ("solve K<sup>T</sup> λ = ū", "K̄ = −λ u<sup>T</sup>"), ("ū = c̄ f", "seed c̄ = 1")]
+        fb, rb = [], []
+        for x, (t, body) in zip(xs, fwd):
+            g = step_box(t, body, color=BLUE, width=2.25, height=1.35, title_size=20, body_size=18)
+            g.move_to([x, yf, 0])
+            fb.append(g)
+        for x, (t, body) in zip(xs, rev):
+            g = step_box(t, body, color=ORANGE, width=2.25, height=1.35, title_size=18, body_size=17)
+            g.move_to([x, yr, 0])
+            rb.append(g)
+        self.add(*fb, *rb)
+        for i in range(4):
+            self.add(flow_arrow(fb[i][0].get_right(), fb[i + 1][0].get_left(), color=BLUE))
+            self.add(flow_arrow(rb[i + 1][0].get_left(), rb[i][0].get_right(), color=ORANGE))
+        # the turn at the output, and what each pullback reuses from the forward pass
+        self.add(elbow_arrow([fb[4][0].get_bottom(), rb[4][0].get_top()], color=ORANGE))
+        for i, what in ((1, "P"), (2, "ρ̃, u"), (3, "u, factorization of K")):
+            p, q = fb[i][0].get_bottom(), rb[i][0].get_top()
+            self.add(DashedLine(p, q, color=AXIS, stroke_width=2, dash_length=0.09))
+            self.add(on_bg(M(what, 16, MUTED).move_to((p + q) / 2), opacity=1.0))
+        self.add(M("each pullback sits under its step and reuses what that step stored (dashed)", 17, MUTED)
+                 .move_to([0, -0.35 + 2.75, 0]))
+        self.add(rounded_panel((0, -3.25), 11.4, 0.75, fill=GREEN_BG, stroke=GREEN_STROKE))
+        self.add(M("compliance: ū = f, so λ = u and the reverse pass needs <b>no</b> extra solve",
+                   19, INK).move_to([0, -3.25, 0]))
