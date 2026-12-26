@@ -116,6 +116,7 @@ if ACTUAL_GROUP in ("All", "Core_Tests_2")
     @safetestset "CheqFilters" begin
         include("CheqFilters/test_filters.jl")
         include("CheqFilters/test_filter_audit.jl")
+        include("CheqFilters/test_filter_catalogue.jl")
     end
     @safetestset "Truss Problem" begin
         include("truss_topopt_problems/test_problem.jl")

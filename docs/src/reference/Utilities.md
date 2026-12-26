@@ -32,6 +32,7 @@ design. They can be applied standalone or composed with a penalty via
 ```@docs
 AbstractProjection
 HeavisideProjectionFun
+ModifiedHeavisideProjectionFun
 SigmoidProjectionFun
 ThresholdProjectionFun
 ```

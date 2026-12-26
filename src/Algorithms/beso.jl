@@ -52,6 +52,7 @@ function BESO(
     k=10,
     representation=nothing,
 )
+    _check_binary_sens_filter(filter, "BESO")
     comp.solver === vol.solver || throw(
         ArgumentError(
             "BESO: comp and vol must be constructed from the same solver, got $(typeof(comp.solver)) and $(typeof(vol.solver)).",

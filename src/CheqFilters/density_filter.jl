@@ -1,39 +1,79 @@
 """
-    DensityFilterFun(solver; rmin)
+    DensityFilterFun(solver; rmin, kernel=:two_stage)
 
-Density chequerboard filter with radius `rmin`. Produces a filtered design
-where each element's density is a weighted average of neighboring densities
-within `rmin`, using the BESO filter weighting scheme
-`w = max(rmin - dist, 0)` from [HuangXie2010](@cite). Implemented as a
-differentiable linear operator (sparse Jacobian). Call as
-`y = flt(PseudoDensities(x))`.
+Linear density filter with radius `rmin`: the filtered (physical) density is
+`ρ̃ = P ρ`, a weighted average of the design variables near each element
+[BrunsTortorelli2001](@cite), [Bourdin2001](@cite). Call as
+`y = flt(PseudoDensities(x))`; the filter is differentiable (its pullback is
+`Pᵀ`) and its operator is `flt.jacobian`.
+
+`kernel` selects the weighting (see [`AbstractFilterKernel`](@ref)):
+
+- `:two_stage` ([`TwoStageKernel`](@ref), default): the element → node →
+  element BESO filter of [HuangXie2010](@cite);
+- `:cone` ([`ConeKernel`](@ref)): `ρ̃_e = Σ w_ei v_i ρ_i / Σ w_ei v_i` with
+  `w_ei = R − ‖x_i − x_e‖` on element centroids, the classic density filter
+  and the one of the 88-line code [Andreassen2011](@cite);
+- `:gaussian` ([`GaussianKernel`](@ref)): the same average with Gaussian
+  weights [BrunsTortorelli2003](@cite), [WangWang2005](@cite);
+- `:constant` ([`ConstantKernel`](@ref)): a moving average over the
+  neighbourhood [Sigmund2007](@cite);
+- `:helmholtz` ([`HelmholtzKernel`](@ref)): the PDE filter of
+  [LazarovSigmund2011](@cite), `−r²∇²ρ̃ + ρ̃ = ρ` with `r = rmin/(2√3)`.
+
+All are volume weighted and reproduce a uniform field exactly. For the same
+`rmin` the two-stage filter has a wider footprint than the cone filter.
 
 Pass `metadata=FilterMetadata(solver, rmin, TI)` to reuse filter metadata (and
-its cached sparse operator) with a [`SensFilterFun`](@ref) on the same solver.
+its cached sparse operator) with a [`SensFilterFun`](@ref) on the same solver;
+this applies to the two-stage kernel only.
 
-See also [BendsoeSigmund2003](@cite) §3.4 for general background on density
-filtering.
+See [Sigmund2007](@cite) for a comparison of the weightings and
+[BendsoeSigmund2003](@cite) §3.4 for background on density filtering.
 """
-struct DensityFilterFun{T,TM<:FilterMetadata,TJ<:AbstractMatrix{T}} <: AbstractDensityFilter
+struct DensityFilterFun{T,TM<:FilterMetadata,TJ,TK<:AbstractFilterKernel} <:
+       AbstractDensityFilter
     metadata::TM
     rmin::T
     jacobian::TJ
+    kernel::TK
 end
-function Base.show(io::IO, ::MIME{Symbol("text/plain")}, ::DensityFilterFun)
-    return println(io, "TopOpt density filter")
+function DensityFilterFun(metadata::FilterMetadata, rmin::Real, jacobian::AbstractMatrix)
+    return DensityFilterFun(metadata, rmin, jacobian, TwoStageKernel())
+end
+function Base.show(io::IO, ::MIME{Symbol("text/plain")}, f::DensityFilterFun)
+    return println(io, "TopOpt density filter ($(nameof(typeof(f.kernel))))")
 end
 Nonconvex.NonconvexCore.getdim(f::DensityFilterFun) = size(f.jacobian, 1)
 
-function DensityFilterFun(solver; rmin, metadata=nothing)
-    return DensityFilterFun(solver, rmin; metadata)
+function DensityFilterFun(solver; rmin, metadata=nothing, kernel=:two_stage)
+    return DensityFilterFun(solver, rmin; metadata, kernel)
 end
 function DensityFilterFun(
-    solver::TS, rmin::Real, (::Type{TI})=Int; metadata=nothing
+    solver::TS, rmin::Real, (::Type{TI})=Int; metadata=nothing, kernel=:two_stage
 ) where {TI<:Integer,TS<:AbstractFEASolver}
     T = eltype(solver.elementinfo.cellvolumes)
     rmin_t = convert(T, rmin)
     rmin_t > 0 ||
         throw(ArgumentError("DensityFilterFun: rmin must be positive, got $rmin."))
+    k = filter_kernel(kernel)
+    if !(k isa TwoStageKernel)
+        metadata === nothing || throw(
+            ArgumentError(
+                "DensityFilterFun: `metadata` applies only to kernel=:two_stage."
+            ),
+        )
+        jacobian = _kernel_operator(solver, rmin_t, k)
+        meta = FilterMetadata(T, TI)
+        meta = FilterMetadata(
+            meta.cell_neighbouring_nodes,
+            meta.cell_node_weights,
+            meta.node_cell_weights,
+            rmin_t,
+            jacobian,
+        )
+        return DensityFilterFun(meta, rmin_t, jacobian, k)
+    end
     metadata_t = if metadata === nothing
         FilterMetadata(solver, rmin_t, TI)
     else
@@ -44,7 +84,15 @@ function DensityFilterFun(
     else
         metadata_t.operator
     end
-    return DensityFilterFun(metadata_t, rmin_t, jacobian)
+    return DensityFilterFun(metadata_t, rmin_t, jacobian, k)
+end
+
+# The linear operator P (ρ̃ = P ρ) of a non-two-stage kernel.
+function _kernel_operator(solver, rmin, k::AbstractFilterKernel)
+    problem = solver.problem
+    k isa HelmholtzKernel && return HelmholtzFilterOperator(problem, rmin)
+    W = element_weight_matrix(problem, rmin, k)
+    return _density_filter_matrix(W, solver.elementinfo.cellvolumes)
 end
 
 function (cf::DensityFilterFun)(x::PseudoDensities{I,P}) where {I,P}
@@ -79,6 +127,11 @@ function gradient!(out::AbstractVecOrMat, f::DensityFilterFun, dy::AbstractVecOr
     end
     mul!(out, adjoint(f.jacobian), dy)
     return out
+end
+
+# The pullback of a linear density filter does not depend on the design.
+function gradient!(out::AbstractVecOrMat, f::DensityFilterFun, dy::AbstractVecOrMat, x)
+    return gradient!(out, f, dy)
 end
 
 function ChainRulesCore.rrule(f::DensityFilterFun, x::PseudoDensities)
@@ -154,9 +207,10 @@ function (cf::ProjectedDensityFilterFun)(x::PseudoDensities{I,P}) where {I,P}
 end
 
 """
-    ProjectedDensityFilterFun(solver; rmin, projection=HeavisideProjectionFun(10.0))
+    ProjectedDensityFilterFun(solver; rmin, projection=HeavisideProjectionFun(10.0), kernel=:two_stage)
 
-Convenience constructor: a [`DensityFilterFun`](@ref) followed by a projection
+Convenience constructor: a [`DensityFilterFun`](@ref) (with the given
+`kernel`) followed by a projection
 (applied *after* filtering). The default projection is a
 [`HeavisideProjectionFun`](@ref) with `β = 10`; pass any
 [`AbstractProjection`](@ref) (e.g. [`SigmoidProjectionFun`](@ref)) to change
@@ -165,8 +219,11 @@ the projection, or `nothing` for a plain filter. Use the 3-argument form
 *before* the filter instead.
 """
 function ProjectedDensityFilterFun(
-    solver::AbstractFEASolver; rmin, projection=HeavisideProjectionFun(10.0)
+    solver::AbstractFEASolver;
+    rmin,
+    projection=HeavisideProjectionFun(10.0),
+    kernel=:two_stage,
 )
-    filter = DensityFilterFun(solver, rmin)
+    filter = DensityFilterFun(solver, rmin; kernel)
     return ProjectedDensityFilterFun(filter, nothing, projection)
 end

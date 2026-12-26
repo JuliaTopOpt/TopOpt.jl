@@ -3,7 +3,8 @@ module Algorithms
 using Nonconvex, ..Functions, Parameters
 using ..TopOpt: PseudoDensities
 using ..TopOptProblems: getdomainmask
-using ..CheqFilters: AbstractCheqFilter, DensityFilterFun, SensFilterFun, gradient!
+using ..CheqFilters:
+    AbstractCheqFilter, DensityFilterFun, SensFilterFun, gradient!, design_dependent
 using Parameters: @unpack, @pack!
 using ..Utilities
 using LinearAlgebra: dot, rmul!
@@ -30,6 +31,23 @@ abstract type TopOptAlgorithm end
 # with respect to the unfiltered design variables. Linear density/sensitivity
 # filters propagate the gradient through their cached operators directly; the
 # Zygote pullback remains a fallback for general nonlinear filters.
+# BESO and GESO work on binary 0/1 designs. The density-weighted sensitivity
+# schemes (Sigmund 1997, Borrvall 2001) divide by max(ρ_e, ε) or by the local
+# density, which multiplies the sensitivity numbers of void elements by up to
+# 1/ε and breaks the add/remove ranking; they are meant for continuous designs.
+function _check_binary_sens_filter(filter, name)
+    filter isa SensFilterFun &&
+        design_dependent(filter) &&
+        throw(
+            ArgumentError(
+                "$name works on binary designs and needs a design-independent sensitivity filter " *
+                "(scheme=:plain or :bilateral), got scheme=:$(filter.scheme). The density-weighted " *
+                "schemes divide void-element sensitivities by ε; use them with OC or SIMP updates.",
+            ),
+        )
+    return nothing
+end
+
 function _filtered_compliance_sensitivity!(sens, comp::ComplianceFun, filter, x)
     return _filtered_compliance_sensitivity!(sens, comp, filter, x, nothing)
 end
@@ -46,14 +64,14 @@ function _filtered_compliance_sensitivity!(
         filtered = filter(PseudoDensities(x))
         if representation === nothing
             val = comp(filtered)
-            gradient!(sens, filter, comp.grad)
+            gradient!(sens, filter, comp.grad, x)
             return val
         elseif representation isa DensityRepresentation
             val = comp(representation(filtered.x))
             if representation.mask === nothing
-                gradient!(sens, filter, comp.grad)
+                gradient!(sens, filter, comp.grad, x)
             else
-                gradient!(sens, filter, comp.grad .* representation.mask)
+                gradient!(sens, filter, comp.grad .* representation.mask, x)
             end
             return val
         end

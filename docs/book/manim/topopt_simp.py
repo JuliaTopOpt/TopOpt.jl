@@ -75,7 +75,7 @@ def _run(job, script="topopt_simp.jl"):
 def simp(nelx, nely, volfrac=0.5, penal=3.0, rmin=1.5, bc=cantilever_bc,
          maxit=100, record_every=1, emin=1e-9, filt="density", tol=0.01,
          move=0.2, x0=None, return_x=False, return_info=False, penalty=None,
-         oc_exponent=0.5, min_it=5):
+         oc_exponent=0.5, min_it=5, kernel="two_stage", scheme="plain"):
     """Run SIMP with TopOpt.jl and return (snapshots, compliances[, x or info]) like simp88.simp.
 
     snapshots: list of (iteration, xPhys as (nely, nelx) array, row 0 at the top).
@@ -83,6 +83,8 @@ def simp(nelx, nely, volfrac=0.5, penal=3.0, rmin=1.5, bc=cantilever_bc,
     penalty: None (PowerPenaltyFun(penal)) or a dict, see `penalty_spec`.
     oc_exponent: damping exponent of the OC update (0.5 in the 88-line code).
     min_it: iterations before the change test may stop the run.
+    kernel: filter kernel ("two_stage", "cone", "gaussian", "constant", "helmholtz").
+    scheme: sensitivity-filter scheme ("plain", "sigmund", "sigmund_volume", "borrvall").
     info (return_info) also holds "changes", the max design change per iteration.
     """
     job = dict(nelx=int(nelx), nely=int(nely), volfrac=float(volfrac), penal=float(penal),
@@ -96,6 +98,10 @@ def simp(nelx, nely, volfrac=0.5, penal=3.0, rmin=1.5, bc=cantilever_bc,
         job["oc_exponent"] = float(oc_exponent)
     if min_it != 5:
         job["min_it"] = int(min_it)
+    if kernel != "two_stage":
+        job["kernel"] = str(kernel)
+    if scheme != "plain":
+        job["scheme"] = str(scheme)
     r = _run(job)
     snaps = [(s["it"], np.asarray(s["xPhys"]).reshape(nelx, nely).T.copy()) for s in r["snaps"]]
     comps = list(r["comps"])
@@ -134,6 +140,17 @@ def compliance(fields, nelx, nely, penalties, emin=1e-9, bc=cantilever_bc):
                penalties=list(penalties), fields=[_vec(f) for f in fields])
     r = _run(job, script="topopt_eval.jl")
     return np.asarray(r["comps"], float), np.asarray(r["ce"], float)
+
+
+def filter_columns(nelx, nely, rmin, kernels, elements, bc=cantilever_bc):
+    """Filtered field of a single solid element (a column of TopOpt.jl's P) for each kernel.
+
+    elements are 0-based indices in the 88-line order; returns {kernel: [field, ...]}.
+    """
+    job = dict(mode="filter_columns", nelx=int(nelx), nely=int(nely), bc=_bc_name(bc), emin=1e-9,
+               rmin=float(rmin), kernels=[str(k) for k in kernels], elements=[int(e) for e in elements])
+    r = _run(job, script="topopt_eval.jl")
+    return {k: [np.asarray(c, float) for c in v] for k, v in r["columns"].items()}
 
 
 def gradcheck(x, d, hs, nelx, nely, rmin, penal=3.0, emin=1e-9, bc=cantilever_bc):

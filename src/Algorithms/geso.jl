@@ -69,6 +69,7 @@ function GESO(
     k=10,
     representation=nothing,
 )
+    _check_binary_sens_filter(filter, "GESO")
     comp.solver === vol.solver || throw(
         ArgumentError(
             "GESO: comp and vol must be constructed from the same solver, got $(typeof(comp.solver)) and $(typeof(vol.solver)).",

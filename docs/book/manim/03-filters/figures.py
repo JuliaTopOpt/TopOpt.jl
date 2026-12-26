@@ -911,3 +911,39 @@ class DensityPipeline(Scene):
             ob.append(o)
             arrows.add(flow_arrow(pb[2] + [hw, 0, 0], o[0].get_left(), color=GREEN))
         self.add(head, *boxes, *ob, arrows)
+
+
+class FilterCatalogue(Scene):
+    """Every DensityFilterFun kernel on one problem, plus the original sensitivity filter."""
+
+    def construct(self):
+        import filters_data as fd
+        import topopt_simp as ts
+
+        self.camera.background_color = BG
+        r = fd.filter_catalogue()
+        nx, ny = r["mesh"]
+        self.add(header("One switch, the filters of the literature (computed with TopOpt.jl)",
+                        f"Half-MBB {nx} × {ny}, volume fraction 0.5, p = 3, r<sub>min</sub> = {r['rmin']:g}, OC update; "
+                        "top: the filtered field of one solid element"))
+        names = {"two_stage": "two-stage (default)", "cone": "cone", "gaussian": "Gaussian, σ = R/3",
+                 "constant": "constant", "helmholtz": "Helmholtz (PDE)"}
+        xs = [-5.6, -2.8, 0.0, 2.8, 5.6]
+        w = 2.55
+        for x0, k in zip(xs, fd.CATALOGUE_KERNELS):
+            col = r["columns"][k]
+            cx, cy = nx // 2, ny // 2
+            crop = col[cy - 4:cy + 5, cx - 6:cx + 7]
+            self.add(T(names[k], 16, INK, BOLD).move_to([x0, 2.5, 0]))
+            self.add(framed(crop / crop.max(), 2.1, (x0, 1.55), cmap="blue", scale=16))
+            reach = int((col > 0.01 * col.max()).sum())
+            self.add(T(f"{reach} elements above 1% of peak", 13, MUTED).move_to([x0, 0.65, 0]))
+            d = r["designs"][k]
+            self.add(framed(d["x"], w, (x0, -0.3), scale=max(1, 300 // nx)))
+            self.add(M(f"c = {d['c']:.1f}, gray {100 * ts.grayness(d['x']):.0f}%", 15, INK)
+                     .move_to([x0, -1.1, 0]))
+        d = r["designs"]["sigmund"]
+        self.add(framed(d["x"], 3.0, (-3.0, -2.5), scale=max(1, 300 // nx)))
+        self.add(M(f"<b>sensitivity filter</b>, cone weights, scheme :sigmund\n"
+                   f"(the 99/88-line filter): c = {d['c']:.1f}, gray {100 * ts.grayness(d['x']):.0f}%",
+                   15, INK).move_to([1.6, -2.5, 0]))
