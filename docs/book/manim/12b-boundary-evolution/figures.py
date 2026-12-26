@@ -1147,7 +1147,10 @@ class TopologicalIndicator(Scene):
             "Fully solid 40 × 20 cantilever (left edge clamped, load at mid right edge), plane stress, ν = 0.3, E = 1",
         )
         nx, ny, nu = 40, 20, 0.3
-        _, _, sig, comp = LG.cantilever_fe(np.ones((ny, nx)), nu=nu)
+        from topopt_simp import stresses  # TopOpt.jl PointLoadCantilever (E = 1, ν = 0.3, unit load)
+
+        sig, comp = stresses(np.ones((ny, nx)), nx, ny, emin=1e-3, penal=3.0)
+        sig = sig[::-1]  # row 0 = bottom, as in the rest of this scene
         sxx, syy, sxy = sig[..., 0], sig[..., 1], sig[..., 2]
         ss = sxx ** 2 + syy ** 2 + 2 * sxy ** 2
         tr = sxx + syy

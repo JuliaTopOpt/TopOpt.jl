@@ -297,10 +297,11 @@ class BESORun(Scene):
         self.add(box, support, load)
 
         cmax = float(np.max(comps)) * 1.1
-        c2p_c, ax_c = make_plot_axes((1.35, 0.55), 4.6, 1.75, (0, n), (0, cmax),
+        xmax = 20 * int(np.ceil(n / 20))  # end the axis on a tick
+        c2p_c, ax_c = make_plot_axes((1.35, 0.55), 4.6, 1.75, (0, xmax), (0, cmax),
                                      [0, 20, 40, 60], [0, round(cmax / 2), round(cmax)],
                                      x_label=None, y_label="compliance c", y_label_buff=0.75, tick_font=14, label_font=16)
-        c2p_v, ax_v = make_plot_axes((1.35, -2.35), 4.6, 1.75, (0, n), (0.4, 1.0),
+        c2p_v, ax_v = make_plot_axes((1.35, -2.35), 4.6, 1.75, (0, xmax), (0.4, 1.0),
                                      [0, 20, 40, 60], [0.5, 0.75, 1.0], ["0", "20", "40", "60"],
                                      x_label="iteration", y_label="volume", y_label_buff=0.75, tick_font=14, label_font=16)
         self.add(ax_c, ax_v, dashed_segment(c2p_v, 0, 0.5, n, 0.5, ORANGE),

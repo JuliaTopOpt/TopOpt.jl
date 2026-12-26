@@ -432,7 +432,7 @@ class CapsuleCombine(Scene):
         nx, ny, f = d["nx"], d["ny"], d["fields"]
         self.add(header("Where capsules overlap, the combination decides",
                         "two capsules (r = 3, w = 1.5) on a 60 × 36 mesh, CapsuleDensityMap with "
-                        "combine = :max and :pnorm (computed)"))
+                        "the max and p-norm combinations (computed)"))
         cs = 0.055
         col = 44  # the slice: element column with centroid x = 44.5
         specs = [("max", "maximum", BLUE), ("p4", "p-norm, p = 4", ORANGE), ("p1", "clamped sum, p = 1", PURPLE)]

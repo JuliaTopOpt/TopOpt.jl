@@ -20,6 +20,11 @@
 #                 K as COO triplets and f, both in the 88-line DOF order
 #                 (node = (nely + 1) ix + iy with iy from the top, DOFs x, y
 #                 per node) with the fixed DOFs removed.
+#   "stresses"    Element-average stress tensors of a density field (penalized,
+#                 no filter) from StressTensorFun, which uses the solid
+#                 constitutive law (microscopic stress). Keys: nelx, nely, bc,
+#                 emin, penal, x. Returns sxx, syy, sxy (88-line element
+#                 order) and the compliance c.
 #   "gradcheck"   Gradient of c(x) = compliance(P x) (P: DensityFilterFun) by
 #                 Zygote through TopOpt.jl's adjoint, against finite
 #                 differences along a direction d. Keys: nelx, nely, bc, emin,
@@ -153,6 +158,20 @@ function eval_stiffness(job)
     )
 end
 
+function eval_stresses(job)
+    pen = PowerPenaltyFun(Float64(job["penal"]))
+    solver, _, to88, from88 = setup_eval(job, pen)
+    x = PseudoDensities(from88(job["x"]))
+    u = DisplacementFun(solver)(x)
+    σ = StressTensorFun(solver)(u)
+    return Dict{String,Any}(
+        "sxx" => to88([s[1, 1] for s in σ]),
+        "syy" => to88([s[2, 2] for s in σ]),
+        "sxy" => to88([s[1, 2] for s in σ]),
+        "c" => dot(u.u, solver.globalinfo.f),
+    )
+end
+
 job = JSON.parsefile(ARGS[1]; null=nothing)
 res = if job["mode"] == "filter_columns"
     eval_filter_columns(job)
@@ -164,6 +183,8 @@ elseif job["mode"] == "filter_matrix"
     eval_filter_matrix(job)
 elseif job["mode"] == "stiffness"
     eval_stiffness(job)
+elseif job["mode"] == "stresses"
+    eval_stresses(job)
 else
     error("unknown mode $(job["mode"])")
 end

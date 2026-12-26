@@ -1,4 +1,4 @@
-flowchart LR
+flowchart TD
     A{"Use a general optimizer<br/>(MMA, Ipopt) and<br/>AD-composed objectives?"}
     A -- yes --> N["SignedDistanceDensityMap<br/>(nodal map, 2D or 3D)"]
     A -- no --> B{"2D or 3D?"}
@@ -12,3 +12,7 @@ flowchart LR
     M -- "reproduce OpenLSTO" --> G[":gauss_least_squares<br/>(default)"]
     M -- "exact discrete adjoint" --> P[":local_perturbation<br/>(ParaLeSTO style)"]
     D -. "reference / parity checks" .-> O["TopOpt.OpenLSTO<br/>(self-contained port)"]
+    classDef q fill:#FFF7ED,stroke:#EA580C,stroke-width:2px,color:#0F172A
+    classDef a fill:#F0FDF4,stroke:#15803D,stroke-width:2px,color:#0F172A
+    class A,B,C,M q
+    class N,C3,D,S,G,P,O a

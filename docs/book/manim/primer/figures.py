@@ -252,9 +252,10 @@ class NormBalls(Scene):
             v = (np.sum(sig ** p)) ** (1 / p)
             self.add(Dot(c2p(p, v), color=BLUE, radius=0.06))
             self.add(T(f"{v:.2f}", 16, BLUE).move_to(c2p(p, v) + np.array([0.3 if p < 30 else -0.05, 0.28, 0])))
-        self.add(M("σ = (1, 0.9, 0.7, 0.5, 0.3). ‖σ‖<sub>p</sub> ≥ max σ<sub>i</sub> for every p,\n"
-                   "so a p-norm stress aggregate overestimates the peak.",
-                   16, MUTED).move_to([3.7, -3.45, 0]))
+        self.add(VGroup(
+            M("For $\\sigma = (1,\\ 0.9,\\ 0.7,\\ 0.5,\\ 0.3)$: $\\|\\sigma\\|_p \\ge \\max_i \\sigma_i$ for every $p$,", 16, MUTED),
+            M("so a p-norm stress aggregate overestimates the peak.", 16, MUTED),
+        ).arrange(DOWN, buff=0.1).move_to([3.7, -3.45, 0]))
 
 
 class Convexity(Scene):

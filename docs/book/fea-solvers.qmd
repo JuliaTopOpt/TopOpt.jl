@@ -691,7 +691,7 @@ termination.
 The choice depends on problem size, conditioning, and the number of right-hand
 sides. A rule of thumb:
 
-![](figures/fea-solvers/solver_flowchart.png){fig-alt="Decision flowchart for choosing a linear solver: DirectSolver for 2D or small 3D, matrix-free CG when memory is short, direct with factor reuse for many load cases, otherwise assembled CG with incomplete Cholesky or AMG."}
+![](figures/fea-solvers/solver_flowchart.png){width="60%" fig-alt="Decision flowchart for choosing a linear solver: DirectSolver for 2D or small 3D, matrix-free CG when memory is short, direct with factor reuse for many load cases, otherwise assembled CG with incomplete Cholesky or AMG."}
 
 The details:
 
@@ -899,7 +899,7 @@ floor to hold it. Use
 design, and use the full solver/objective functions when a differentiable
 gradient is needed.
 
-![A computed example of rounding breaking the load path. A low-penalty run ($p=2$, $V=0.15$, $r_{\min}=3$) has 44% gray elements and compliance 467. Rounding at 0.5 keeps only the strongest members, and the loaded corner becomes an island (orange). With `hard=true` the void has zero stiffness, so `K` is singular: the solver warns that the matrix is not positive definite and the compliance is `NaN`. With a soft floor the solve succeeds, but the compliance (8,090 for $x_{\min}=10^{-3}$, $5.7\times10^{9}$ for $10^{-9}$) only measures the floor. The design is computed with TopOpt.jl and the 88-line OC update; the rounded solves use the NumPy reference model, which has the same element and the same rounding rule.](figures/fea-solvers/rounding_disconnects.png){#fig-rounding}
+![A computed example of rounding breaking the load path. A low-penalty run ($p=2$, $V=0.15$, $r_{\min}=3$) has 44% gray elements and compliance 467. Rounding at 0.5 keeps only the strongest members, and the loaded corner becomes an island (orange). With `hard=true` the void has zero stiffness, so `K` is singular: the solver warns that the matrix is not positive definite and the compliance is `NaN`. With a soft floor the solve succeeds, but the compliance (8,090 for $x_{\min}=10^{-3}$, $5.7\times10^{9}$ for $10^{-9}$) only measures the floor. The design is computed with TopOpt.jl and the 88-line OC update; the rounded designs are solved with stiffness matrices assembled by TopOpt.jl, and the `hard=true` failure is that of `simulate` itself.](figures/fea-solvers/rounding_disconnects.png){#fig-rounding}
 
 The `PseudoDensities{I,P,F}` wrapper carries compile-time flags for
 interpolation, penalization, and filtering—type parameters that record whether

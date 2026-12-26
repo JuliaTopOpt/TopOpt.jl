@@ -430,14 +430,11 @@ class TrussElement(Scene):
         pc = np.array([3.7, -0.4, 0])
         self.add(rounded_panel(pc, 5.6, 4.6))
         self.add(VGroup(
-            M("K<sub>e</sub> = (EA/L) a a<sup>T</sup>,   a = (−r; r)", 18, INK),
-            M("c = cos θ, s = sin θ", 16, MUTED),
-            M("(EA/L) ×", 17, INK),
-            M("[  c²    cs   −c²   −cs ]", 17, INK),
-            M("[  cs    s²   −cs   −s² ]", 17, INK),
-            M("[ −c²   −cs    c²    cs ]", 17, INK),
-            M("[ −cs   −s²    cs    s² ]", 17, INK),
-            M("energy ½ (EA/L) Δ²: rank one", 16, TEAL),
+            M(r"$K_e = \frac{EA}{L}\,a\,a^{\mathsf T},\quad a = (-r;\ r)$", 18, INK),
+            M(r"$c = \cos\theta,\ s = \sin\theta$", 16, MUTED),
+            M(r"$K_e = \dfrac{EA}{L}\begin{bmatrix} c^2 & cs & -c^2 & -cs \\ cs & s^2 & -cs & -s^2 \\ "
+              r"-c^2 & -cs & c^2 & cs \\ -cs & -s^2 & cs & s^2 \end{bmatrix}$", 18, INK),
+            M(r"energy $\tfrac12 \frac{EA}{L}\Delta^2$: rank one", 16, TEAL),
         ).arrange(DOWN, buff=0.13).move_to(pc))
 
 

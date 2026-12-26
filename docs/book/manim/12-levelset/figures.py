@@ -64,7 +64,7 @@ class LevelSetMethodsOverview(Scene):
             n = np.array([np.cos(th) / a_ell, np.sin(th) / b_ell, 0.0])
             n = n / np.linalg.norm(n)
             act2.add(arrow(p, p + n * 0.40, color=ORANGE, stroke_width=3.2, tip_length=0.12))
-        act2.add(M("V<sub>n</sub> m", 22, ORANGE, BOLD).move_to([-1.25, -0.15, 0]))
+        act2.add(M(r"$V_n\,\mathbf{n}$", 22, ORANGE, BOLD).move_to([-1.25, -0.15, 0]))
         act2.add(M("Shape sensitivity", 26, INK, BOLD).move_to([2.1, 0.45, 0]))
         act2.add(M("→  normal velocity V<sub>n</sub>", 26, INK, BOLD).move_to([2.1, -0.30, 0]))
         self.play(FadeOut(act1), run_time=0.5)
@@ -315,7 +315,7 @@ class NormalVelocityTransport(Scene):
             end = p + np.array([n[0], n[1], 0]) * 0.34
             normals.add(arrow(p, end, color=ORANGE, stroke_width=3.0, tip_length=0.11))
         omega_l = M("Ω", 27, BLUE, BOLD).move_to([xl, yl, 0])
-        normal_label = M("V<sub>n</sub> m", 22, ORANGE, BOLD).move_to([-1.20, -0.25, 0])
+        normal_label = M(r"$V_n\,\mathbf{n}$", 22, ORANGE, BOLD).move_to([-1.20, -0.25, 0])
         left_cap = T("region Ω changes", 20, BLUE, BOLD).move_to([xl, -2.35, 0])
 
         # Right: tangential motion leaves the shape unchanged.
@@ -516,12 +516,12 @@ class ShapeDerivative(Scene):
         omega = M("Ω", 30, BLUE, BOLD).move_to([cx - 0.10, cy, 0])
         gamma_lab = M("Γ", 23, INK, BOLD).move_to([cx - 1.40, cy + 1.00, 0])
         gamma_t = M("Γ<sub>t</sub>", 22, ORANGE, BOLD).move_to([cx + a + 0.55, cy + b * 0.95, 0])
-        vel_lab = M("V<sub>n</sub> m", 22, ORANGE, BOLD).move_to([cx + 1.15, cy - 1.30, 0])
+        vel_lab = M(r"$V_n\,\mathbf{n}$", 22, ORANGE, BOLD).move_to([cx + 1.15, cy - 1.30, 0])
 
         rpanel = rounded_panel([3.45, -0.25, 0], 6.0, 4.2, radius=0.18)
         rtitle = T("Hadamard shape derivative", 24, INK, BOLD).move_to([3.45, 1.30, 0])
-        formula = M("dJ/dt = ∫<sub>Γ</sub> g(x) V<sub>n</sub>(x) ds", 31, INK, BOLD).move_to([3.45, 0.30, 0])
-        desc = T("g: local density sensitivity", 22, MUTED).move_to([3.45, -0.55, 0])
+        formula = M(r"$\dfrac{dJ}{dt} = \int_\Gamma g(x)\,V_n(x)\,ds$", 31, INK, BOLD).move_to([3.45, 0.30, 0])
+        desc = M(r"$g$: shape gradient on $\Gamma$; for compliance $g = \lambda - \varepsilon : C : \varepsilon$", 20, MUTED).move_to([3.45, -0.55, 0])
 
         self.add(
             head,
@@ -1038,7 +1038,13 @@ class StrainEnergyBoundary(Scene):
         self.camera.background_color = BG
         xs, ys, dh = cantilever_holes_field()
         alpha = LG.area_fractions_ms(dh)
-        u, energy, sig, comp = LG.cantilever_fe(alpha)
+        # TopOpt.jl solve: PointLoadCantilever (unit load), E = α (linear, x_min = 1e-3); the
+        # element energies u_eᵀK_e⁰u_e come from TopOpt.jl's adjoint (topopt_eval.jl "compliance")
+        from topopt_simp import compliance, penalty_spec
+        ny, nx = alpha.shape
+        C, CE = compliance([alpha[::-1].ravel(order="F")], nx, ny, [penalty_spec("power", 1.0)], emin=1e-3)
+        comp = float(C[0, 0])
+        energy = np.asarray(CE[0, 0], float).reshape((ny, nx), order="F")[::-1]  # row 0 = bottom
         head = header(
             "The compliance shape gradient lives on the boundary",
             "Strain-energy density ε:C₀:ε sampled on Γ (colour) and the resulting normal velocity V<sub>n</sub> = τ(ε:C₀:ε − λ)",

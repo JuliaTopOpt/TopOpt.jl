@@ -1,7 +1,11 @@
-flowchart LR
-  A{"2D, or 3D with<br/>fewer than ~200k DOFs?"} -->|yes| D[DirectSolver]
-  A -->|no| B{"Memory for an<br/>assembled matrix?"}
-  B -->|no| M[CGMatrixFreeSolver + diagonal preconditioner]
-  B -->|yes| C{"Many load cases<br/>sharing one K?"}
-  C -->|yes| D2[DirectSolver if the factor fits; reuse it]
-  C -->|no| G[CGAssemblySolver + incomplete Cholesky or AMG]
+flowchart TD
+    A{"2D, or 3D with<br/>fewer than ~200k DOFs?"} -->|yes| D[DirectSolver]
+    A -->|no| B{"Memory for an<br/>assembled matrix?"}
+    B -->|no| M["CGMatrixFreeSolver<br/>+ diagonal preconditioner"]
+    B -->|yes| C{"Many load cases<br/>sharing one K?"}
+    C -->|yes| D2["DirectSolver if the factor fits;<br/>reuse it"]
+    C -->|no| G["CGAssemblySolver<br/>+ incomplete Cholesky or AMG"]
+    classDef q fill:#FFF7ED,stroke:#EA580C,stroke-width:2px,color:#0F172A
+    classDef a fill:#F0FDF4,stroke:#15803D,stroke-width:2px,color:#0F172A
+    class A,B,C q
+    class D,M,D2,G a

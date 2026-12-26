@@ -33,7 +33,7 @@ for mmd in "${files[@]}"; do
         # House style (manim/book_style.py): Noto Sans, slate panels, the book palette.
         # Give fontFamily as a single name: a comma list makes the PNG labels fall back to monospace.
         # Extra padding: the screenshot is cropped tight to the diagram box.
-        printf '%%%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Noto Sans", "primaryColor": "#F8FAFC", "primaryBorderColor": "#94A3B8", "primaryTextColor": "#0F172A", "secondaryColor": "#EFF6FF", "tertiaryColor": "#FFF7ED", "lineColor": "#64748B", "textColor": "#0F172A", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "edgeLabelBackground": "#ffffff"}, "flowchart": {"diagramPadding": 40, "wrappingWidth": 320}}}%%%%\n'
+        printf '%%%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Noto Sans", "primaryColor": "#F8FAFC", "primaryBorderColor": "#64748B", "fontSize": "18px", "primaryTextColor": "#0F172A", "secondaryColor": "#EFF6FF", "tertiaryColor": "#FFF7ED", "lineColor": "#64748B", "textColor": "#0F172A", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "edgeLabelBackground": "#ffffff"}, "flowchart": {"diagramPadding": 40, "wrappingWidth": 320}}}%%%%\n'
         cat "$mmd"
         printf '```\n'
     } > "$dir/d.qmd"
@@ -46,7 +46,7 @@ for mmd in "${files[@]}"; do
         mkdir -p "$sdir"
         {
             printf -- '---\nformat:\n  html:\n    mermaid-format: svg\n---\n\n```{mermaid}\n'
-            printf '%%%%{init: {"securityLevel": "loose", "htmlLabels": false, "theme": "base", "themeVariables": {"fontFamily": "Noto Sans", "primaryColor": "#F8FAFC", "primaryBorderColor": "#94A3B8", "primaryTextColor": "#0F172A", "secondaryColor": "#EFF6FF", "tertiaryColor": "#FFF7ED", "lineColor": "#64748B", "textColor": "#0F172A", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "edgeLabelBackground": "#ffffff"}, "flowchart": {"diagramPadding": 20, "htmlLabels": false, "wrappingWidth": 320}}}%%%%\n'
+            printf '%%%%{init: {"securityLevel": "loose", "htmlLabels": false, "theme": "base", "themeVariables": {"fontFamily": "Noto Sans", "primaryColor": "#F8FAFC", "primaryBorderColor": "#64748B", "fontSize": "18px", "primaryTextColor": "#0F172A", "secondaryColor": "#EFF6FF", "tertiaryColor": "#FFF7ED", "lineColor": "#64748B", "textColor": "#0F172A", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "edgeLabelBackground": "#ffffff"}, "flowchart": {"diagramPadding": 20, "htmlLabels": false, "wrappingWidth": 320}}}%%%%\n'
             cat "$mmd"
             printf '```\n'
         } > "$sdir/d.qmd"

@@ -74,7 +74,7 @@ class BESORanking(Scene):
                  .move_to(c2s(0.5, np.log10(FLOOR)) + DOWN * 0.48))
         # right bottom: compliance
         cmax = float(np.max(comps)) * 1.1
-        c2c, ax_c = make_plot_axes((1.35, -2.75), 4.9, 1.6, (0, n), (0, cmax),
+        c2c, ax_c = make_plot_axes((1.35, -2.75), 4.9, 1.6, (0, 20 * int(np.ceil(n / 20))), (0, cmax),
                                    [0, 20, 40, 60], [0, round(cmax / 2), round(cmax)],
                                    x_label="iteration", y_label="compliance", y_label_buff=0.8,
                                    tick_font=14, label_font=16)
