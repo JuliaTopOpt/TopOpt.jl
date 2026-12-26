@@ -1,0 +1,9 @@
+<script>
+/* Decide before first paint whether the chapter contents start hidden, so the
+   sidebar does not flash open and then close (see toc-widget.html). */
+(function () {
+  var saved = null;
+  try { saved = localStorage.getItem("topopt-book-toc"); } catch (e) {}
+  if (saved !== "shown") document.documentElement.classList.add("toc-hidden");
+})();
+</script>
