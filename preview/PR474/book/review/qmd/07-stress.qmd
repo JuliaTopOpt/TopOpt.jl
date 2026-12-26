@@ -1,0 +1,606 @@
+---
+title: "Stress Constraints"
+---
+
+Minimum compliance keeps a structure stiff on average, but it says nothing
+about where the material is overloaded. A design can be stiff and still
+concentrate stress at a few points until the material yields (deforms
+permanently). Stress constraints limit the peak stress, and they are harder to
+handle than compliance for two independent reasons:
+
+1. **Locality.** Stress is computed element by element from the displacement
+   field, so a stress limit requires one constraint per element (or per
+   quadrature point) rather than one global constraint.
+2. **Singularity.** The stress computed in a nearly void element can remain
+   finite even as its density goes to zero, producing *singular optima*:
+   isolated optimal designs surrounded by infeasible designs (explained
+   below), which gradient-based optimizers cannot reach.
+
+This chapter develops the stress measures, the relaxation and aggregation
+methods that make stress-constrained optimization tractable (stress relaxation
+modifies the stress measure at low density; aggregation combines many local
+constraints into a few smooth measures; both are defined below), and closes with
+the choice of aggregation parameters. The adjoint sensitivity of the
+aggregated stress, the calibration of the stress limit, the checks needed to
+verify a stress-constrained result, and the TopOpt.jl functions are in the
+next chapter, [Stress Sensitivities and Implementation](07b-stress-implementation.qmd).
+The history and comparison of methods is treated in
+@DuysinxBendsoe1998, @Le2010, @Verbart2017, and the thesis of @Verbart2015.
+
+## Stress in linear elasticity {#sec-stress-elasticity}
+
+For an isotropic linear elastic material, the stress tensor is $\sigma = C_0:\varepsilon(u) = \lambda\operatorname{tr}(\varepsilon)I + 2\mu\varepsilon$, where $C_0$ is the solid elasticity tensor (the stress-strain law of full-density material), $\lambda$ and $\mu$ are the Lamé constants, $\operatorname{tr}$ is the trace (the sum of the diagonal entries), $I$ is the identity tensor, and
+$\varepsilon(u)=\tfrac12(\nabla u+\nabla u^{\mathsf T})$. In Voigt notation
+(which stores the independent components of a symmetric tensor as a vector),
+the six independent components in 3D are $(\sigma_{xx},\sigma_{yy},\sigma_{zz},\sigma_{xy},\sigma_{yz},\sigma_{zx})$.
+In 2D plane stress, $\sigma_{zz}=\sigma_{xz}=\sigma_{yz}=0$; in plane strain,
+$\sigma_{zz}=\lambda(\varepsilon_{xx}+\varepsilon_{yy})$ is nonzero and
+contributes to the von Mises measure (the scalar equivalent stress defined
+next).
+
+The **von Mises equivalent stress** is a scalar measure of the stress state
+used to compare a multiaxial stress against a uniaxial material limit such as
+the yield stress:
+
+$$
+\sigma_{\mathrm{vm}}
+= \sqrt{
+  \frac{1}{2}\bigl[(\sigma_{xx}-\sigma_{yy})^2
+  +(\sigma_{yy}-\sigma_{zz})^2
+  +(\sigma_{zz}-\sigma_{xx})^2\bigr]
+  + 3\bigl(\sigma_{xy}^2+\sigma_{yz}^2+\sigma_{zx}^2\bigr)
+}.
+$$
+
+For plane stress with $\sigma_{zz}=0$, this reduces to
+
+$$
+\sigma_{\mathrm{vm}}^2
+= \sigma_{xx}^2-\sigma_{xx}\sigma_{yy}
+  +\sigma_{yy}^2+3\sigma_{xy}^2
+= \sigma_{\mathrm{vc}}^{\mathsf T}V_{\mathrm{vm}}\sigma_{\mathrm{vc}},
+$$
+
+where $\sigma_{\mathrm{vc}}=(\sigma_{xx},\sigma_{yy},\sigma_{xy})$ and
+
+$$
+V_{\mathrm{vm}}
+=
+\begin{pmatrix}
+1 & -\tfrac12 & 0 \\
+-\tfrac12 & 1 & 0 \\
+0 & 0 & 3
+\end{pmatrix}.
+$$
+
+![The von Mises limit in principal stress space (plane stress). The safe set $\sigma_1^2-\sigma_1\sigma_2+\sigma_2^2\le\sigma_{\lim}^2$ is an ellipse whose axes are the eigenvectors of the restricted $V_{\mathrm{vm}}$: semi-axis $\sqrt2\,\sigma_{\lim}$ along $(1,1)$ (equal principal stresses, eigenvalue $\tfrac12$) and $\sqrt{2/3}\,\sigma_{\lim}$ along $(1,-1)$ (pure shear, eigenvalue $\tfrac32$). Uniaxial, equibiaxial and pure-shear states at the limit lie on the curve; the marked points inside and outside have $\sigma_{\mathrm{vm}}=0.44$ and $1.37\,\sigma_{\lim}$. Because $V_{\mathrm{vm}}$ is positive semidefinite, the safe set is convex.](figures/07-stress/von_mises_ellipse.png){#fig-von-mises-ellipse}
+
+The same quadratic form written with a 3D stress vector and the corresponding
+six-component symmetric matrix gives the 3D von Mises measure; the
+off-diagonal scalar shear terms carry a factor of three in the quadratic form.
+TopOpt.jl's `von_mises(σ)` evaluates the 3×3 tensor formula for both 2D
+(including the plane-strain $\sigma_{zz}$ term) and 3D stress tensors.
+
+**Plane strain is the default.** TopOpt.jl's 2D problems use plane strain
+unless `planestress=true` is passed, and in plane strain the $3\times3$
+$V_{\mathrm{vm}}$ above is *not* correct, because
+$\sigma_{zz}=\nu(\sigma_{xx}+\sigma_{yy})\neq0$. Use the four-component
+vector $(\sigma_{xx},\sigma_{yy},\sigma_{zz},\sigma_{xy})$ with
+
+$$
+\sigma_{\mathrm{vm}}^2=\sigma^{\mathsf T}V_{\mathrm{vm}}^{\mathrm{pe}}\sigma,
+\qquad
+V_{\mathrm{vm}}^{\mathrm{pe}}=
+\begin{pmatrix}
+1 & -\tfrac12 & -\tfrac12 & 0\\
+-\tfrac12 & 1 & -\tfrac12 & 0\\
+-\tfrac12 & -\tfrac12 & 1 & 0\\
+0 & 0 & 0 & 3
+\end{pmatrix},
+$$
+
+and remember that $\sigma_{zz}$ depends on the in-plane strains when
+differentiating.
+`StressTensorFun(solver)` precomputes a linear map from element nodal
+displacements to the element stress tensor; evaluating the map and its
+reverse rule is a matrix-vector product, not a new finite-element solve.
+`ElementStressTensorFun` provides the same map for a single element, and
+`ElementStressTensorKernelFun` provides the local quadrature-point map used in
+tests and AD compositions.
+
+The physical stress of a porous (intermediate-density) or SIMP element is the
+**microscopic** stress, evaluated with the solid elasticity tensor on that
+element's strain field: $\sigma = C_0:\varepsilon(u)$ restricted to element $e$.
+It does not contain a factor of $\rho_e^p$: the stiffness matrix of an
+intermediate-density element is reduced by the interpolation, but the strain
+field it experiences is a local strain, and the microscopic stress in the
+solid phase is obtained by applying the solid law to that strain. This differs
+from the **homogenized** (or **macroscopic**) stress, which is the
+density-weighted average stress of an equivalent porous material and does
+vanish with density. The contrast between the two is the source of the stress
+singularity.
+
+This definition is a **modeling convention**, not a law of physics. It is the
+standard choice for SIMP [@DuysinxBendsoe1998]: it assumes that an
+intermediate-density element represents a porous microstructure whose solid
+struts see the element's average strain. For an actual microstructure (for
+example a rank-2 laminate) the local stress in the solid phase depends on the
+microstructure geometry, and homogenization gives a different density
+scaling. The qp-relaxation below can be read as a rough model of that
+scaling. Treat the microscopic-stress formula as "the stress the solid phase
+would have if it saw this strain", and verify final designs on solid
+elements where the convention and physics agree.
+
+@fig-porous-cell-stress makes the convention concrete with a real
+microstructure. Before looking, predict: if a porous cell is stretched by a
+fixed strain and its holes grow, what happens to the stress in its struts?
+
+![Microscopic versus homogenized stress in a porous cell (computed with a NumPy plane-stress Q4 model, 60 × 60 elements per cell). A unit square cell with a central square hole is stretched by a fixed macroscopic strain $\varepsilon_x$ (left edge $u_x=0$, right edge $u_x=\varepsilon_x$). Left: the von Mises field for hole side 0.8 ($\rho=0.36$); the two struts along the load carry about $E_0\varepsilon_x$ and the cross struts carry almost nothing. Right: as the hole grows, the homogenized stress $\Sigma_x$ (reaction per unit height) falls toward zero (0.067 at $\rho=0.13$), but the peak strut stress stays above $E_0\varepsilon_x$ (1.05 at $\rho=0.13$; near $\rho=1$ the small hole is a stress raiser and the peak reaches 2.05). The microscopic stress is what can break the material, and it does not vanish with the density, which is why a stress constraint on a vanishing element still bites.](figures/07-stress/porous_cell_stress.png){#fig-porous-cell-stress}
+
+## Why the naive stress constraint fails {#sec-stress-singular}
+
+The obvious local stress constraint is $\frac{\sigma_{\mathrm{vm},e}}{\sigma_{\lim}} \le 1 \qquad e=1,\dots,n_e$, where $\sigma_{\lim}$ is the allowable stress and $n_e$ is the number of elements. As an element density
+$\rho_e\to0$, the element carries almost no load, but its microscopic stress
+does not necessarily tend to zero: the strain in the surrounding material can
+remain finite. A void element therefore carries a constraint
+$g_e(\rho)=\sigma_{\mathrm{vm},e}/\sigma_{\lim}-1\le0$ that does not become
+automatically satisfied at $\rho_e=0$. If a load-bearing member has to be
+removed to reach the optimum, the path of densities toward zero crosses a
+region where the constraint is violated. The true optimum then lies in a
+**degenerate part of the feasible set**: a lower-dimensional piece (a spike
+or line segment along a coordinate axis, where some densities are exactly
+zero) that is attached to the main feasible region only at a point or not at
+all. Constraint qualifications fail there, so KKT-based optimizers cannot
+move into it from the main body of the feasible set. This is the **singular optimum**
+phenomenon, first observed in a three-bar truss by @SvedGinos1968 and analyzed
+for continuum SIMP by @DuysinxBendsoe1998 and @ChengGuo1997.
+
+@fig-stress-singular-optimum makes this concrete. Before playing it, predict:
+if the middle bar of a three-bar truss is allowed only a quarter of the
+stress of the side bars, is the lightest design the one with all three bars,
+or one without the middle bar?
+
+::: {#fig-stress-singular-optimum}
+{{< video figures/07-stress/stress_singular_optimum.mp4 >}}
+
+**A singular optimum in a three-bar truss and how relaxation reaches it (computed).** Minimum volume $V=A_m+2\sqrt2A_s$ of a three-bar truss (middle bar vertical, side bars at $45^\circ$, a vertical load $P$) in which the middle bar may carry only $\sigma_{\lim}/4$. Any design with a middle bar needs $A_m+A_s/\sqrt2\ge4$, so the best regular design is $V=4$ at $(A_s,A_m)=(0,4)$. Without the middle bar only $A_s\ge1/\sqrt2$ is needed: the green segment on the $A_m=0$ axis is a spike of the feasible set, and its end $(0.707,0)$ with $V=2$ is the singular optimum, which no path through the main feasible region reaches. The animation then fills in the feasible set of the ε-relaxed constraint $\rho_m(\sigma_m/\sigma_{\lim,m}-1)\le\varepsilon$ ($\rho_m=A_m/6$) for decreasing $\varepsilon$ and of the qp-relaxed constraint with $q=0.5$. The relaxation joins the spike to the main region, and the relaxed optimum (dot) moves continuously to the singular one: $V=1.499$, $1.754$ and $1.893$ for $\varepsilon=0.2$, $0.1$ and $0.05$, and $V=1.730$ for qp with $q=0.5$. Relaxation turns an unreachable spike into a corridor a gradient method can follow, at the price of solving a slightly different problem.
+:::
+
+In the relaxation formulas below, $\sigma_e$ denotes the scalar element stress
+magnitude (for example the von Mises stress $\sigma_{\mathrm{vm},e}$),
+$\tilde\sigma_e$ denotes a relaxed stress, and $\varepsilon$ in a relaxation
+formula is a scalar parameter, not the strain tensor $\varepsilon(u)$ used
+above.
+
+There are two principal ways to remove the singularity:
+
+1. **Stress relaxation.** Modify the stress measure so that it vanishes in
+   void material, for example $\tilde\sigma_e=\rho_e^q\sigma_e$ with $q>0$.
+2. **Constraint relaxation.** Multiply the constraint by a density and add a
+   small positive relaxation, for example
+   $\rho_e(\sigma_e/\sigma_{\lim}-1)-\varepsilon\le0$, and drive
+   $\varepsilon\to0$ by continuation (solving a sequence of problems with
+   decreasing $\varepsilon$).
+
+![Two relaxation strategies that make low-density elements feasible (illustrative curves for a fixed microscopic stress $1.5\,\sigma_{\lim}$). Left: qp-relaxation with $q=0.5$; the relaxed stress $\rho_e^q\sigma_e$ falls below the limit for $\rho_e<0.44$. The red point marks the void floor $\rho_e=x_{\min}=10^{-3}$, where the relaxed stress is $0.03\sigma_e$, small but not zero. Right: ε-relaxation with $\varepsilon=0.06$ allows a stress ratio up to $1+\varepsilon/\rho_e$. In both, the shaded region is feasible, and the microscopic stress remains the physical check.](figures/07-stress/stress_relaxation.png){#fig-stress-relaxation}
+
+A third, less common route is the **damage approach** of @Verbart2015, in
+which a stress violation degrades the material stiffness where the stress
+exceeds the allowable value, so the optimizer is encouraged to remove
+overstressed material without adding a separate local constraint. The
+unified aggregation and relaxation approach of @Verbart2015 and @Verbart2017
+uses an aggregation function that simultaneously perturbs the feasible domain,
+so that a separate relaxation parameter is not needed. These ideas are
+discussed after the basic relaxation formulas.
+
+### qp-relaxation: relaxed stress {#sec-stress-qp}
+
+> **In code:** the [Global Stress tutorial, *Microscopic vs. relaxed stress*](../tutorials/global_stress.html#microscopic-vs.-relaxed-stress) sets the relaxation exponent in code.
+
+The **qp-approach** of @Bruggi2008 (the label refers to its stress-relaxation
+exponent $q$ and the SIMP stiffness exponent $p$ used with it), used by @Le2010
+and in TopOpt.jl, constrains the relaxed stress $\tilde\sigma_e = \rho_e^q\,\sigma_{\mathrm{vm},e} \le \sigma_{\lim}$ with $q>0$. The relaxation acts on the **physical density** (the floored filtered density, i.e. the filtered density after applying the $x_{\min}$ floor)
+rather than on the penalized stiffness density, so it is independent of the
+SIMP exponent $p$ used for stiffness. The common choice is $q=0.5$ with
+$p=3$; the stress exponent $q$ is smaller than the stiffness exponent $p$, so
+the relaxed stress vanishes more slowly than the stiffness factor at
+intermediate densities. Since $\tilde\sigma_e\to0$ as $\rho_e\to0$, a sufficiently
+low-density element automatically satisfies a bounded relaxed stress limit;
+the isolated singular optima become reachable.
+
+The price is that the relaxed stress is not the physical stress. In an
+intermediate element, $\sigma_{\mathrm{vm},e} = \rho_e^{-q}\,\tilde\sigma_e$, so the physical stress is larger than the relaxed measure by
+$\rho_e^{-q}$. In particular, a gray (intermediate-density) element in the
+transition layer at the boundary of the solid can have a relaxed stress below
+the limit while its microscopic stress exceeds the limit. The qp-relaxation
+is therefore a mathematical device for reaching a good topology, not a
+guarantee that the physical stress obeys the limit. Always re-evaluate the
+final design with the microscopic stress, especially on solid or near-solid
+elements, and be aware that the gray transition layer is a known artifact of
+filtered SIMP stress evaluation [@daSilvaBeckSigmund2019].
+
+@fig-gray-layer-line shows this in the TopOpt.jl design of
+@fig-stress-lbracket-julia, along one row of elements that crosses a member
+boundary.
+
+![Relaxed and microscopic stress along one row of the TopOpt.jl p-norm stress design (computed from the run in `manim/07-stress/lbracket_stress.jl`, $q=0.5$). Left: the density field and the sampled row. Right: density, microscopic von Mises stress and relaxed stress $\rho^q\sigma_{\mathrm{vm}}$, both over $\sigma_{\lim}$; shaded columns are gray elements ($0.2<\rho<0.8$). Inside the solid member ($\rho\approx1$) the two stresses coincide. In the gray layer at $x=19.5$ ($\rho=0.25$) the relaxed stress is $0.91\,\sigma_{\lim}$, inside the limit, while the microscopic stress is $1.83\,\sigma_{\lim}$. In the void the microscopic stress is large but meaningless, and the relaxed stress is near zero. The constraint only sees the blue curve.](figures/07-stress/gray_layer_line.png){#fig-gray-layer-line}
+
+In TopOpt.jl, `von_mises_stress_function(solver; stress_exponent=q)` returns
+the element-wise relaxed von Mises stress using the physical density floor,
+with $q=0$ giving the microscopic stress. The `stress_exponent` keyword is
+the qp-relaxation parameter; it is distinct from the p-norm exponent (defined
+later in this chapter) and from the SIMP exponent.
+
+### ε-relaxation: relaxed constraint
+
+The **ε-relaxation** of @ChengGuo1997 and @DuysinxBendsoe1998 keeps the
+microscopic stress but relaxes the constraint:
+
+$$
+g_e(\rho) = \rho_e\left(\frac{\sigma_e}{\sigma_{\lim}}-1\right)-\varepsilon \le0, \qquad \varepsilon>0.
+$$
+
+The density multiplying the constraint coefficient is the raw or filtered
+design density (in TopOpt.jl's `epsilon_relaxed`, pass the density without the
+$x_{\min}$ floor so that at $\rho_e=0$ the constraint is exactly
+$-\varepsilon\le0$ and the relaxation is independent of the void floor). For
+sufficiently small $\rho_e$, the constraint is satisfied regardless of the
+stress; the isolated singular optima become reachable. As
+$\varepsilon\to0$, the original constraint $\sigma_e\le\sigma_{\lim}$ is
+recovered on the material domain.
+
+The relaxed constraint allows a thin member with density $\rho_e$ to carry a
+stress up to $\sigma_e \le \sigma_{\lim}\left(1+\frac{\varepsilon}{\rho_e}\right)$,
+so as with qp-relaxation the final physical stress must be checked and the
+relaxation driven small. A continuation on $\varepsilon$ is common. It is not
+guaranteed to converge to the true optimum: @StolpeSvanberg2001b showed that
+the global optimum of the ε-relaxed problem can jump discontinuously as
+$\varepsilon$ decreases, so a sequence of relaxed solutions need not trace a
+continuous branch to the true optimum. In practice, ε-relaxation is often
+paired with an augmented Lagrangian solver [@Senhora2020] because the local constraints are
+signed (each entry can be negative or positive) and vector-valued (one entry
+per element); the [global stress tutorial](../tutorials/global_stress.html)
+drives $\varepsilon$ through $0.25\to0.05\to0.02\to0.01$ with
+`NonconvexAugLagLab`.
+In the small example of @fig-stress-singular-optimum the relaxed optimum
+moves continuously as $\varepsilon$ decreases (from $V=1.499$ at
+$\varepsilon=0.2$ to $1.967$ at $\varepsilon=0.02$ and $2$ in the limit), so
+there is no jump there; the Stolpe--Svanberg example needs a larger truss.
+
+`epsilon_relaxed(σv, ρ, σlim, ε)` in TopOpt.jl evaluates this constraint
+elementwise. Its returned values are signed, so if they are aggregated they
+must be aggregated with a signed-safe smooth maximum such as KS
+(Kreisselmeier–Steinhauser, an upper-bound smooth maximum defined in the
+aggregation section below), not a p-norm of absolute values. The [local stress tutorial](../tutorials/local_stress.html)
+and the ε-relaxation approach in the
+[global stress tutorial](../tutorials/global_stress.html) show both usages.
+
+### Unified aggregation and relaxation, and damage
+
+The thesis of @Verbart2015 and the paper @Verbart2017 make two conceptual
+points that are useful even when using the simpler qp or ε relaxation:
+
+- **Aggregation can also relax.** A lower-bound aggregation such as the
+  p-mean or a lower-bound KS function (both defined in the aggregation section
+  below) is bounded above by the true maximum.
+  Constraining a normalized lower bound perturbs the feasible set in a way
+  that can make singular optima accessible, while the normalization factor
+  controls how far the aggregate lies from the true maximum. The "unified
+  aggregation and relaxation" formulation thereby replaces two separate
+  parameters (an aggregation exponent and a relaxation parameter) with one
+  normalization parameter, reducing the parameter sensitivity. The
+  normalized p-mean and normalized lower-bound KS used in the
+  [global stress tutorial](../tutorials/global_stress.html) are implementations
+  of this idea: the normalization factor
+  $c\approx\max_e\tilde\sigma_e/\Psi(\tilde\sigma)$ is updated between
+  optimization chunks (successive short runs of the optimizer) or outer
+  iterations so that the aggregate tracks the true maximum.
+- **The damage approach.** Instead of enforcing every stress constraint
+  explicitly, the material stiffness is reduced where the stress exceeds the
+  allowable stress. A minimal version degrades the modulus as
+  $E_e=E_0\bigl(1-D(\sigma_e/\sigma_{\lim})\bigr)$, where the damage function
+  $D(t)$ is zero for $t\le1$ and rises smoothly toward one for $t>1$. The degradation affects the structural response, so the
+  optimizer improves the design by removing the overstress rather than by
+  satisfying a separate local inequality. The damage field can be computed
+  from a smooth penalty function that grows with the amount by which the
+  stress exceeds the limit, and the overall response is controlled by a
+  single global or a few regional constraints. This is a different modeling
+  strategy from constraint aggregation, but it shares the goal of handling
+  many local failure conditions with a small number of global measures. It is
+  not implemented as a built-in TopOpt.jl function, but it is a useful
+  reference when choosing a stress formulation for a new problem class.
+
+## Local constraints
+
+The **local formulation** enforces one constraint per element: $g_e(\rho) = \frac{\tilde\sigma_e(\rho)}{\sigma_{\lim}}-1 \le 0 \qquad e=1,\dots,n_e$, or the ε-relaxed constraint $\rho_e(\sigma_e/\sigma_{\lim}-1)-\varepsilon\le0$.
+With $n_e$ elements there are $n_e$ scalar constraints in addition to the
+volume or compliance constraint. The constraint Jacobian (the matrix of
+derivatives of every constraint with respect to the design variables) is
+dense: every element's stress depends on the displacement field and hence on
+many densities through the adjoint. Each row needs its own adjoint solve, so
+the full Jacobian costs $n_e$ adjoint solves (one factorization plus $n_e$
+back-substitutions with a direct solver) and stores $n_e^2$ numbers. For the
+80×20 tutorial mesh that is 1,600 solves and $1600^2\approx2.6$ million
+entries per iteration. The constraint vector itself has a simple
+element-block structure: each entry is associated with one element.
+
+Local constraints are the strictest interpretation of a stress limit: every
+element must satisfy its own bound. They are also the most expensive and the
+most sensitive to the stress singularity. Two practical strategies are:
+
+1. **Augmented Lagrangian.** Fold the vector constraint into the augmented
+   Lagrangian objective. `NonconvexAugLagLab` is designed for this: the local
+   constraint is passed as a vector-valued inequality, and the inner
+   box-constrained subproblem sees only a scalar objective (the same idea,
+   with a full study of local stress constraints, is in @Senhora2020). This is why the
+augmented Lagrangian is so much cheaper here. Its merit function
+$\mathcal L_A(\rho)=J(\rho)+\sum_e\psi(g_e(\rho),\lambda_e,r)$ is one scalar,
+so its gradient needs a single adjoint solve with the combined right-hand side
+$\sum_e w_e\,\partial g_e/\partial u$, where
+$w_e=\partial\psi/\partial g_e$ is the current multiplier estimate
+for constraint $e$. The cost per gradient is one adjoint solve, independent of
+the number of stress constraints. The
+   [local stress tutorial](../tutorials/local_stress.html) uses an
+   80×20-element cantilever with 1,600 local stress constraints, sets the
+   stress limit from the all-solid design, adds a small compliance term to the
+   objective (a regularizer) to avoid the trivial all-void solution of pure
+   volume minimization, and runs a SIMP penalty continuation ($p=1\to2\to3$)
+   with a shared warm-started workspace (one solver state reused across the
+   continuation stages).
+2. **Interior-point method.** `IpoptAlg` can handle thousands of nonlinear
+   inequality constraints, but the per-iteration linear algebra and a dense
+   constraint Jacobian become expensive as $n_e$ grows. It is more suitable
+   for moderate mesh sizes or for regional constraints that reduce the number
+   of constraints (rows).
+
+The local tutorial reports a final design that satisfies the relaxed
+element-wise stress bound on solid elements. It explicitly notes that this
+verifies the relaxed measure only: the microscopic stress and stress values at
+individual quadrature points are not certified by that check. For a purely
+volume-driven objective with a stress constraint and no compliance term, the
+optimizer is pulled toward removing as much material as possible, and it is
+stopped only by the stress constraint. In the idealized limit $\rho\to0$ the
+relaxed stress $\rho^q\sigma$ vanishes, so near-void designs look attractive.
+With a density floor this is *not* automatically feasible, though. At
+$\rho=x_{\min}$ the relaxed stress is $x_{\min}^q\sigma$, and the
+microscopic stress $\sigma$ of an almost-void structure under a fixed load is
+enormous (of order $1/x_{\min}$). For $q=0.5$ and $x_{\min}=10^{-4}$, the
+relaxed stress is about $x_{\min}^{q-1}=100$ times the solid stress. The
+compliance regularizer or a compliance (stiffness) constraint keeps the
+optimizer away from these degenerate low-density designs.
+
+## Global aggregation {#sec-stress-aggregation}
+
+> **In code:** the [Global Stress tutorial, *Approach 1*](../tutorials/global_stress.html#approach-1-relaxed-stress-normalized-p-norm-adaptive-normalization) runs the p-mean, KS and ε-relaxed aggregates side by side.
+
+Because local constraints are numerous, it is common to replace them with one
+or a few smooth aggregates. The two standard aggregates are the p-norm/p-mean
+and the Kreisselmeier–Steinhauser (KS) function.
+
+Let $s_e\ge0$ be a stress magnitude (for example the relaxed von Mises
+stress) and let $N=n_e$ be the number of elements in the sum. The $\ell_p$
+norm (the power mean of the element magnitudes) is $\|s\|_p = \left(\sum_{e=1}^{N} s_e^p\right)^{1/p}, \qquad p>0$, and the **p-mean** is $s_{\mathrm{PN}} = \left(\frac{1}{N}\sum_{e=1}^{N}s_e^p\right)^{1/p} = \frac{\|s\|_p}{N^{1/p}}$. A useful way to see the bias: with $N=10^4$ elements and $p=8$,
+$N^{1/p}\approx3.2$, so the unnormalized p-norm can overestimate the peak by
+a factor of three when the stress is spread evenly. That is why normalization
+is needed. For nonnegative entries, the bounds
+$\max_e s_e\le\|s\|_p\le N^{1/p}\max_e s_e$ and
+$\frac{1}{N^{1/p}}\max_e s_e\le s_{\mathrm{PN}}\le\max_e s_e$ hold.
+Thus the unnormalized norm is an upper bound on the maximum, tightening as
+$p$ grows; the p-mean is a lower bound, also tightening as $p$ grows. The
+upper-bound interpretation requires nonnegative stress magnitudes. For signed
+values (values that can be positive or negative, such as the constraint
+violations $g_e$), a $p$-norm is not a bound on the signed maximum in the
+intended way, and a signed aggregate such as KS must be used instead.
+
+The p-norm aggregation follows @DuysinxSigmund1998 and @Le2010. The
+[global stress tutorial](../tutorials/global_stress.html) uses the normalized
+p-mean with an adaptive factor $c$ because the unnormalized p-norm is
+conservative and the p-mean alone underestimates the peak:
+
+$$
+\Psi_{\mathrm{PN}}(\tilde\sigma)
+= \left(\frac{1}{N}\sum_e\tilde\sigma_e^p\right)^{1/p},
+\qquad
+c \approx \frac{\max_e\tilde\sigma_e}{\Psi_{\mathrm{PN}}},
+\qquad
+c\,\Psi_{\mathrm{PN}}\le\sigma_{\lim}.
+$$
+
+The factor $c$ is updated between optimization chunks; if the true maximum
+moves faster than the update, the final design can violate the limit slightly,
+so the tutorial reports the actual peak relaxed stress as well as the aggregated
+constraint value.
+
+The **KS function** [@KreisselmeierSteinhauser1979; @YangChen1996] of values
+$g_e$ is $\mathrm{KS}_\gamma(g) = \frac{1}{\gamma}\log\sum_{e=1}^{N}\exp(\gamma g_e), \qquad \gamma>0$, with the bounds
+$\max_e g_e\le\mathrm{KS}_\gamma(g)\le\max_e g_e+\frac{\log N}{\gamma}$.
+Unlike the p-norm of magnitudes, KS accepts signed values and is a true
+smooth upper bound on the maximum. Constraining
+$\mathrm{KS}_\gamma(\tilde\sigma/\sigma_{\lim})\le1$ therefore certifies
+$\max_e\tilde\sigma_e\le\sigma_{\lim}$. The cost is conservatism: the slack is
+at most $\log(N)/\gamma$, and a large $\gamma$ concentrates the gradient on
+the few largest stresses, which can make the aggregate hard for a gradient
+optimizer to follow. The reason is visible in the gradient. The derivative of
+KS is a **softmax**,
+$\partial\mathrm{KS}_\gamma/\partial g_e=w_e=e^{\gamma g_e}/\sum_k e^{\gamma g_k}$,
+the same function used in machine-learning classifiers. The weights are
+positive and sum to one. For small $\gamma$ they spread over many elements
+(smooth, but the aggregate overestimates the max). For large $\gamma$ they
+approach a one-hot vector on the worst element (accurate, but the gradient
+jumps whenever the worst element changes). Evaluate KS stably by subtracting
+the maximum first:
+$\mathrm{KS}_\gamma(g)=g_{\max}+\gamma^{-1}\log\sum_e e^{\gamma(g_e-g_{\max})}$.
+The tutorial finds $\gamma=10$ workable on its L-bracket
+(the L-shaped beam with a re-entrant corner from
+[The Standard Problem](01-problem.qmd)) while $\gamma=20$ is too sharp for
+MMA to remain feasible.
+
+The **lower-bound KS** of @Verbart2017 subtracts the worst-case slack:
+
+$$
+\Psi_{\mathrm{KS}}^L(\tilde\sigma)
+= \mathrm{KS}_\gamma(\tilde\sigma/\sigma_{\lim})
+  - \frac{\log N}{\gamma}
+\le \max_e\frac{\tilde\sigma_e}{\sigma_{\lim}} .
+$$
+
+Multiplying it by an adaptive factor $c_{\mathrm{KS}}=\max_e(\tilde\sigma_e/\sigma_{\lim})/\Psi_{\mathrm{KS}}^L$,
+updated between chunks, turns the lower bound into a much tighter constraint
+$c_{\mathrm{KS}}\Psi_{\mathrm{KS}}^L\le1$ than the conservative upper-bound
+KS. This is the normalized lower-bound KS approach in the
+[global stress tutorial](../tutorials/global_stress.html), and it is the
+aggregation-side counterpart of Verbart's unified relaxation idea.
+
+::: {.callout-warning}
+## Adaptive normalization changes the problem between chunks
+
+The factors $c$ and $c_{\mathrm{KS}}$ are held fixed during a chunk of
+optimizer iterations and updated between chunks. Each update replaces the
+constraint by a slightly different function, so the optimizer restarts on a
+new problem. MMA's convergence theory applies within a chunk but not across
+updates, and the objective and constraint can jump or oscillate at chunk
+boundaries. Monitor the true maximum stress, not only the normalized
+aggregate, and keep the updates damped (for example, average the new and old
+factors) if the history oscillates.
+:::
+
+![Smooth aggregates of 12 illustrative element stresses. Top: the p-norm ($p=8$, 0.67) and KS ($\gamma=10$, 0.65) lie above the true maximum 0.61 and the p-mean (0.49) lies below it. Bottom: the share of the gradient that each element receives; for $p=8$ or $\gamma=10$ it is spread over several high-stress elements, for $p=32$ or $\gamma=60$ it is concentrated on the peak element 8. Right: the worst-case overestimate of the upper bounds when all $N$ stresses equal the maximum, $N^{1/p}$ for the p-norm and $1+\log N/\gamma$ for KS (relative to a maximum of 1); at $N=10^4$ and $p=8$ the factor is 3.2. Accuracy and a well-spread gradient pull in opposite directions.](figures/07-stress/stress_aggregation.png){#fig-stress-aggregation}
+
+```{=html}
+<div class="topopt-widget" data-widget="aggregation"><em>Interactive widget (needs JavaScript in the online book): sliders for the p-norm exponent p, the KS parameter γ and the number of elements N, showing how each aggregate over- or underestimates the maximum stress and how the gradient is shared among the elements.</em></div>
+```
+
+
+For an aggregate of **signed** constraints (for example the ε-relaxed local
+constraints $g_e$, which are negative when satisfied and positive when
+violated), use KS or another signed-safe smooth maximum. The
+[global stress tutorial](../tutorials/global_stress.html) notes that
+aggregating these signed values (for example with a p-mean) can stall with
+plain MMA (treating the constraints directly, without the augmented Lagrangian
+wrapper) and with Ipopt using only first-order derivative information; the
+ε-relaxed local constraints are therefore enforced as local constraints with
+the augmented Lagrangian solver instead.
+
+### Regional aggregation and normalization
+
+For large meshes, even a single global aggregate can be dominated by one
+local stress concentration, and gradient contributions can vary widely in
+magnitude across elements. Two refinements appear in the literature
+[@Paris2010; @Le2010]:
+
+- **Regional aggregation.** Partition the domain into regions (for example,
+  one aggregate per material or per geometric region) and constrain each
+  region. This keeps the number of constraints small while allowing different
+  stress limits or normalization factors in different areas. @Paris2010
+  call this block aggregation.
+- **Elemental or adaptive normalization.** Normalize each stress term by a
+  per-element or per-region reference stress, or update the normalization
+  factor adaptively, so that the aggregate reflects relative rather than
+  absolute violations of differently scaled elements. @Le2010 uses adaptive
+  normalization of regional p-norm measures; the tutorial's scalar factor $c$
+  is the simplest global version.
+
+The p-norm exponent $p$ and the KS parameter $\gamma$ play analogous roles:
+larger values make the aggregate closer to the true maximum but concentrate
+the gradient and worsen conditioning (make the optimization problem
+numerically more sensitive to small changes). The tutorial's parameter ranges
+are a reasonable starting point ($p=6$–$12$, $\gamma=8$–$15$), but the
+appropriate value depends on the mesh size and the stress scale.
+
+## Further reading
+
+- @DuysinxBendsoe1998: continuum stress constraints and the stress
+  singularity.
+- @DuysinxSigmund1998 and @Le2010: p-norm aggregation and adaptive
+  normalization.
+- @ChengGuo1997 and @StolpeSvanberg2001b: ε-relaxation and the continuity of
+  its optimal solutions.
+- @Bruggi2008: the qp-approach and relaxed stress.
+- @SvedGinos1968: the first observation of singular optima in a truss.
+- @YangChen1996 and @KreisselmeierSteinhauser1979: KS aggregation.
+- @Verbart2015 and @Verbart2017: stress-constrained topology optimization,
+  unified aggregation and relaxation, and the damage approach.
+- @Holmberg2013: p-norm and KS stress aggregation with qp-relaxation.
+- @daSilvaBeckSigmund2019: manufacturing uncertainties and stress
+  constraints.
+- @Bathe1996: plane stress, plane strain, and stress tensor conventions.
+- @Tarek2021thesis: stress-constrained problem setup and augmented Lagrangian
+  solution of block constraints.
+
+## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
+| Symbol | Meaning |
+|---|---|
+| $\sigma$, $\varepsilon(u)$, $C_0$ | stress tensor, strain tensor, and solid elasticity tensor |
+| $\sigma_{\mathrm{vm}}$, $\sigma_{\mathrm{vm},e}$ | von Mises equivalent stress and its element value |
+| $\sigma_e$ | scalar element stress magnitude (for example $\sigma_{\mathrm{vm},e}$) |
+| $\sigma_{\lim}$ | allowable stress limit |
+| $\tilde\sigma_e$, $q$ | relaxed element stress and qp-relaxation exponent (`stress_exponent`) |
+| $q_w$ | p-norm density weight exponent (`weight_exponent`) |
+| $\varepsilon$ | scalar ε-relaxation parameter (distinct from the strain tensor $\varepsilon(\cdot)$) |
+| $g_e$, $\rho_e$, $x_{\min}$ | local stress constraint, design density, and void floor |
+| $g(\rho_e)$ | stiffness interpolation factor |
+| $s_e$, $S$, $N$ | element stress magnitude, p-norm stress sum, and number of elements in the sum |
+| $p$, $\mathcal A_\sigma$, $\rho_{\mathrm{thr}}$ | p-norm exponent, active stress set, and density threshold |
+| $\Psi_{\mathrm{PN}}$, $c$ | normalized p-mean and adaptive normalization factor |
+| $\mathrm{KS}_\gamma$, $\gamma$, $\Psi_{\mathrm{KS}}^L$, $c_{\mathrm{KS}}$ | KS aggregate, smoothing parameter, lower-bound KS, and its normalization |
+
+::: {.callout-tip}
+
+## Key points
+- The microscopic stress $\sigma=C_0:\varepsilon$ of a void element can stay
+  finite, producing singular optima; stress-constrained optimization needs a
+  relaxation.
+- qp-relaxation constrains $\rho^q\sigma$; ε-relaxation constrains
+  $\rho(\sigma/\sigma_{\lim}-1)-\varepsilon\le0$. Both change the feasible
+  problem and require a physical stress check afterward.
+- Local stress constraints enforce the limit element by element but are
+  numerous and naturally suited to augmented Lagrangian or interior-point
+  solvers. Global p-norm/KS aggregates are cheaper but conservative unless
+  normalized; signed constraints require KS, not a p-norm of absolute values.
+:::
+
+## Exercises
+
+1. **Plane-stress von Mises.** Start from the 3D formula
+   $\sigma_{\mathrm{vm}}^2=\tfrac12[(\sigma_{xx}-\sigma_{yy})^2+(\sigma_{yy}-\sigma_{zz})^2+(\sigma_{zz}-\sigma_{xx})^2]+3(\sigma_{xy}^2+\sigma_{yz}^2+\sigma_{zx}^2)$,
+   set the out-of-plane components to zero, and recover the $3\times3$
+   matrix $V_{\mathrm{vm}}$ of this chapter. Then do the same with
+   $\sigma_{zz}=\nu(\sigma_{xx}+\sigma_{yy})$ for plane strain.
+2. **Aggregate bounds.** Prove $\max_e s_e\le\|s\|_p\le N^{1/p}\max_e s_e$ and
+   $\max_e g_e\le\mathrm{KS}_\gamma(g)\le\max_e g_e+\log(N)/\gamma$. For
+   $N=1600$, how large must $p$ and $\gamma$ be for the upper bounds to be
+   within 10% of the maximum when all entries are equal?
+3. **Softmax weights.** Compute the KS weights $w_e$ for
+   $g=(0.9,0.8,0.5)$ with $\gamma=1,10,100$. Which elements receive gradient
+   in each case?
+4. **The singular optimum.** For a two-bar truss in which bar 2 is needed only
+   for stress, draw the feasible set in $(\rho_1,\rho_2)$ with the
+   microscopic-stress constraint, then with $\rho^q\sigma$ ($q=0.5$). Mark
+   where the optimum is and whether it can be reached from the interior.
+
+::: {.callout-note collapse="true"}
+## Hints
+
+2. All entries equal gives $\|s\|_p=N^{1/p}s$; you need $N^{1/p}\le1.1$, so
+   $p\ge\log N/\log1.1\approx77$. Similarly $\log(N)/\gamma\le0.1\max g$.
+   Those values are far too large for a smooth optimizer, which is why
+   normalization is used instead.
+3. At $\gamma=100$ almost all weight is on the first entry.
+4. The microscopic-stress feasible set has a spike along the $\rho_2=0$ axis
+   that is disconnected from the rest; relaxation fattens it.
+:::
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Computed figures (Julia scripts in `manim/07-stress/`): Julia 1.12.6; ChainRulesCore 1.26.1, Ferrite 1.6.0, LinearAlgebra (standard library), TopOpt 0.18.0.
+- Figure drawing and NumPy computations (`manim/07-stress/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->
