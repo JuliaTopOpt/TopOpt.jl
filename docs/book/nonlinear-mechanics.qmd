@@ -21,12 +21,219 @@ misses three effects that matter in flexible structures:
 
 TopOpt.jl keeps the linear `GenericFEASolver` and its functions unchanged and
 adds a separate total-Lagrangian nonlinear solver and a composable set of
-differentiable functions on top of it. This chapter presents the formulation,
+differentiable functions on top of it. This chapter first explains what
+changes when FEA becomes nonlinear (@sec-nl-from-linear), then presents the formulation,
 the sensitivity equations, the NAND and SAND interfaces, and the stability
 constraints, and points to the executable tutorial.
 
+## From linear to nonlinear FEA {#sec-nl-from-linear}
+
+The [Finite-Element Analysis](fea.qmd) chapter solves one linear system,
+$Ku=f$. Behind that single solve are three simplifications:
+
+| | linear FEA | nonlinear FEA |
+|---|---|---|
+| geometry | equilibrium is written on the undeformed body; strain is $\varepsilon=\tfrac12(\nabla u+\nabla u^{\mathsf T})$ | equilibrium is written on the deformed body (pulled back to the reference body); strain is $E=\tfrac12(F^{\mathsf T}F-I)$ |
+| material | $\sigma=C:\varepsilon$, one constant matrix | stress is a nonlinear function of the deformation, $P=\partial W/\partial F$ |
+| solution | $K u = f$: one factorization and one solve | $R(u)=f_{\text{int}}(u)-\lambda f_{\text{ext}}=0$: Newton iterations inside load steps |
+| stiffness | $K$, independent of $u$ | tangent $K_T(u)=\partial R/\partial u$, recomputed every iteration |
+
+: What changes from linear to nonlinear finite-element analysis. {#tbl-linear-vs-nonlinear}
+
+This section explains each row with a small example computed with
+TopOpt.jl. The rest of the chapter then states the general formulation and
+its sensitivities.
+
+### Two configurations and the deformation gradient
+
+A nonlinear analysis keeps track of two shapes of the body
+(@fig-nl-configurations). The **reference configuration** $\Omega_0$ is the
+body before loading, with material coordinates $X$. The **deformed
+configuration** $\Omega$ is the body under load, where the point that
+started at $X$ now sits at $x=X+u(X)$. A short material fibre $dX$ is
+carried to $dx=F\,dX$, where
+
+$$
+F=\frac{\partial x}{\partial X}=I+\nabla_X u
+$$
+
+is the **deformation gradient**. Its determinant $J=\det F$ is the local
+volume ratio, and $J>0$ means the material has not been turned inside out.
+Every $F$ splits into a stretch followed by a rotation, $F=RU$, with $U$
+symmetric and $R$ a rotation (the polar decomposition). A useful strain
+measure must depend only on the stretch $U$, because rotating a body
+rigidly does not deform it. The **right Cauchy–Green tensor**
+$C=F^{\mathsf T}F=U^2$ does this: $R$ drops out because
+$R^{\mathsf T}R=I$. The **Green–Lagrange strain**
+
+$$
+E=\tfrac12\,(C-I)=\tfrac12\bigl(\nabla u+\nabla u^{\mathsf T}+\nabla u^{\mathsf T}\nabla u\bigr)
+$$
+
+is zero for any rigid motion. The last form shows how linear elasticity
+arises: drop the quadratic term $\nabla u^{\mathsf T}\nabla u$ and $E$
+becomes the small strain $\varepsilon$. The quadratic term is negligible only
+when all displacement gradients are small, and this includes rotations. A
+rotation of 10° gives a quadratic term of about $\theta^2/2\approx 1.5\%$,
+far larger than the strains of a stiff metal part.
+
+![Reference and deformed configurations (schematic). Left: the deformation gradient $F$ maps a fibre $dX$ of the reference body to $dx=F\,dX$ in the deformed body. Right: every $F$ is a stretch $U$ followed by a rigid rotation $R$. The tensors $C=F^{\mathsf T}F$ and $E=\tfrac12(C-I)$ see only $U$; the small-strain tensor $\tfrac12(\nabla u+\nabla u^{\mathsf T})$ also responds to $R$.](figures/nonlinear-mechanics/nl_configurations.png){#fig-nl-configurations}
+
+@fig-nl-rotation makes this concrete. A block is stretched by 10% and then
+rotated rigidly. Its state of stress cannot depend on the rotation, and the
+Green–Lagrange strain $E_{11}=0.105$ indeed stays fixed. The small strain
+$\varepsilon_{11}$ falls from $0.10$ to $-1.0$ at 90°, so a linear analysis
+of the same block reports a stress $\sigma_{11}$ that goes from $0.135$ to
+$-1.92$: a large compression in a body that is in fact stretched.
+
+![Strain under a rigid rotation, with stresses computed with TopOpt.jl. A block is stretched by 10% along its axis and then rotated by $\theta$ (left). Right: the Green–Lagrange strain $E_{11}=0.105$ and the second Piola–Kirchhoff stress $S_{11}=0.141$ of TopOpt.jl's St. Venant–Kirchhoff model do not change with $\theta$. The small strain $\varepsilon_{11}$ and the linear stress $\sigma_{11}=(C:\varepsilon)_{11}$ change with $\theta$ and reach $-1.0$ and $-1.92$ at 90°. The takeaway: the linear strain mistakes rotation for deformation, so linear FEA is wrong whenever parts of the structure rotate noticeably, even if the material is only slightly strained.](figures/nonlinear-mechanics/nl_rotation.png){#fig-nl-rotation}
+
+The same error shows up in a structure. @fig-nl-cantilever loads a slender
+plane-stress cantilever ($10\times2$) at its tip. In a linear analysis every
+point moves straight down, so the beam appears to stretch along its arc. In
+the nonlinear analysis the tip also moves inward, by 1.47, and as the beam
+rotates part of the load is carried in tension, which stiffens it. At the
+largest load the linear tip deflection is $6.12$ and the nonlinear one $4.79$
+(22% less). The two agree to within 2% up to a deflection of about 15% of
+the length.
+
+![Linear versus geometrically nonlinear analysis of a cantilever, computed with TopOpt.jl (`FEASolver` and `NonlinearFEASolver` with the St. Venant–Kirchhoff model, plane stress, $40\times8$ elements). Left: deformed meshes at the largest load, drawn to scale. Right: tip deflection against load; the nonlinear curve (dots: load levels, each solved by Newton from the previous solution) bends away from the straight linear line. Differences: 0.8% at a deflection of 9% of the length, 2.1% at 15%, 7.5% at 31%, and 22% at the largest load. The takeaway: once deflections reach about a tenth of the length, a linear analysis misjudges both the size and the shape of the response.](figures/nonlinear-mechanics/nl_cantilever.png){#fig-nl-cantilever}
+
+### Stress measures
+
+Force per unit area depends on which area is meant, and at large
+deformation the reference and deformed areas differ. Three stress tensors
+are in common use:
+
+- the **Cauchy stress** $\sigma$: force per unit *deformed* area, the "true"
+  stress used for strength and yield criteria;
+- the **first Piola–Kirchhoff stress** $P=J\,\sigma F^{-\mathsf T}$: force per
+  unit *reference* area. It is not symmetric, but it is what the residual
+  integrates over the reference body;
+- the **second Piola–Kirchhoff stress** $S=F^{-1}P$: symmetric, unchanged by a
+  rigid rotation, and paired with $E$ in the strain energy.
+
+For small deformation all three coincide with the linear stress. TopOpt.jl
+returns any of them through `stress_measure(model, F; measure)`.
+
+### Hyperelastic materials
+
+A hyperelastic material is described by a strain-energy density $W(F)$.
+Every stress then follows by differentiation, $P=\partial W/\partial F$, and
+the material tangent is $\partial^2W/\partial F^2$. The simplest choice is
+the **St. Venant–Kirchhoff** model, which is the linear law written in the
+rotation-free measures,
+
+$$
+S=\lambda\,\operatorname{tr}(E)\,I+2\mu E .
+$$
+
+It is exact for large rotations with small strains, which is the typical
+situation in beams, trusses, and compliant mechanisms, and it is TopOpt.jl's
+default. Under large compression it fails. @fig-nl-material-models shows
+that its nominal stress peaks at a stretch of 0.58 and then falls back to
+zero, so a strongly compressed element offers no resistance and can
+collapse. The neo-Hookean and Mooney–Rivlin models grow without bound as
+$J\to0$. All models share the same slope at $\lambda=1$, which is set by the
+small-strain moduli.
+
+![Hyperelastic models in uniaxial strain $F=\operatorname{diag}(\lambda,1,1)$, computed with TopOpt.jl's `first_piola_stress`, with the same small-strain moduli ($E=1$, $\nu=0.3$). All four curves are tangent at $\lambda=1$. St. Venant–Kirchhoff stiffens in tension and softens in compression, with a peak of $-0.26$ at $\lambda=0.58$. Neo-Hookean and Mooney–Rivlin stay close to linear elasticity in moderate tension and stiffen sharply in compression. The takeaway: at strains of a few percent the model hardly matters; beyond that, choose it for the strain range expected, and avoid St. Venant–Kirchhoff when elements may be strongly compressed.](figures/nonlinear-mechanics/nl_material_models.png){#fig-nl-material-models}
+
+### The residual, the tangent, and Newton's method
+
+Virtual work on the reference body gives the discrete equilibrium equation
+
+$$
+R(u)=\underbrace{\sum_e \int_{\Omega_{0,e}} P(F)\,:\,\nabla_X N\,d\Omega_0}_{f_{\text{int}}(u)}-\lambda f_{\text{ext}}=0 ,
+$$
+
+where the load factor $\lambda$ scales the applied loads and
+$f_{\text{int}}$ is the vector of internal forces. In linear FEA
+$f_{\text{int}}=Ku$ exactly, so $R(u)=Ku-f$ is a straight line and one solve
+gives the answer. Here $R$ is curved, and **Newton's method** replaces it by
+its tangent at the current guess:
+
+$$
+K_T(u^k)\,\Delta u=-R(u^k),\qquad u^{k+1}=u^k+\Delta u,
+\qquad K_T=\frac{\partial R}{\partial u} .
+$$
+
+The **tangent stiffness** $K_T$ has two parts. The *material* part comes
+from the material tangent and reduces to the linear $K$ at $u=0$. The
+*geometric* (initial-stress) part is proportional to the current stresses.
+Tension adds stiffness and compression removes it; this is the source of
+buckling in @sec-nl-path-limit and in the [Buckling](08-buckling.qmd)
+chapter. When $K_T$ is the exact derivative of $R$ (the *consistent*
+tangent), Newton converges **quadratically** near the solution: the number of
+correct digits roughly doubles with each iteration. @fig-nl-newton shows this
+on a one-unknown problem.
+
+::: {#fig-nl-newton}
+{{< video figures/nonlinear-mechanics/nl_newton.mp4 >}}
+
+**Newton's method on a real residual (animation, computed with TopOpt.jl).**
+The residual of the two-bar truss of @fig-nl-truss-path at 60% of its limit
+load, as a function of the apex deflection (blue), evaluated by TopOpt.jl's
+nonlinear solver. From $v=0$ each iteration follows the tangent line (orange)
+to zero. The residual drops as
+$5.5\cdot10^{-3}\to9.1\cdot10^{-4}\to5.1\cdot10^{-5}\to1.9\cdot10^{-7}\to2.9\cdot10^{-12}$.
+The takeaway: with the consistent tangent, a handful of iterations reaches
+machine precision once the guess is close.
+:::
+
+Far from the solution a full Newton step can overshoot. TopOpt.jl therefore
+scales the step, $u^{k+1}=u^k+\alpha\Delta u$, and accepts it only when the
+residual norm decreases (a *line search*).
+
+### Load steps, limit points, and snap-through {#sec-nl-path-limit}
+
+Newton needs a starting point close to the answer. The solver supplies one
+by **load stepping**: it applies the load in increments,
+$\lambda=\Delta\lambda, 2\Delta\lambda,\dots,1$, and starts each step from
+the previous equilibrium. The sequence of equilibria $(u,\lambda)$ traces the
+**equilibrium path**. @fig-nl-truss-path shows the path of the classic
+shallow two-bar truss under a downward apex load. Its stiffness drops as the
+bars flatten and lose their inclination. At the **limit point**
+($\lambda=0.913$, $v=0.42h$) the path turns: $K_T$ is singular, and beyond
+that point no equilibrium with a larger load exists nearby. The dots are
+TopOpt.jl's load steps. They converge up to the limit point, where the last
+step needs 9 Newton iterations instead of 3. The next step fails, and the
+solver stops with an error rather than returning a state that is not in
+equilibrium. A real structure under a fixed load *snaps through* to the
+distant stable branch ($v\approx2.16h$). Following the descending, unstable
+part of the path requires controlling a displacement instead of the load,
+or arc-length continuation; TopOpt.jl does not implement either, so designs
+are analysed below their first limit point. The stability constraints of
+@sec-nl-stability keep an optimized design away from such points.
+
+![Equilibrium path of a shallow two-bar truss (half-span 1, rise $h=0.3$, $EA=1$), from TopOpt.jl's residual and tangent. Left: the truss at the start, at the limit point, and after snap-through. Right: the load factor against the apex deflection. Black dots are the converged steps of TopOpt.jl's load-controlled `NonlinearFEASolver`. They stop at the limit point ($\lambda=0.913$), where $K_T$ is singular; the next load step has no nearby equilibrium. The takeaway: load control can follow a path only while it rises. Past a limit point the structure jumps, and an analysis must either stop or switch to displacement or arc-length control.](figures/nonlinear-mechanics/nl_truss_path.png){#fig-nl-truss-path}
+
+### The whole solve
+
+@fig-nl-solve-loop assembles these pieces. Each load step runs Newton
+iterations. Each iteration loops over the elements, evaluates $F$, the
+stress and the material tangent at every quadrature point, and assembles $R$
+and $K_T$. It then solves one linear system and updates $u$. A step that does
+not converge is rolled back and retried with half the load increment, and
+`solver.history` records the accepted steps.
+
+![The nested loops of a nonlinear solve in TopOpt.jl (schematic). Load steps (purple) contain Newton iterations (blue), and each iteration contains an element loop (teal) that evaluates the deformation gradient, the stress and the material tangent at every quadrature point. Each iteration solves one linear system with the tangent $K_T$. A diverging step is rolled back and retried with half the load increment.](figures/nonlinear-mechanics/nl_solve_loop.png){#fig-nl-solve-loop}
+
+Three consequences matter for topology optimization:
+
+- **Cost.** One design evaluation costs (load steps) × (Newton iterations)
+  linear solves instead of one, often 10–50 times the linear cost.
+- **Gradients are still cheap.** At the converged state the adjoint needs
+  one more solve with $K_T^{\mathsf T}$, whatever the number of iterations,
+  because it differentiates the equilibrium equation and not the Newton
+  loop (@sec-nl-nand).
+- **Void elements are a hazard.** Nearly empty elements are so soft that
+  they can be distorted until $J\le0$, which stalls Newton. The strain-energy
+  interpolation described below treats them with the linear model.
+
 ## Finite-strain kinematics and hyperelasticity
 
+This section states the general formulation that TopOpt.jl implements.
 Let $\Omega_0$ be the reference configuration with coordinates $X$, and let
 $u(X)$ be the displacement from $\Omega_0$ to the deformed configuration with
 coordinates $x=X+u(X)$. The deformation gradient is
@@ -185,7 +392,7 @@ by centered differences of the consistent element tangent. This keeps the SAND
 constraint differentiable at every design/state pair without differentiating
 through the Newton loop.
 
-## NAND sensitivities and compliant mechanisms
+## NAND sensitivities and compliant mechanisms {#sec-nl-nand}
 
 In a nested analysis-and-design (NAND) workflow, the equilibrium equation
 implicitly defines $u^*(x)$. Differentiating $R(x,u^*(x))=0$ gives
@@ -308,7 +515,7 @@ the residual constraints. The nonlinear residual and tangent building blocks
 are also the natural place to attach a stability matrix constraint, as
 described next.
 
-## Nonlinear stability at the target equilibrium
+## Nonlinear stability at the target equilibrium {#sec-nl-stability}
 
 For conservative dead loads, the free-DOF tangent stiffness at a converged
 equilibrium is symmetric. The equilibrium is locally stable under the design
@@ -531,6 +738,16 @@ pseudo-mass filtering, member buckling, and critical-load continuation.
 
 ## Key points
 
+- Linear FEA assumes small displacement gradients, *including rotations*.
+  The small strain $\tfrac12(\nabla u+\nabla u^{\mathsf T})$ mistakes a
+  rigid rotation for deformation; the Green–Lagrange strain
+  $E=\tfrac12(F^{\mathsf T}F-I)$ does not (@fig-nl-rotation). Expect
+  noticeable errors once deflections reach about a tenth of the length
+  (@fig-nl-cantilever).
+- Nonlinear FEA replaces one solve of $Ku=f$ by Newton iterations on
+  $R(u)=f_{\text{int}}(u)-\lambda f_{\text{ext}}=0$ inside load steps.
+  Load control stops at a limit point, where $K_T$ becomes singular and the
+  structure would snap through (@fig-nl-truss-path).
 - Use the total-Lagrangian deformation gradient $F=I+\nabla_X u$ and
   hyperelastic energy $W(F)$ for finite-strain continuum analysis; use the bar
   stretch $\lambda=L/L_0$ for trusses. The first Piola stress is
@@ -596,3 +813,13 @@ pseudo-mass filtering, member buckling, and critical-load continuation.
    triangulated network, show that the nodal tangent can remain positive
    definite while the bar Euler ratio $N/N_{\mathrm{cr}}$ exceeds one. Why does
    a two-node bar model not detect local bending?
+8. **Rotation test.** For a rigid rotation $F=R(\theta)$ in 2D, compute the
+   small strain $\tfrac12(\nabla u+\nabla u^{\mathsf T})$ and the
+   Green–Lagrange strain $E$. Show that $\varepsilon_{11}=\cos\theta-1$ while
+   $E=0$, and find the angle at which $|\varepsilon_{11}|$ reaches $10^{-3}$, a
+   typical elastic strain of steel. Reproduce @fig-nl-rotation with
+   `first_piola_stress`.
+9. **Newton's convergence rate.** Run the Newton iteration of
+   @fig-nl-newton with the exact tangent and then with the tangent frozen at
+   $v=0$ (the "modified Newton" method). Count the iterations needed to reach
+   $|R|<10^{-12}$ and explain the difference.
