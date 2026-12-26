@@ -187,6 +187,16 @@ $p\to\infty$. Because a sum of overlapping capsules can exceed one, the code
 clamps the combined density at 1 and sets the derivative to zero on the
 clamped branch. For $p=1$ the $p$-norm is a plain (clamped) sum.
 
+@fig-capsule-combine shows where the choice matters: only where the
+transition bands of two capsules overlap. Away from the overlap, the three
+combinations give the same field. In the thin strip where the two bands
+meet, the $p$-norm adds up to 0.14 and the clamped sum up to 0.21 above the
+maximum (30 elements differ by more than $10^{-3}$ for $p=4$). That strip
+is the "weld": with the maximum, the slice dips to 0.79 between the two
+members; with $p=1$ it stays at 1.
+
+![Two overlapping capsules mapped by `CapsuleDensityMap` (computed). Top left: the density with `combine = :max`. Top middle and right: how much `combine = :pnorm` with $p=4$ and $p=1$ adds on top of the maximum; the extra density lies only where the two transition bands (dashed outlines, the capsule boundaries) overlap. Bottom: the element densities along the vertical line $x=44.5$ for each capsule alone and for the three combinations.](figures/feature-mapping/capsule_combine.png){#fig-capsule-combine fig-alt="Two nearly parallel capsules that touch on the right. Difference maps show extra density only in a thin strip between them. A slice plot shows the maximum dipping to 0.79 between the members while the p-norm reaches 0.89 and the clamped sum stays at 1."}
+
 ## Design variables and bounds
 
 The design vector stores one contiguous block per feature. In $d$ dimensions
@@ -270,6 +280,17 @@ $\partial\rho/\partial r=1.567/2=0.783$: growing the radius by 0.01 raises the
 element density by about 0.008. The endpoint derivative is
 $\partial\rho/\partial P=(-0.118,\,0.295)$, so moving $P$ upward, towards the
 element, also raises it.
+
+@fig-capsule-sensitivity shows three columns of the Jacobian for a whole
+capsule. Every column is zero outside the transition band. Inside the band,
+$\partial\rho/\partial r$ is positive everywhere, since a larger radius
+moves the whole boundary outward. Moving $Q$ to the right or up rotates the
+capsule about $P$, so material is gained on one long side and lost on the
+other. The effect grows towards $Q$, as the factor $t$ in
+$\partial\delta/\partial Q$ predicts, and moving $Q$ to the right also
+pushes out the cap at $Q$.
+
+![Columns of the Jacobian $\partial\rho_e/\partial\theta$ of `CapsuleDensityMap` for one capsule ($P=(12,10)$, $Q=(46,24)$, $r=4$, $w=1.5$, quintic profile) on a $60\times36$ mesh, computed with `Zygote.jacobian` through the map's `rrule`; the radius column agrees with central finite differences to $5\times10^{-10}$. Orange: the element density rises when the parameter grows; blue: it falls. The red arrows show the direction in which $Q$ is moved.](figures/feature-mapping/capsule_sensitivity.png){#fig-capsule-sensitivity fig-alt="Three copies of one capsule outline. For the x and y coordinates of the endpoint Q, the sensitivity is orange on one long side and blue on the other, strongest near Q. For the radius, a uniform orange band surrounds the whole capsule."}
 
 `CapsuleDensityMap` implements this chain in a `ChainRulesCore.rrule`, so
 `Zygote.gradient` works through compliance, volume, filters and other

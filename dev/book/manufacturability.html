@@ -724,6 +724,17 @@ window.Quarto = {
 </tbody>
 </table>
 <p>Two lessons. First, the exact total variation does not care whether a drop from 1 to 0 happens in one step or in two: a perimeter penalty alone does not push a design toward 0/1, and the smoothing even makes the gray ramp slightly cheaper. Use it together with penalization and projection. Second, a hole or an island costs its whole boundary, which is how the penalty removes small features.</p>
+<p><a href="#fig-perimeter-facets" class="quarto-xref">Figure&nbsp;<span>33.1</span></a> draws the sum on a small field. Every interior facet between two cells with different densities carries a cost, and that cost grows with the jump. The one-cell hole and the one-cell island each cost about four times <span class="math inline">\(\varphi(1)=0.951\)</span> (the island only three times, because a facet on the mesh boundary has no neighbor and is not counted). The gray rim around the blob doubles the number of costly facets but halves each jump.</p>
+<div id="fig-perimeter-facets" class="quarto-float quarto-figure quarto-figure-center anchored" alt="A 10 by 6 grid of cells with a solid blob, a gray rim, a one-cell hole and a one-cell island; orange lines mark the facets where the density jumps. Beside it, plots of the absolute value and two smoothed versions.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-perimeter-facets-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/manufacturability/perimeter_facets.png" class="img-fluid figure-img" alt="A 10 by 6 grid of cells with a solid blob, a gray rim, a one-cell hole and a one-cell island; orange lines mark the facets where the density jumps. Beside it, plots of the absolute value and two smoothed versions.">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-perimeter-facets-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;33.1: The perimeter as a sum over the facet graph, computed with <code>PerimeterFun(solver; eps=0.05, normalize=false)</code> on a <span class="math inline">\(10\times6\)</span> field with unit cells. Left: each interior facet with a nonzero jump is drawn in orange, thicker for a larger jump; the sum of the 104 facet costs is <span class="math inline">\(\mathcal P=23.85\)</span>. Right: the smoothed jump cost <span class="math inline">\(\varphi\)</span> for two values of <span class="math inline">\(\varepsilon\)</span> against the exact <span class="math inline">\(|\delta|\)</span>; a larger <span class="math inline">\(\varepsilon\)</span> makes every jump cheaper and rounds the kink at <span class="math inline">\(\delta=0\)</span>.
+</figcaption>
+</figure>
+</div>
 <section id="facet-graph-weights-and-normalization" class="level3" data-number="33.1.1">
 <h3 data-number="33.1.1" class="anchored" data-anchor-id="facet-graph-weights-and-normalization"><span class="header-section-number">33.1.1</span> Facet graph, weights, and normalization</h3>
 <p>The constructor <code>PerimeterFun(solver; eps=1e-3, normalize=true, mask=...)</code> builds the facet adjacency once from the problem’s Ferrite grid. For each cell and local facet, the sorted tuple of the facet’s vertex nodes identifies the facet; a facet seen twice creates one neighbor pair, and a boundary facet (seen once) is ignored. This works for 2D and 3D Ferrite cells with linear or quadratic geometry. The facet measure <span class="math inline">\(w_f\)</span> is computed by quadrature.</p>
@@ -745,6 +756,17 @@ window.Quarto = {
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> <span class="fu">fill</span>(<span class="fl">0.5</span>, <span class="fu">length</span>(solver.vars))</span>
 <span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>g <span class="op">=</span> Zygote.<span class="fu">gradient</span>(obj, x)[<span class="fl">1</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>When a filter or projection is used, evaluate the perimeter on the same field that enters the physics. The <a href="../tutorials/manufacturability.html">manufacturability tutorial</a> runs the penalized problem with MMA and compares it with an unpenalized run.</p>
+<p><a href="#fig-perimeter-bounds" class="quarto-xref">Figure&nbsp;<span>33.2</span></a> uses the perimeter as a constraint instead, on a finer mesh. The unbounded design has a normalized perimeter of 0.083. A bound of 0.07 costs less than 1% of compliance: the optimizer fills the lower of the two small openings, and the thin struts around it disappear. At 0.05 there is no cheap way left to shorten the boundary, and the optimizer fills the middle with gray material instead. Grayness rises from 0.26 to 0.36 and compliance by 11%. This is the worked example’s first lesson at full scale: total variation alone does not push a design to 0/1. Both bounded runs meet their bound and the volume constraint but stop at the 400-iteration limit before MMA’s KKT tolerance is reached, so read them as trends, not converged optima.</p>
+<div id="fig-perimeter-bounds" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Three cantilever designs side by side: an unbounded truss with several openings, a design with fewer openings under a moderate perimeter bound, and a design with a gray middle under a tight bound.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-perimeter-bounds-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/manufacturability/perimeter_bounds.png" class="img-fluid figure-img" alt="Three cantilever designs side by side: an unbounded truss with several openings, a design with fewer openings under a moderate perimeter bound, and a design with a gray middle under a tight bound.">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-perimeter-bounds-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;33.2: A cantilever (<span class="math inline">\(48\times24\)</span> unit elements, clamped left edge, unit point load at mid-height of the right edge) optimized with MMA for compliance under <span class="math inline">\(V\le0.5\)</span> and a perimeter bound <span class="math inline">\(\mathcal P(\tilde\rho)\le P_{\max}\)</span> evaluated on the filtered field, computed with TopOpt.jl (<code>PerimeterFun(solver; eps=0.05)</code>, normalized). Grayness is <code>TopOpt.grayness</code> of the filtered field.
+</figcaption>
+</figure>
+</div>
 <p>The reverse-mode rule accumulates, for each pair <span class="math inline">\((i,j)\)</span> and incoming cotangent <span class="math inline">\(\bar{\mathcal P}=\partial J/\partial\mathcal P\)</span> (the sensitivity of the final objective <span class="math inline">\(J\)</span> to the perimeter value),</p>
 <p><span class="math display">\[
 \bar\rho_i \mathrel{+}= \bar{\mathcal P}\, w_f\, \varphi'(\rho_i-\rho_j),
@@ -766,6 +788,17 @@ window.Quarto = {
 \rho_e = \xi_{o(e)},
 \]</span></p>
 <p>where <span class="math inline">\(o(e)\)</span> is the orbit of cell <span class="math inline">\(e\)</span>. For example, on a <span class="math inline">\(4\times2\)</span> mesh numbered row by row (cells 1 to 4 in the bottom row, 5 to 8 in the top row), <code>axes = (1,)</code> gives the orbits <span class="math inline">\(\{1,4\}\)</span>, <span class="math inline">\(\{2,3\}\)</span>, <span class="math inline">\(\{5,8\}\)</span>, <span class="math inline">\(\{6,7\}\)</span> and four design variables instead of eight. With several axes the orbits are generated by all combinations of the reflections; <code>axes = (1, 2)</code> on a rectangle gives four-fold symmetry and roughly a quarter of the variables (cells on a symmetry axis form smaller orbits).</p>
+<p><a href="#fig-symmetry-orbits" class="quarto-xref">Figure&nbsp;<span>33.3</span></a> shows the orbits that the representation builds on an <span class="math inline">\(8\times4\)</span> mesh for the three choices of axes.</p>
+<div id="fig-symmetry-orbits" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Three 8 by 4 grids of numbered, colored cells. The numbers repeat as mirror images across a dashed red line in x, in y, or in both.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-symmetry-orbits-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/manufacturability/symmetry_orbits.png" class="img-fluid figure-img" alt="Three 8 by 4 grids of numbered, colored cells. The numbers repeat as mirror images across a dashed red line in x, in y, or in both.">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-symmetry-orbits-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;33.3: Symmetry orbits computed by <code>SymmetricDensityRepresentation</code> on an <span class="math inline">\(8\times4\)</span> mesh. Cells with the same number share one design variable. One mirror plane halves the 32 variables to 16; two planes quarter them to 8. With an even number of cells along each axis, no cell lies on a mirror plane, so every orbit has two or four members.
+</figcaption>
+</figure>
+</div>
 <section id="orbit-construction-and-fail-fast-checks" class="level3" data-number="33.2.1">
 <h3 data-number="33.2.1" class="anchored" data-anchor-id="orbit-construction-and-fail-fast-checks"><span class="header-section-number">33.2.1</span> Orbit construction and fail-fast checks</h3>
 <p>The constructor computes the cell centroids, finds the bounding box and the midplane of each requested axis, and, for each unassigned cell, looks up the mirror images of its centroid among the cell centroids, with a tolerance proportional to the mesh size. A missing partner or an ambiguous match throws an <code>ArgumentError</code>: the mesh must actually be mirror-symmetric about the chosen midplane(s). Axes must be distinct integers in <code>1:dim</code>, and a mask of the wrong length is rejected.</p>
@@ -784,7 +817,7 @@ window.Quarto = {
 </section>
 <section id="design-diagnostics" class="level2" data-number="33.3">
 <h2 data-number="33.3" class="anchored" data-anchor-id="design-diagnostics"><span class="header-section-number">33.3</span> Design diagnostics</h2>
-<p>Diagnostics are not constraints. They are numbers to report and check after (or during) an optimization, to see whether a design has the properties expected of a filtered or projected field. <a href="#fig-manufacturability-diagnostics" class="quarto-xref">Figure&nbsp;<span>33.1</span></a> shows what the three measures of this chapter report on four simple fields.</p>
+<p>Diagnostics are not constraints. They are numbers to report and check after (or during) an optimization, to see whether a design has the properties expected of a filtered or projected field. <a href="#fig-manufacturability-diagnostics" class="quarto-xref">Figure&nbsp;<span>33.4</span></a> shows what the three measures of this chapter report on four simple fields.</p>
 <div class="callout callout-style-default callout-tip callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -795,7 +828,7 @@ window.Quarto = {
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p><a href="#fig-manufacturability-diagnostics" class="quarto-xref">Figure&nbsp;<span>33.1</span></a> shows a binary bar with a hole, the same bar blurred by a density filter, the bar with a checkerboard patch, and the bar with a one-element-thick strut across the hole. Before looking at the numbers, guess which field has the largest perimeter, which is the grayest, and which ones the checkerboard measure flags.</p>
+<p><a href="#fig-manufacturability-diagnostics" class="quarto-xref">Figure&nbsp;<span>33.4</span></a> shows a binary bar with a hole, the same bar blurred by a density filter, the bar with a checkerboard patch, and the bar with a one-element-thick strut across the hole. Before looking at the numbers, guess which field has the largest perimeter, which is the grayest, and which ones the checkerboard measure flags.</p>
 </div>
 </div>
 <div id="fig-manufacturability-diagnostics" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -804,7 +837,7 @@ window.Quarto = {
 <img src="figures/manufacturability/diagnostics.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-manufacturability-diagnostics-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;33.1: Perimeter, grayness and checkerboard measure of four 24 × 12 density fields, computed with <code>PerimeterFun</code> (<code>eps = 0.05</code>, unnormalized), <code>grayness</code> and <code>checkerboard_measure</code>. Black is solid, white is void; red values differ from those of the binary bar.
+Figure&nbsp;33.4: Perimeter, grayness and checkerboard measure of four 24 × 12 density fields, computed with <code>PerimeterFun</code> (<code>eps = 0.05</code>, unnormalized), <code>grayness</code> and <code>checkerboard_measure</code>. Black is solid, white is void; red values differ from those of the binary bar.
 </figcaption>
 </figure>
 </div>
