@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+
+<title>Nonlinear SAND Blocks and Tangent Stability – TopOpt.jl Tutorials</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./favicon.png" rel="icon" type="image/png">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-bc179b47d1fdd70c26a22a9a6b2101e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "TopOpt.jl Tutorials",
+  "description": "Interactive, executable TopOpt.jl tutorials covering density-based, level-set, feature-mapping, stress, buckling, heat conduction, truss, and nonlinear mechanics workflows in Julia.",
+  "url": "https://topopt.dev/stable/tutorials/",
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "TopOpt.jl",
+    "url": "https://topopt.dev/stable/"
+  },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "TopOpt.jl",
+    "codeRepository": "https://github.com/JuliaTopOpt/TopOpt.jl",
+    "programmingLanguage": "Julia",
+    "license": "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/LICENSE.md"
+  }
+}
+</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="topopt-tutorials.css">
+<meta property="og:title" content="Nonlinear SAND Blocks and Tangent Stability – TopOpt.jl Tutorials">
+<meta property="og:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta property="og:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta property="og:site_name" content="TopOpt.jl Tutorials">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="Nonlinear SAND Blocks and Tangent Stability – TopOpt.jl Tutorials">
+<meta name="twitter:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta name="twitter:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://topopt.dev/stable/tutorials/nonlinear_sand_stability.html">
+</head>
+
+<body class="floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a href="./index.html" class="navbar-brand navbar-brand-logo">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo light-content">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo dark-content">
+    </a>
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">TopOpt.jl Tutorials</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../book/index.html"> 
+<span class="menu-text">Theory book</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> <i class="bi bi-book" role="img">
+</i> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#description" id="toc-description" class="nav-link active" data-scroll-target="#description">Description</a></li>
+  <li><a href="#setup" id="toc-setup" class="nav-link" data-scroll-target="#setup">Setup</a></li>
+  <li><a href="#equilibrium-state-and-the-direct-residualtangent-functions" id="toc-equilibrium-state-and-the-direct-residualtangent-functions" class="nav-link" data-scroll-target="#equilibrium-state-and-the-direct-residualtangent-functions">Equilibrium state and the direct residual/tangent functions</a></li>
+  <li><a href="#element-blocks-and-global-assembly" id="toc-element-blocks-and-global-assembly" class="nav-link" data-scroll-target="#element-blocks-and-global-assembly">Element blocks and global assembly</a></li>
+  <li><a href="#differentiating-the-residual-and-tangent" id="toc-differentiating-the-residual-and-tangent" class="nav-link" data-scroll-target="#differentiating-the-residual-and-tangent">Differentiating the residual and tangent</a></li>
+  <li><a href="#the-reduced-sand-problem-view" id="toc-the-reduced-sand-problem-view" class="nav-link" data-scroll-target="#the-reduced-sand-problem-view">The reduced SAND problem view</a></li>
+  <li><a href="#stability-on-the-equilibrium-state-and-on-an-explicit-sand-state" id="toc-stability-on-the-equilibrium-state-and-on-an-explicit-sand-state" class="nav-link" data-scroll-target="#stability-on-the-equilibrium-state-and-on-an-explicit-sand-state">Stability on the equilibrium state and on an explicit SAND state</a></li>
+  <li><a href="#the-tangent-stability-matrix-constraint" id="toc-the-tangent-stability-matrix-constraint" class="nav-link" data-scroll-target="#the-tangent-stability-matrix-constraint">The tangent stability matrix constraint</a></li>
+  <li><a href="#checks-and-caveats" id="toc-checks-and-caveats" class="nav-link" data-scroll-target="#checks-and-caveats">Checks and caveats</a></li>
+  </ul>
+</nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+<div class="tahrir-disclaimer-banner" role="note" aria-label="How this page was produced">
+  <strong>Every output on this page was produced by the code shown, executed when the site was built.</strong>
+  <span>Found something unclear or wrong? Use the <strong>Review</strong> button at the bottom right to comment on this page or propose a change.</span>
+</div>
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Nonlinear SAND Blocks and Tangent Stability</h1>
+</div>
+
+<div>
+  <div class="description">
+    Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<blockquote class="blockquote">
+<p><strong>Theory:</strong> <a href="../book/nonlinear-mechanics.html">Nonlinear Mechanics, Compliant Mechanisms, and Stability</a> and <a href="../book/08-buckling.html">Buckling Constraints</a>. Prerequisite: <a href="nonlinear_mechanics.html">Nonlinear Mechanics and Stability</a>.</p>
+</blockquote>
+<section id="description" class="level2">
+<h2 class="anchored" data-anchor-id="description">Description</h2>
+<p>The nonlinear SAND (simultaneous analysis and design) layer exposes the residual and tangent of the nonlinear equilibrium <span class="math inline">\(R(x,u)=0\)</span> as differentiable building blocks. These are the nonlinear counterparts of <code>ElementKFun</code> and <code>AssembleKFun</code> from the <a href="simultaneous.html">linear SAND tutorial</a>:</p>
+<ul>
+<li><code>ElementResidualFun(solver)</code> and <code>ElementTangentFun(solver)</code> map local displacement and design to element residuals and consistent tangents.</li>
+<li><code>AssembleResidualFun(problem)</code> and <code>AssembleTangentFun(problem)</code> assemble them into global vectors and sparse matrices.</li>
+<li><code>NonlinearResidualFun(solver; reduced, load_factor)</code> and <code>NonlinearTangentFun(solver; reduced, load_factor)</code> include springs, external loads, and Dirichlet lifting directly.</li>
+<li><code>NonlinearSANDProblem(solver)</code> bundles the reduced residual and tangent and provides <code>sand_residual</code>, <code>sand_tangent</code>, and <code>expand_state</code>.</li>
+<li><code>SANDStabilityFun</code> and <code>TangentStabilityFun</code> evaluate spectral stability at an explicit SAND state <code>(u_free, x)</code> or at the nonlinear equilibrium (<code>equilibrium=true</code> for <code>TangentStabilityFun</code>).</li>
+</ul>
+<p>This tutorial builds the blocks, verifies them and their reverse rules against finite differences, compares the reduced SAND view with the solver, and shows how the NAND and SAND stability functions relate to the PSD tangent matrix.</p>
+<p><a href="index.html">← Back to tutorials</a></p>
+</section>
+<section id="setup" class="level2">
+<h2 class="anchored" data-anchor-id="setup">Setup</h2>
+<div id="2" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">include</span>(<span class="st">"_tutorial_helpers.jl"</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">tutorial_setup</span>()</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">TopOpt</span>, <span class="bu">LinearAlgebra</span>, <span class="bu">Zygote</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="equilibrium-state-and-the-direct-residualtangent-functions" class="level2">
+<h2 class="anchored" data-anchor-id="equilibrium-state-and-the-direct-residualtangent-functions">Equilibrium state and the direct residual/tangent functions</h2>
+<div id="4" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">PointLoadCantilever</span>((<span class="fl">4</span>, <span class="fl">2</span>), (<span class="fl">0.5</span>, <span class="fl">0.5</span>), <span class="fl">1.0</span>, <span class="fl">0.3</span>, <span class="fl">0.004</span>; planestress<span class="op">=</span><span class="cn">true</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> <span class="fu">getncells</span>(problem)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>solver <span class="op">=</span> <span class="fu">NonlinearFEASolver</span>(</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    problem;</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    model<span class="op">=</span><span class="fu">StVenantKirchhoff</span>(<span class="fl">1.0</span>, <span class="fl">0.3</span>; planestress<span class="op">=</span><span class="cn">true</span>),</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    penalty<span class="op">=</span><span class="fu">PowerPenaltyFun</span>(<span class="fl">3.0</span>),</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    load_steps<span class="op">=</span><span class="fl">5</span>,</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    newton_tol<span class="op">=</span><span class="fl">1e-9</span>,</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> <span class="fu">fill</span>(<span class="fl">0.8</span>, n)</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>xd <span class="op">=</span> <span class="fu">PseudoDensities</span>(x)</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>solver.vars <span class="op">.=</span> x</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="fu">solver</span>()</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"converged = "</span>, solver.converged)</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"free residual norm = "</span>, <span class="fu">norm</span>(solver.residual[solver.free_dofs]))</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>uf <span class="op">=</span> <span class="fu">copy</span>(solver.u[solver.free_dofs])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>converged = true
+free residual norm = 2.974985971789458e-12</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>24-element Vector{Float64}:
+ -0.0374252181761032
+ -0.029100478729256283
+ -0.0015646689882005695
+ -0.02488972978059123
+ -0.06697295886703376
+ -0.08342538153631344
+ -0.005193149557291126
+ -0.08484278415484567
+ -0.0883889668979417
+ -0.16007389160444926
+  ⋮
+ -0.2565039361777902
+  0.033228689125880034
+ -0.03233897118908115
+  0.05552111811134961
+ -0.0916538249677929
+  0.06491998941893598
+ -0.17267313860270037
+  0.061874112386314815
+ -0.2578599341619195</code></pre>
+</div>
+</div>
+<p>The reduced <code>NonlinearResidualFun</code> and <code>NonlinearTangentFun</code> evaluate directly from the reduced state and design, without requiring a nested solve. Compare them with the solver’s converged residual and tangent:</p>
+<div id="6" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>residual_fun <span class="op">=</span> <span class="fu">NonlinearResidualFun</span>(solver; reduced<span class="op">=</span><span class="cn">true</span>)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>tangent_fun <span class="op">=</span> <span class="fu">NonlinearTangentFun</span>(solver; reduced<span class="op">=</span><span class="cn">true</span>)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>R_reduced <span class="op">=</span> <span class="fu">residual_fun</span>(uf, xd)</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>K_reduced <span class="op">=</span> <span class="fu">tangent_fun</span>(uf, xd)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"residual vector length = "</span>, <span class="fu">length</span>(R_reduced))</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"reduced residual matches solver = "</span>, <span class="fu">norm</span>(R_reduced <span class="op">-</span> solver.residual[solver.free_dofs]))</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"reduced tangent size = "</span>, <span class="fu">size</span>(K_reduced))</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"reduced tangent matches solver = "</span>,</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">norm</span>(K_reduced <span class="op">-</span> <span class="fu">Matrix</span>(solver.tangent[solver.free_dofs, solver.free_dofs])))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>residual vector length = 24
+reduced residual matches solver = 0.0
+reduced tangent size = (24, 24)
+reduced tangent matches solver = 0.0</code></pre>
+</div>
+</div>
+<p>Both argument orders <code>(u, x)</code> and <code>(x, u)</code> are accepted whenever the design is wrapped in <code>PseudoDensities</code>; the reversed call is useful when placing the design first in a custom optimization constraint.</p>
+</section>
+<section id="element-blocks-and-global-assembly" class="level2">
+<h2 class="anchored" data-anchor-id="element-blocks-and-global-assembly">Element blocks and global assembly</h2>
+<p>The element and assembly functions expose the same operations one level lower, which is useful when building custom SAND residuals or coupling additional element contributions.</p>
+<div id="8" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>element_residual <span class="op">=</span> <span class="fu">ElementResidualFun</span>(solver)</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>element_tangent <span class="op">=</span> <span class="fu">ElementTangentFun</span>(solver)</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>assemble_residual <span class="op">=</span> <span class="fu">AssembleResidualFun</span>(problem)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>assemble_tangent <span class="op">=</span> <span class="fu">AssembleTangentFun</span>(problem)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>residuals <span class="op">=</span> <span class="fu">element_residual</span>(solver.u, xd)</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>tangents <span class="op">=</span> <span class="fu">element_tangent</span>(solver.u, xd)</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>R_internal <span class="op">=</span> <span class="fu">assemble_residual</span>(residuals)</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>K_full <span class="op">=</span> <span class="fu">assemble_tangent</span>(tangents)</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>R_full <span class="op">=</span> R_internal <span class="op">-</span> solver.load_factor <span class="op">.*</span> solver.external_load</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"number of element residuals = "</span>, <span class="fu">length</span>(residuals))</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"element tangent size = "</span>, <span class="fu">size</span>(tangents[<span class="fl">1</span>]))</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"assembled full residual matches solver = "</span>, <span class="fu">norm</span>(R_full <span class="op">-</span> solver.residual))</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"assembled full tangent matches solver = "</span>, <span class="fu">norm</span>(<span class="fu">Matrix</span>(K_full) <span class="op">-</span> <span class="fu">Matrix</span>(solver.tangent)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>number of element residuals = 8
+element tangent size = (8, 8)
+assembled full residual matches solver = 0.0
+assembled full tangent matches solver = 1.1425495133384694e-16</code></pre>
+</div>
+</div>
+<p><code>ElementResidualFun</code> and <code>ElementTangentFun</code> include the density interpolation in their element contributions; <code>AssembleResidualFun</code> subtracts nothing, so the external load and any springs must be added at the global level when assembling by hand. In contrast, <code>NonlinearResidualFun</code> includes both springs and external loads, as shown above.</p>
+</section>
+<section id="differentiating-the-residual-and-tangent" class="level2">
+<h2 class="anchored" data-anchor-id="differentiating-the-residual-and-tangent">Differentiating the residual and tangent</h2>
+<p>The reverse rules of the element and global blocks return derivatives with respect to both the displacement state and the design. Check the directional derivative of a scalar contraction of the tangent with a fixed symmetric weight matrix:</p>
+<div id="10" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>W <span class="op">=</span> [<span class="fu">sin</span>(i <span class="op">+</span> <span class="fl">2</span>j) for i <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fu">length</span>(uf), j <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fu">length</span>(uf)]</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="fu">tangent_objective</span>(u, z) <span class="op">=</span> <span class="fu">sum</span>(W <span class="op">.*</span> <span class="fu">tangent_fun</span>(u, <span class="fu">PseudoDensities</span>(z)))</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>g_u <span class="op">=</span> Zygote.<span class="fu">gradient</span>(u <span class="op">-&gt;</span> <span class="fu">tangent_objective</span>(u, x), uf)[<span class="fl">1</span>]</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>g_x <span class="op">=</span> Zygote.<span class="fu">gradient</span>(z <span class="op">-&gt;</span> <span class="fu">tangent_objective</span>(uf, z), x)[<span class="fl">1</span>]</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>h <span class="op">=</span> <span class="fl">1e-6</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>du <span class="op">=</span> <span class="fu">sin</span>.(<span class="fl">1</span><span class="op">:</span><span class="fu">length</span>(uf)); du <span class="op">./=</span> <span class="fu">norm</span>(du)</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>dx <span class="op">=</span> <span class="fu">sin</span>.(<span class="fl">1</span><span class="op">:</span>n); dx <span class="op">./=</span> <span class="fu">norm</span>(dx)</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>fd_u <span class="op">=</span> (<span class="fu">tangent_objective</span>(uf <span class="op">.+</span> h <span class="op">.*</span> du, x) <span class="op">-</span> <span class="fu">tangent_objective</span>(uf <span class="op">.-</span> h <span class="op">.*</span> du, x)) <span class="op">/</span> (<span class="fl">2</span>h)</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>fd_x <span class="op">=</span> (<span class="fu">tangent_objective</span>(uf, x <span class="op">.+</span> h <span class="op">.*</span> dx) <span class="op">-</span> <span class="fu">tangent_objective</span>(uf, x <span class="op">.-</span> h <span class="op">.*</span> dx)) <span class="op">/</span> (<span class="fl">2</span>h)</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"tangent adjoint state error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(g_u, du) <span class="op">-</span> fd_u) <span class="op">/</span> <span class="fu">abs</span>(fd_u))</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"tangent adjoint design error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(g_x, dx) <span class="op">-</span> fd_x) <span class="op">/</span> <span class="fu">abs</span>(fd_x))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>tangent adjoint state error = 5.290475471022497e-10
+tangent adjoint design error = 2.3109679314378915e-10</code></pre>
+</div>
+</div>
+<p>The residual block has its own reverse rule. Check it in the same directional way at a slightly perturbed state, where the residual is nonzero and the relative error is meaningful (at an exact equilibrium the residual vanishes and a centered difference of its squared norm is dominated by roundoff):</p>
+<div id="12" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>u_test <span class="op">=</span> uf <span class="op">.+</span> <span class="fl">0.05</span> <span class="op">.*</span> du</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="fu">residual_objective</span>(u, z) <span class="op">=</span> <span class="fu">sum</span>(abs2, <span class="fu">residual_fun</span>(u, <span class="fu">PseudoDensities</span>(z)))</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>gu_r <span class="op">=</span> Zygote.<span class="fu">gradient</span>(u <span class="op">-&gt;</span> <span class="fu">residual_objective</span>(u, x), u_test)[<span class="fl">1</span>]</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>gx_r <span class="op">=</span> Zygote.<span class="fu">gradient</span>(z <span class="op">-&gt;</span> <span class="fu">residual_objective</span>(u_test, z), x)[<span class="fl">1</span>]</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>fd_ur <span class="op">=</span> (<span class="fu">residual_objective</span>(u_test <span class="op">.+</span> h <span class="op">.*</span> du, x) <span class="op">-</span> <span class="fu">residual_objective</span>(u_test <span class="op">.-</span> h <span class="op">.*</span> du, x)) <span class="op">/</span> (<span class="fl">2</span>h)</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>fd_xr <span class="op">=</span> (<span class="fu">residual_objective</span>(u_test, x <span class="op">.+</span> h <span class="op">.*</span> dx) <span class="op">-</span> <span class="fu">residual_objective</span>(u_test, x <span class="op">.-</span> h <span class="op">.*</span> dx)) <span class="op">/</span> (<span class="fl">2</span>h)</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"residual adjoint state error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(gu_r, du) <span class="op">-</span> fd_ur) <span class="op">/</span> <span class="fu">abs</span>(fd_ur))</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"residual adjoint design error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(gx_r, dx) <span class="op">-</span> fd_xr) <span class="op">/</span> <span class="fu">abs</span>(fd_xr))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>residual adjoint state error = 4.200254720722485e-11
+residual adjoint design error = 1.8094026345126205e-10</code></pre>
+</div>
+</div>
+</section>
+<section id="the-reduced-sand-problem-view" class="level2">
+<h2 class="anchored" data-anchor-id="the-reduced-sand-problem-view">The reduced SAND problem view</h2>
+<p><code>NonlinearSANDProblem</code> packages the reduced residual and tangent with the free/fixed DOF metadata. The functions <code>sand_residual</code>, <code>sand_tangent</code>, and <code>expand_state</code> are convenient for passing design and state separately to an optimizer without duplicating the reduction logic.</p>
+<div id="14" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>sand <span class="op">=</span> <span class="fu">NonlinearSANDProblem</span>(solver; load_factor<span class="op">=</span>solver.load_factor)</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>r_sand <span class="op">=</span> <span class="fu">sand_residual</span>(sand, xd, uf)</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>K_sand <span class="op">=</span> <span class="fu">sand_tangent</span>(sand, xd, uf)</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>u_expanded <span class="op">=</span> <span class="fu">expand_state</span>(sand, uf)</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"sand residual error = "</span>, <span class="fu">norm</span>(r_sand <span class="op">-</span> solver.residual[solver.free_dofs]))</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"sand tangent error = "</span>,</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">norm</span>(K_sand <span class="op">-</span> <span class="fu">Matrix</span>(solver.tangent[solver.free_dofs, solver.free_dofs])))</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"expanded state error = "</span>, <span class="fu">norm</span>(u_expanded <span class="op">-</span> solver.u))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>sand residual error = 0.0
+sand tangent error = 0.0
+expanded state error = 0.0</code></pre>
+</div>
+</div>
+<p>The SAND problem is callable with <code>sand(xd, uf)</code> or <code>sand(uf, xd)</code>; both forms return the reduced residual. The design and state must both be unambiguous: passing two <code>PseudoDensities</code> values instead of a state vector and a design raises an <code>ArgumentError</code>.</p>
+</section>
+<section id="stability-on-the-equilibrium-state-and-on-an-explicit-sand-state" class="level2">
+<h2 class="anchored" data-anchor-id="stability-on-the-equilibrium-state-and-on-an-explicit-sand-state">Stability on the equilibrium state and on an explicit SAND state</h2>
+<p><code>NonlinearStabilityFun</code> is the NAND formulation: it solves for equilibrium <span class="math inline">\(u^*(x)\)</span> internally and evaluates a spectral aggregate of the free-DOF tangent <span class="math inline">\(K_T(x,u^*(x))\)</span>. <code>SANDStabilityFun</code> is the SAND formulation: the state <span class="math inline">\(u_f\)</span> is an explicit argument, so the same spectral constraint can be imposed together with the equilibrium residual in a simultaneous optimization.</p>
+<p>The violation is positive when the constraint is infeasible and negative when all included eigenvalues exceed the margin. With the two lowest modes and the default <code>:ks</code> aggregate:</p>
+<div id="16" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>sand_stability <span class="op">=</span> <span class="fu">SANDStabilityFun</span>(solver; modes<span class="op">=</span><span class="fl">2</span>, aggregate<span class="op">=:</span>ks, margin<span class="op">=</span><span class="fl">0.5</span>)</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>nand_stability <span class="op">=</span> <span class="fu">NonlinearStabilityFun</span>(solver; modes<span class="op">=</span><span class="fl">2</span>, aggregate<span class="op">=:</span>ks, margin<span class="op">=</span><span class="fl">0.5</span>)</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>value_sand <span class="op">=</span> <span class="fu">sand_stability</span>(uf, xd)</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>value_nand <span class="op">=</span> <span class="fu">nand_stability</span>(xd)</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"SAND stability value = "</span>, value_sand)</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"NAND stability value = "</span>, value_nand)</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"difference at equilibrium = "</span>, <span class="fu">abs</span>(value_sand <span class="op">-</span> value_nand))</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"lowest eigenvalues = "</span>, sand_stability.eigenvalues)</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"NAND solid-energy fractions = "</span>, nand_stability.solid_energy_fraction)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>SAND stability value = 0.5167636496844902
+NAND stability value = 0.5167636496844902
+difference at equilibrium = 0.0
+lowest eigenvalues = [0.0029694466476250124, 0.03926511084836939]
+NAND solid-energy fractions = [1.0, 1.0]</code></pre>
+</div>
+</div>
+<p>The SAND scalar is differentiable with respect to both the reduced state and the design. A directional check on the design derivative is:</p>
+<div id="18" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sand_objective</span>(z) <span class="op">=</span> <span class="fu">sand_stability</span>(uf, <span class="fu">PseudoDensities</span>(z))</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>g_sand <span class="op">=</span> Zygote.<span class="fu">gradient</span>(sand_objective, x)[<span class="fl">1</span>]</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>fd_sand <span class="op">=</span> (<span class="fu">sand_objective</span>(x <span class="op">.+</span> h <span class="op">.*</span> dx) <span class="op">-</span> <span class="fu">sand_objective</span>(x <span class="op">.-</span> h <span class="op">.*</span> dx)) <span class="op">/</span> (<span class="fl">2</span>h)</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"SAND stability design gradient error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(g_sand, dx) <span class="op">-</span> fd_sand) <span class="op">/</span> <span class="fu">abs</span>(fd_sand))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>SAND stability design gradient error = 2.103653832055642e-8</code></pre>
+</div>
+</div>
+<p><code>SANDStabilityFun</code> also accepts <code>pseudo_mass=true</code>, <code>pseudo_mass_exponent</code>, and <code>mass_floor</code> to filter modes dominated by low-density elements, just like <code>NonlinearStabilityFun</code>; see the <a href="nonlinear_mechanics.html">Nonlinear Mechanics and Stability</a> tutorial for the pseudo-mass diagnostics and the full <code>stability_diagnostics</code> report.</p>
+</section>
+<section id="the-tangent-stability-matrix-constraint" class="level2">
+<h2 class="anchored" data-anchor-id="the-tangent-stability-matrix-constraint">The tangent stability matrix constraint</h2>
+<p><code>TangentStabilityFun</code> returns the dense symmetric matrix that must be positive semidefinite. For a margin <span class="math inline">\(\mu\)</span> it is <span class="math inline">\(K_T-\mu I\)</span> (or <span class="math inline">\(K_T-\mu M\)</span> when <code>pseudo_mass=true</code>). In SAND form (<code>equilibrium=false</code>) it takes <code>(u_free, x)</code>; in NAND form (<code>equilibrium=true</code>) it takes the design only and solves for equilibrium first.</p>
+<div id="20" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>tangent_sand <span class="op">=</span> <span class="fu">TangentStabilityFun</span>(solver; margin<span class="op">=</span><span class="fl">0.5</span>, equilibrium<span class="op">=</span><span class="cn">false</span>)</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>tangent_nand <span class="op">=</span> <span class="fu">TangentStabilityFun</span>(solver; margin<span class="op">=</span><span class="fl">0.5</span>, equilibrium<span class="op">=</span><span class="cn">true</span>)</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>M_sand <span class="op">=</span> <span class="fu">tangent_sand</span>(uf, xd)</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>M_nand <span class="op">=</span> <span class="fu">tangent_nand</span>(xd)</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"SAND/NAND matrix difference = "</span>, <span class="fu">norm</span>(M_sand <span class="op">-</span> M_nand))</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"symmetry error = "</span>, <span class="fu">norm</span>(M_sand <span class="op">-</span> <span class="fu">transpose</span>(M_sand)))</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"minimum eigenvalue with margin 0.5 = "</span>, <span class="fu">minimum</span>(<span class="fu">eigvals</span>(<span class="fu">Symmetric</span>(M_sand))))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>SAND/NAND matrix difference = 0.0
+symmetry error = 1.510704135196192e-16
+minimum eigenvalue with margin 0.5 = -0.4970305533523749</code></pre>
+</div>
+</div>
+<p>With a positive margin of 0.5 the lowest eigenvalue is negative, so the shifted matrix is not PSD and the stability constraint is violated. With zero margin the unshifted tangent is positive definite at this equilibrium:</p>
+<div id="22" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>tangent_zero <span class="op">=</span> <span class="fu">TangentStabilityFun</span>(solver; margin<span class="op">=</span><span class="fl">0.0</span>, equilibrium<span class="op">=</span><span class="cn">false</span>)</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>M_zero <span class="op">=</span> <span class="fu">tangent_zero</span>(uf, xd)</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"minimum eigenvalue of K_T = "</span>, <span class="fu">minimum</span>(<span class="fu">eigvals</span>(<span class="fu">Symmetric</span>(M_zero))))</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"K_T is positive definite = "</span>, <span class="fu">minimum</span>(<span class="fu">eigvals</span>(<span class="fu">Symmetric</span>(M_zero))) <span class="op">&gt;</span> <span class="fl">0</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>minimum eigenvalue of K_T = 0.0029694466476249564
+K_T is positive definite = true</code></pre>
+</div>
+</div>
+<p>The matrix function is differentiable as well. Verify a scalar contraction of the SAND matrix with a fixed weight matrix against finite differences:</p>
+<div id="24" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="fu">matrix_objective</span>(u, z) <span class="op">=</span> <span class="fu">sum</span>(W <span class="op">.*</span> <span class="fu">tangent_sand</span>(u, <span class="fu">PseudoDensities</span>(z)))</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>g_matrix <span class="op">=</span> Zygote.<span class="fu">gradient</span>(z <span class="op">-&gt;</span> <span class="fu">matrix_objective</span>(uf, z), x)[<span class="fl">1</span>]</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>fd_matrix <span class="op">=</span> (<span class="fu">matrix_objective</span>(uf, x <span class="op">.+</span> h <span class="op">.*</span> dx) <span class="op">-</span> <span class="fu">matrix_objective</span>(uf, x <span class="op">.-</span> h <span class="op">.*</span> dx)) <span class="op">/</span> (<span class="fl">2</span>h)</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"tangent matrix design gradient error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(g_matrix, dx) <span class="op">-</span> fd_matrix) <span class="op">/</span> <span class="fu">abs</span>(fd_matrix))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>tangent matrix design gradient error = 7.958574209254916e-11</code></pre>
+</div>
+</div>
+<p>To enforce a nonlinear tangent-stability constraint in an optimization, pass <code>TangentStabilityFun(solver; margin=..., equilibrium=true)</code> (NAND) or <code>TangentStabilityFun(solver; margin=..., equilibrium=false)</code> together with the SAND state (SAND) to <code>add_sd_constraint!</code> and solve with <code>SDPBarrierAlg</code> from <code>NonconvexSemidefinite</code>, following the same semidefinite-programming workflow as the <a href="buckling.html">buckling tutorial</a>. Because <code>TangentStabilityFun</code> returns a dense matrix and evaluates eigenvalues, it is intended for moderate free-DOF counts; for larger models the book discusses compressed and low-rank alternatives.</p>
+</section>
+<section id="checks-and-caveats" class="level2">
+<h2 class="anchored" data-anchor-id="checks-and-caveats">Checks and caveats</h2>
+<ul>
+<li>Verify <code>solver.converged</code> before evaluating stability or stress functions at an equilibrium state; a failed Newton solve is not a valid equilibrium.</li>
+<li>At equilibrium, <code>SANDStabilityFun(uf, x)</code> must match <code>NonlinearStabilityFun(x)</code> up to eigenvalue solver tolerance for the same modes and aggregate.</li>
+<li>Negative values of the scalar stability functions mean feasible eigenvalues above the margin; check the sign convention before adding a constraint.</li>
+<li>Repeated or nearly repeated lowest eigenvalues are rejected for <code>aggregate=:min</code>; use <code>:ks</code> when a mode cluster must remain differentiable.</li>
+<li><code>TangentStabilityFun</code> with <code>equilibrium=true</code> solves the nonlinear problem internally, so it is a NAND function and must be called with <code>PseudoDensities</code> only; <code>equilibrium=false</code> is the SAND form and expects the explicit reduced state as well as the design.</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+  window.TahrirReviewConfig = {
+    projectId: "topopt-tutorials",
+    title: "Review: TopOpt.jl Tutorials",
+    manifestUrl: "review/manifest.json",
+    gatewayUrl: "https://gateway.topopt.dev"
+  };
+</script>
+<script src="review/tahrir-review.js" onerror="window.__tahrirReviewMissing = true;"></script>
+<script>
+(function () {
+  function installReviewFallback() {
+    if (document.getElementById("review-fallback-fab")) return;
+    var page = window.location.pathname.split("/").pop() || "index.html";
+    var qmd = page.replace(/\.html$/, ".qmd") || "index.qmd";
+    var pageTitle = document.title || "TopOpt.jl Tutorials";
+    var editUrl = "https://github.com/JuliaTopOpt/TopOpt.jl/edit/master/docs/tutorials/" + qmd;
+    var issueUrl = "https://github.com/JuliaTopOpt/TopOpt.jl/issues/new?title=" +
+      encodeURIComponent("[Tutorial] " + pageTitle) +
+      "&body=" + encodeURIComponent("Page: " + window.location.href + "\n\nDescribe the issue or suggestion:\n");
+
+    var fab = document.createElement("button");
+    fab.id = "review-fallback-fab";
+    fab.type = "button";
+    fab.textContent = "Review";
+    fab.setAttribute("aria-controls", "review-fallback-panel");
+    fab.setAttribute("aria-expanded", "false");
+
+    var panel = document.createElement("div");
+    panel.id = "review-fallback-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", "Review this page");
+    var h = document.createElement("h2");
+    h.textContent = "Review this page";
+    var p = document.createElement("p");
+    p.textContent = "The full review widget is built in CI. Locally, you can edit this tutorial or report an issue on GitHub.";
+    var actions = document.createElement("div");
+    actions.className = "review-actions";
+    var edit = document.createElement("a");
+    edit.href = editUrl;
+    edit.target = "_blank";
+    edit.rel = "noopener";
+    edit.textContent = "Edit this tutorial on GitHub";
+    var issue = document.createElement("a");
+    issue.href = issueUrl;
+    issue.target = "_blank";
+    issue.rel = "noopener";
+    issue.textContent = "Report an issue with this page";
+    actions.appendChild(edit);
+    actions.appendChild(issue);
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "review-close";
+    close.textContent = "Close";
+    panel.appendChild(h);
+    panel.appendChild(p);
+    panel.appendChild(actions);
+    panel.appendChild(close);
+    document.body.appendChild(fab);
+    document.body.appendChild(panel);
+
+    function setOpen(open) {
+      panel.classList.toggle("open", open);
+      fab.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    fab.addEventListener("click", function () {
+      setOpen(!panel.classList.contains("open"));
+    });
+    close.addEventListener("click", function () {
+      setOpen(false);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") setOpen(false);
+    });
+  }
+
+  window.__installReviewFallback = installReviewFallback;
+  if (window.__tahrirReviewMissing) installReviewFallback();
+  window.addEventListener("load", function () {
+    if (window.__tahrirReviewMissing) installReviewFallback();
+  });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/topopt\.dev\/stable\/tutorials");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

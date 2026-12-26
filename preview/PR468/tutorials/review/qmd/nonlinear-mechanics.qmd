@@ -1,0 +1,366 @@
+---
+title: "Nonlinear Mechanics, Compliant Mechanisms, and Stability"
+toc: true
+---
+
+> **Theory:** [Nonlinear Mechanics, Compliant Mechanisms, and Stability](../book/nonlinear-mechanics.html)
+> derives the total-Lagrangian equilibrium, adjoint sensitivities, nonlinear
+> NAND/SAND formulations, tangent-stability constraints, pseudo-mass filtering,
+> truss member Euler buckling, and critical-load continuation.
+
+This tutorial exercises the nonlinear mechanics layer on small, reproducible
+meshes. The same functions compose with the linear `GenericFEASolver` and
+`PseudoDensities` pipeline.
+
+## Setup
+
+```{julia}
+#| output: false
+include("_tutorial_helpers.jl")
+tutorial_setup()
+using TopOpt, LinearAlgebra, Zygote, StaticArrays
+```
+
+## Hyperelastic continuum equilibrium
+
+A finite-strain St. Venant–Kirchhoff cantilever is solved with Newton line
+search and load stepping. The free-DOF residual and smallest tangent
+eigenvalue verify convergence and stability at the design load.
+
+```{julia}
+problem = PointLoadCantilever((4, 2), (0.5, 0.5), 1.0, 0.3, 1e-4; planestress=true)
+model = StVenantKirchhoff(1.0, 0.3; planestress=true)
+solver = NonlinearFEASolver(
+    problem;
+    model,
+    penalty=PowerPenaltyFun(3.0),
+    xmin=1e-3,
+    load_steps=5,
+    newton_tol=1e-9,
+)
+x = fill(0.8, getncells(problem))
+solver.vars .= x
+solver()
+println("converged = ", solver.converged)
+println("Newton iterations = ", solver.newton_iters)
+println("accepted load steps = ", length(solver.history))
+println("free residual norm = ", norm(solver.residual[solver.free_dofs]))
+println("smallest tangent eigenvalue = ", minimum(eigvals(tangent_matrix(solver))))
+```
+
+At this small load the nonlinear displacement approaches the linear solution.
+Increasing the load produces finite-deformation differences captured by the
+nonlinear solver.
+
+```{julia}
+linear = FEASolver(DirectSolver, problem; penalty=PowerPenaltyFun(3.0), xmin=1e-3)
+linear.vars .= x
+linear()
+println("linear vs nonlinear relative displacement difference = ",
+        norm(linear.u - solver.u) / norm(linear.u))
+linear_comp = ComplianceFun(linear)
+u_linear = DisplacementFun(linear)(PseudoDensities(x))
+println("linear compliance c = ", linear_comp(PseudoDensities(x)))
+println("linear displacement vector length = ", length(u_linear))
+```
+
+## Nonlinear NAND objectives and compliant mechanisms
+
+Four structural functions are related but return different quantities:
+
+- `ComplianceFun(linear_solver)` returns the scalar linear compliance
+  $c(x)=f_{\mathrm{ext}}^{\mathsf T}u(x)=u(x)^{\mathsf T}K(x)u(x)$ (with
+  penalized body loads included when present). It requires homogeneous
+  Dirichlet BCs and a linear `StiffnessTopOptProblem`; minimizing it maximizes
+  stiffness.
+- `NonlinearComplianceFun(nonlinear_solver)` returns the scalar
+  finite-deformation external work
+  $J(x)=f_{\mathrm{ext}}(x)^{\mathsf T}u^*(x)$ at the converged equilibrium,
+  including dead loads and penalized body loads at the solver's load factor.
+  It is the nonlinear counterpart of `ComplianceFun`, not a mechanism
+  objective.
+- `DisplacementFun(solver)` returns the full vector-valued nodal displacement
+  field `u(x)` in a `DisplacementResult`; for a `NonlinearFEASolver` it
+  returns `NonlinearDisplacementFun`. It is the response used to compute
+  stresses, buckling matrices, and arbitrary differentiable functions of `u`,
+  not a scalar objective by itself.
+- `OutputDisplacementFun(solver; output_dofs, output_weights=nothing,
+  sign=-1, scale=1)` returns the scalar
+  $J(x)=\text{sign}/\text{scale}\sum_i w_i u_{\text{out},i}(x)$ for either a
+  linear or nonlinear solver. With default `sign=-1`, minimizing it maximizes
+  the weighted output displacement: this is the compliant-mechanism objective,
+  not compliance minimization.
+
+The book's animation
+[Classical compliance versus a compliant mechanism](../book/nonlinear-mechanics.html#fig-compliance-vs-compliant-mechanism)
+shows the contrast: a stiff cantilever minimizes `fᵀu`, whereas a compliant
+flexure lever can move its output opposite to its input load.
+
+`NonlinearComplianceFun` returns external work $f_{\mathrm{ext}}^{\mathsf T}u^*$
+and supplies its adjoint gradient through a ChainRules pullback.
+
+```{julia}
+xd = PseudoDensities(x)
+compliance = NonlinearComplianceFun(solver)
+value = compliance(xd)
+grad = Zygote.gradient(z -> compliance(PseudoDensities(z)), x)[1]
+println("nonlinear compliance = ", value)
+println("gradient norm = ", norm(grad))
+```
+
+The two-bar truss is the classical nonlinear benchmark with the apex loaded
+vertically. The default truss material is the St. Venant–Kirchhoff bar using
+each member's `E`; the output tip displacement is also the basis of the
+compliant-mechanism objective.
+
+```{julia}
+a, h, E, A = 1.0, 1.0, 2.0, 1.0
+nodes = Dict(1 => SVector{2}(-a, 0.0), 2 => SVector{2}(a, 0.0), 3 => SVector{2}(0.0, h))
+elems = Dict(1 => (1, 3), 2 => (2, 3))
+loads = Dict(3 => SVector{2}(0.0, -0.05))
+supports = Dict(1 => SVector{2}(true, true), 2 => SVector{2}(true, true))
+truss = TrussProblem(nodes, elems, loads, supports,
+                     TrussFEAMaterial(E, 0.3), TrussFEACrossSec(A))
+truss_solver = NonlinearFEASolver(truss; load_steps=5, newton_tol=1e-10,
+                                  penalty=PowerPenaltyFun(1.0), xmin=0.0)
+xt = [0.9, 1.1]
+truss_solver.vars .= xt
+truss_solver()
+println("apex displacement = ", truss_solver.u[3:4])
+output_displacement = OutputDisplacementFun(truss_solver; output_dofs=4)
+val = output_displacement(PseudoDensities(xt))
+gm = Zygote.gradient(z -> output_displacement(PseudoDensities(z)), xt)[1]
+fd_grad = let h = 1e-5
+    xp = xt .+ [h, 0.0]
+    xm = xt .- [h, 0.0]
+    yp = xt .+ [0.0, h]
+    ym = xt .- [0.0, h]
+    [
+        (output_displacement(PseudoDensities(xp)) - output_displacement(PseudoDensities(xm))) / (2h),
+        (output_displacement(PseudoDensities(yp)) - output_displacement(PseudoDensities(ym))) / (2h),
+    ]
+end
+println("output displacement objective = ", val)
+println("adjoint gradient = ", gm)
+println("finite-difference gradient = ", fd_grad)
+println("relative gradient error = ", norm(gm - fd_grad) / norm(fd_grad))
+
+u_truss = DisplacementFun(truss_solver)(PseudoDensities(xt))
+external_work = NonlinearComplianceFun(truss_solver)(PseudoDensities(xt))
+applied_load = truss_solver.load_factor .* truss_solver.external_load
+println("displacement u[4] = ", u_truss[4])
+println("OutputDisplacementFun J (sign=-1) = ",
+        output_displacement(PseudoDensities(xt)))
+println("NonlinearComplianceFun external work = ", external_work)
+println("applied load dot u* = ", dot(applied_load, truss_solver.u))
+```
+
+Here `OutputDisplacementFun` returns `J = -u[4]` with its default `sign=-1`,
+so the printed value is the negative of `u[4]`; `NonlinearComplianceFun`
+returns the scalar external work `f_extᵀu*`, which agrees with the applied
+load dot product.
+
+## Compliant force inverter benchmark
+
+The half-domain force inverter of Budzyń, Zare-Behtash, Cowley and Cammarano
+(19th European Space Mechanisms and Tribology Symposium, 2021) is a compact
+compliant-mechanism benchmark: a 100 × 50 mm lower half-domain, symmetry
+rollers on the top edge, a fixed bottom-left corner, a horizontal input force
+on the top-left corner, and horizontal input/output springs. The published
+study uses a 200 × 100 mesh with a 0.3 volume fraction, $E = 2.93$ GPa,
+$\nu = 0.35$, $F_\text{in} = 10$ N, and $k_\text{in} = k_\text{out} = 330$
+N/mm. The reduced 24 × 12 mesh below keeps the tutorial quick while using the
+same published material, load, spring, and volume data. The objective
+maximizes the output displacement opposite to the positive input force, so the
+solid design moves both ports in the same direction and a successful inverter
+must make the output displacement negative.
+
+```{julia}
+width, height = 100.0, 50.0
+fi_grid = RectilinearGrid((24, 12), (width / 24, height / 12))
+fi_tol = 1e-8 * max(width, height)
+fi_supports = [
+    (x -> abs(x[2] - height) <= fi_tol, 2),
+    (x -> abs(x[1]) <= fi_tol && abs(x[2]) <= fi_tol, 1:2),
+]
+fi_loads = [((0.0, height), (10.0, 0.0))]
+fi_problem = ElasticityProblem(
+    fi_grid, 2930.0, 0.35; supports=fi_supports, loads=fi_loads, planestress=true
+)
+fi_gridf = fi_problem.ch.dh.grid
+fi_node_dofs = fi_problem.metadata.node_dofs
+fi_in_node = findmin(
+    n -> fi_gridf.nodes[n].x[1]^2 + (fi_gridf.nodes[n].x[2] - height)^2,
+    1:length(fi_gridf.nodes),
+)[2]
+fi_out_node = findmin(
+    n -> (fi_gridf.nodes[n].x[1] - width)^2 + (fi_gridf.nodes[n].x[2] - height)^2,
+    1:length(fi_gridf.nodes),
+)[2]
+fi_in_dof = fi_node_dofs[1, fi_in_node]
+fi_out_dof = fi_node_dofs[1, fi_out_node]
+fi_solver = NonlinearFEASolver(
+    fi_problem;
+    model=StVenantKirchhoff(2930.0, 0.35; planestress=true),
+    penalty=PowerPenaltyFun(3.0),
+    xmin=1e-3,
+    load_steps=2,
+    newton_tol=1e-8,
+    strain_energy_interpolation=true,
+    springs=[(fi_in_dof, 330.0), (fi_out_dof, 330.0)],
+)
+fi_filter = DensityFilterFun(fi_solver; rmin=2 * (width / 24))
+fi_vol = VolumeFun(fi_solver)
+fi_out = OutputDisplacementFun(fi_solver; output_dofs=fi_out_dof, sign=1)
+N = length(fi_solver.vars)
+fi_x0 = fill(0.3, N)
+fi_phys = x -> fi_filter(PseudoDensities(x))
+fi_obj0 = fi_out(fi_phys(fi_x0))
+fi_scale = 10.0 / max(abs(fi_obj0), 1e-12)
+fi_obj = x -> fi_scale * fi_out(fi_phys(x))
+fi_constr = x -> fi_vol(fi_phys(x)) - 0.3
+fi_model = Model(fi_obj)
+addvar!(fi_model, zeros(N), ones(N))
+add_ineq_constraint!(fi_model, fi_constr)
+fi_result = optimize(
+    fi_model, MMA87(), fi_x0;
+    options=MMAOptions(;
+        verbose=false,
+        maxiter=20,
+        s_init=0.1,
+        tol=Tolerance(; kkt=1e-3, f=1e-4, x=1e-4),
+    ),
+)
+fi_solver.vars .= fi_result.minimizer
+fi_solver()
+println("force-inverter input displacement = ", fi_solver.u[fi_in_dof])
+println("force-inverter output displacement = ", fi_solver.u[fi_out_dof])
+println("force-inverter volume fraction = ", fi_vol(fi_phys(fi_result.minimizer)))
+println("force-inverter converged = ", fi_solver.converged)
+```
+
+The input and output displacements have opposite signs and the volume
+constraint is satisfied; the adjoint gradient through the springs and
+nonlinear equilibrium is checked against finite differences in the test
+suite.
+
+## Nonlinear SAND residual and tangent blocks
+
+The nonlinear SAND API mirrors the linear `ElementKFun`/`AssembleKFun` blocks
+with `ElementResidualFun`, `ElementTangentFun`, `AssembleResidualFun`,
+`AssembleTangentFun`, and the free-DOF reduced `NonlinearSANDProblem`.
+
+```{julia}
+erf = ElementResidualFun(solver)
+etf = ElementTangentFun(solver)
+arf = AssembleResidualFun(problem)
+atf = AssembleTangentFun(problem)
+Rint = arf(erf(solver.u, xd))
+Rfull = Rint - solver.load_factor .* solver.external_load
+K = atf(etf(solver.u, xd))
+println("assembled residual vs solver residual = ", norm(Rfull - solver.residual))
+println("assembled tangent vs solver tangent = ",
+        norm(Matrix(K) - Matrix(solver.tangent)))
+sand = NonlinearSANDProblem(solver)
+uf = solver.u[solver.free_dofs]
+println("free-DOF SAND residual norm = ", norm(sand(xd, uf)))
+println("free-DOF SAND tangent matches solver = ",
+        norm(sand_tangent(sand, xd, uf) - Matrix(solver.tangent[solver.free_dofs, solver.free_dofs])))
+println("expanded state matches solver = ", norm(expand_state(sand, uf) - solver.u))
+```
+
+`sand(x, u_free)` and `sand_tangent(sand, x, u_free)` are differentiable with
+respect to both `x` and `u_free`; the same blocks can be placed in a joint
+design/state optimization with an equality constraint $R(x,u_f)=0$.
+
+## Nonlinear stability and spurious-mode diagnostics
+
+For a tangent stiffness on the free DOFs, `NonlinearStabilityFun` returns a
+scalar constraint from the lowest eigenvalue aggregate. `stability_diagnostics`
+reports where the modal energy lives, and `pseudo_mass=true` filters modes
+dominated by low-density elements.
+
+```{julia}
+p_v = PointLoadCantilever((4, 2), (0.5, 0.5), 1.0, 0.3, 1e-4; planestress=true)
+n = getncells(p_v)
+xv = fill(0.9, n)
+grid = p_v.ch.dh.grid
+for e in 1:n
+    nds = grid.cells[e].nodes
+    cx = sum(grid.nodes[i].x[1] for i in nds) / length(nds)
+    cx > 1.4 && (xv[e] = 1e-3)
+end
+sv = NonlinearFEASolver(p_v; model=StVenantKirchhoff(1.0, 0.3; planestress=true),
+                        load_steps=1, newton_tol=1e-10,
+                        penalty=PowerPenaltyFun(3.0), xmin=1e-3)
+raw = stability_diagnostics(sv, PseudoDensities(xv); modes=2, aggregate=:ks)
+filtered = stability_diagnostics(sv, PseudoDensities(xv); modes=2, aggregate=:ks,
+                                 pseudo_mass=true, pseudo_mass_exponent=4.0,
+                                 mass_floor=1e-8)
+println("raw lowest eigenvalues = ", raw.eigenvalues)
+println("raw solid-energy fractions = ", raw.solid_energy_fraction)
+println("pseudo-mass lowest eigenvalues = ", filtered.eigenvalues)
+println("pseudo-mass solid-energy fractions = ", filtered.solid_energy_fraction)
+stab = NonlinearStabilityFun(sv; modes=2, aggregate=:ks, margin=0.0,
+                             pseudo_mass=true, pseudo_mass_exponent=4.0,
+                             mass_floor=1e-8)
+println("pseudo-mass stability constraint = ", stab(PseudoDensities(xv)))
+
+member = TrussMemberBucklingFun(truss_solver; bending_stiffness=0.01,
+                                aggregate=:ks, margin=1.0)
+member_val = member(PseudoDensities(xt))
+println("truss axial forces = ", member.axial_forces)
+println("Euler capacities = ", member.capacities)
+println("compression ratios = ", member.ratios)
+println("member buckling constraint = ", member_val)
+```
+
+## Critical-load continuation
+
+Finally, follow the equilibrium path of the symmetric two-bar toggle under a
+unit downward reference load. The load factor at the first limit point can be
+checked against the maximum of the equilibrium load curve $P(v)$.
+
+```{julia}
+unit_loads = Dict(3 => SVector{2}(0.0, -1.0))
+unit_truss = TrussProblem(nodes, elems, unit_loads, supports,
+                          TrussFEAMaterial(E, 0.3), TrussFEACrossSec(A))
+crit_solver = NonlinearFEASolver(unit_truss; load_steps=1, newton_tol=1e-10,
+                                 penalty=PowerPenaltyFun(1.0), xmin=0.0)
+crit_solver.vars .= ones(2)
+crit = nonlinear_critical_load(crit_solver; initial_step=0.1, min_step=1e-4,
+                               tol=1e-5, max_steps=500)
+L0 = hypot(a, h)
+function toggle_load(v)
+    L = hypot(a, h + v)
+    lam = L / L0
+    Pa = E / 2 * lam * (lam^2 - 1)
+    return -2A * Pa * (h + v) / L
+end
+vgrid = range(-h + 0.02, 0.0; length=20_001)
+Pmax = maximum(toggle_load.(vgrid))
+println("critical load factor (continuation) = ", crit.load_factor)
+println("critical load factor (analytic path maximum) = ", Pmax)
+println("bracket = ", (crit.load_factor_lower, crit.load_factor_upper))
+println("smallest tangent eigenvalue at lower bound = ", crit.eigenvalue)
+```
+
+```{julia}
+#| label: fig-toggle-path
+#| fig-cap: "Left: the two-bar toggle with its supports (blue) and the downward reference load (red). Right: the analytic equilibrium path, load P against apex deflection. The load rises to the first limit point, the maximum of the curve, and the continuation's critical load factor (dashed) sits there. Past it the toggle snaps through: the load falls to zero when the bars are horizontal (deflection h) turns negative, and returns to zero at the mirrored position (deflection 2h)."
+fig = Figure(; size=(950, 330))
+truss_axis!(fig[1, 1], unit_truss; title="two-bar toggle")
+ax = Axis(fig[1, 2]; xlabel="apex deflection −v", ylabel="load P")
+vv = range(-2h, 0.0; length=401)
+lines!(ax, -vv, toggle_load.(vv); linewidth=2)
+hlines!(ax, [0.0]; color=:gray, linewidth=0.5)
+hlines!(ax, [crit.load_factor]; color=:firebrick, linestyle=:dash)
+text!(ax, 0.9h, crit.load_factor; text="  critical load factor (continuation)", align=(:left, :top), fontsize=12, color=:firebrick)
+colsize!(fig.layout, 1, Relative(0.35))
+png(fig)
+```
+
+The continuation result brackets the analytic limit point, and the
+`NonlinearCriticalLoadFun` constraint can be added to a design optimization
+when a required critical load factor is prescribed. See the theory chapter for
+the full derivations, citations, and limitations.
