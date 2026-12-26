@@ -11,6 +11,9 @@
 #   "filter_columns"  Filtered field of single solid elements (columns of P)
 #                 for each kernel. Keys: nelx, nely, bc, emin, rmin, kernels,
 #                 elements (0-based, 88-line order).
+#   "filter_matrix"  TopOpt.jl's density-filter matrix P as COO triplets
+#                 (0-based, 88-line order). Keys: nelx, nely, bc, emin, rmin,
+#                 optional kernel.
 #   "gradcheck"   Gradient of c(x) = compliance(P x) (P: DensityFilterFun) by
 #                 Zygote through TopOpt.jl's adjoint, against finite
 #                 differences along a direction d. Keys: nelx, nely, bc, emin,
@@ -97,6 +100,22 @@ function eval_filter_columns(job)
     return Dict{String,Any}("columns" => cols)
 end
 
+# The whole density-filter matrix P of TopOpt.jl, as COO triplets in the
+# 88-line element order (0-based).
+function eval_filter_matrix(job)
+    pen = PowerPenaltyFun(3.0)
+    solver, _, _, from88 = setup_eval(job, pen)
+    n = length(solver.vars)
+    kernel = Symbol(get(job, "kernel", "two_stage"))
+    P = DensityFilterFun(solver; rmin=Float64(job["rmin"]), kernel).jacobian
+    # perm[c] (1-based, 88 order) of TopOpt.jl cell c, recovered from from88
+    perm = from88(collect(1.0:n))
+    I, J, V = findnz(sparse(P))
+    return Dict{String,Any}(
+        "n" => n, "rows" => Int.(perm[I]) .- 1, "cols" => Int.(perm[J]) .- 1, "vals" => V
+    )
+end
+
 job = JSON.parsefile(ARGS[1]; null=nothing)
 res = if job["mode"] == "filter_columns"
     eval_filter_columns(job)
@@ -104,6 +123,8 @@ elseif job["mode"] == "compliance"
     eval_compliance(job)
 elseif job["mode"] == "gradcheck"
     eval_gradcheck(job)
+elseif job["mode"] == "filter_matrix"
+    eval_filter_matrix(job)
 else
     error("unknown mode $(job["mode"])")
 end

@@ -346,14 +346,13 @@ class Reformulations(Scene):
 
 class UniformEnergyDensity(Scene):
     def construct(self):
-        import simp88
         import topopt_simp  # noqa: E402
 
         self.camera.background_color = BG
         nelx, nely = 90, 30
         _, _, info = topopt_simp.simp(nelx, nely, volfrac=0.5, maxit=400, tol=0.001, return_info=True)
-        H, Hs = simp88._filter_matrix(nelx, nely, 1.5)
-        dv = H @ (1 / Hs)
+        P = topopt_simp.filter_matrix(nelx, nely, 1.5)   # the run's density filter (TopOpt.jl)
+        dv = P.T @ np.ones(nelx * nely)
         Bv = -info["dc"] / dv / info["lam"]
         x = info["x"].reshape(nelx, nely).T
         B = Bv.reshape(nelx, nely).T

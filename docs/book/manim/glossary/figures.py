@@ -37,7 +37,7 @@ def _checkerboard_crop():
     if cache.exists():
         return np.load(cache)
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from simp88 import cantilever_bc
+    from topopt_simp import cantilever_bc
     from topopt_simp import simp
 
     s, _ = simp(60, 20, 0.5, 3.0, 1.0, bc=cantilever_bc, maxit=150, record_every=1000, filt="none", tol=0.005)

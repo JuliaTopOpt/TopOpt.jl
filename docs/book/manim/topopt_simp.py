@@ -161,6 +161,18 @@ def filter_columns(nelx, nely, rmin, kernels, elements, bc=cantilever_bc):
     return {k: [np.asarray(c, float) for c in v] for k, v in r["columns"].items()}
 
 
+def filter_matrix(nelx, nely, rmin, kernel="two_stage", bc=cantilever_bc):
+    """TopOpt.jl's density-filter matrix P (scipy CSR, 88-line element order),
+    the operator topopt_simp.simp uses for filt="density"."""
+    import scipy.sparse as sp
+    job = dict(mode="filter_matrix", nelx=int(nelx), nely=int(nely), bc=_bc_name(bc), emin=1e-9,
+               rmin=float(rmin), kernel=str(kernel))
+    r = _run(job, script="topopt_eval.jl")
+    n = int(r["n"])
+    return sp.csr_matrix((np.asarray(r["vals"], float), (np.asarray(r["rows"], int), np.asarray(r["cols"], int))),
+                         shape=(n, n))
+
+
 def gradcheck(x, d, hs, nelx, nely, rmin, penal=3.0, emin=1e-9, bc=cantilever_bc):
     """Adjoint gradient of c(P x) (TopOpt.jl + Zygote) and c(x ± h d) for each h.
 
