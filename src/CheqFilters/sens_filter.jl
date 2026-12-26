@@ -44,7 +44,7 @@ struct SensFilterFun{
     TV<:AbstractVector{T},
     TE<:ElementFEAInfo,
     TM<:FilterMetadata,
-    TJ<:AbstractMatrix{T},
+    TJ,
     TK<:AbstractFilterKernel,
     TW,
 } <: AbstractSensFilter
@@ -61,7 +61,7 @@ struct SensFilterFun{
     weights::TW
 end
 function SensFilterFun(
-    elementinfo, metadata, rmin, nodal_grad, cell_weights, operator::AbstractMatrix{T}
+    elementinfo, metadata, rmin, nodal_grad, cell_weights::AbstractVector{T}, operator
 ) where {T}
     return SensFilterFun(
         elementinfo,

@@ -31,9 +31,8 @@ this applies to the two-stage kernel only.
 See [Sigmund2007](@cite) for a comparison of the weightings and
 [BendsoeSigmund2003](@cite) §3.4 for background on density filtering.
 """
-struct DensityFilterFun{
-    T,TM<:FilterMetadata,TJ<:AbstractMatrix{T},TK<:AbstractFilterKernel
-} <: AbstractDensityFilter
+struct DensityFilterFun{T,TM<:FilterMetadata,TJ,TK<:AbstractFilterKernel} <:
+       AbstractDensityFilter
     metadata::TM
     rmin::T
     jacobian::TJ

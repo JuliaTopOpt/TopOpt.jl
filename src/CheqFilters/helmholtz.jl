@@ -12,28 +12,39 @@
     HelmholtzFilterOperator
 
 The linear operator `P = V⁻¹ Tᵀ K_F⁻¹ T` of the PDE filter
-([`HelmholtzKernel`](@ref)). It behaves as an `nel × nel` matrix for
-multiplication (`P * x`, `P' * y`, `mul!`) but is never formed: each product
-costs one solve with the cached factorization of `K_F`. Indexing computes a
-column and is meant for inspection only.
+([`HelmholtzKernel`](@ref)). It supports the matrix operations the filters
+need (`P * x`, `P' * y`, `mul!`, `size`) but is never formed: each product
+costs one solve with the cached factorization of `K_F`. It is deliberately not
+an `AbstractMatrix`, so that it does not join the generic matrix methods of
+other packages. `P[i, j]` and `Matrix(P)` compute columns and are meant for
+inspection only.
 """
-struct HelmholtzFilterOperator{T,TF} <: AbstractMatrix{T}
+struct HelmholtzFilterOperator{T,TF}
     Tmat::SparseMatrixCSC{T,Int}
     factor::TF
     invvol::Vector{T}
     r::T
 end
+# P' as a lazy wrapper with the same products
+struct HelmholtzFilterAdjoint{TP<:HelmholtzFilterOperator}
+    parent::TP
+end
+const _HelmholtzOp = Union{HelmholtzFilterOperator,HelmholtzFilterAdjoint}
+
+Base.eltype(::Type{<:HelmholtzFilterOperator{T}}) where {T} = T
+Base.eltype(::Type{HelmholtzFilterAdjoint{TP}}) where {TP} = eltype(TP)
 Base.size(P::HelmholtzFilterOperator) = (size(P.Tmat, 2), size(P.Tmat, 2))
+Base.size(A::HelmholtzFilterAdjoint) = size(A.parent)
+Base.size(P::_HelmholtzOp, i::Integer) = size(P)[i]
+LinearAlgebra.adjoint(P::HelmholtzFilterOperator) = HelmholtzFilterAdjoint(P)
+LinearAlgebra.adjoint(A::HelmholtzFilterAdjoint) = A.parent
+Base.parent(A::HelmholtzFilterAdjoint) = A.parent
+
 function Base.show(io::IO, ::MIME"text/plain", P::HelmholtzFilterOperator)
     n = size(P, 1)
     return print(io, "$n×$n Helmholtz (PDE) filter operator, r = $(P.r)")
 end
 Base.show(io::IO, P::HelmholtzFilterOperator) = show(io, MIME"text/plain"(), P)
-function Base.getindex(P::HelmholtzFilterOperator{T}, i::Int, j::Int) where {T}
-    e = zeros(T, size(P, 2))
-    e[j] = one(T)
-    return (P * e)[i]
-end
 
 function LinearAlgebra.mul!(
     y::AbstractVecOrMat, P::HelmholtzFilterOperator, x::AbstractVecOrMat
@@ -42,23 +53,23 @@ function LinearAlgebra.mul!(
     return y
 end
 function LinearAlgebra.mul!(
-    y::AbstractVecOrMat, A::Adjoint{<:Any,<:HelmholtzFilterOperator}, x::AbstractVecOrMat
+    y::AbstractVecOrMat, A::HelmholtzFilterAdjoint, x::AbstractVecOrMat
 )
-    P = parent(A)
+    P = A.parent
     y .= P.Tmat' * (P.factor \ (P.Tmat * (P.invvol .* x)))
     return y
 end
-for TX in (AbstractVector, AbstractMatrix)
-    @eval function Base.:*(P::HelmholtzFilterOperator, x::$TX)
-        y = similar(x, promote_type(eltype(P), eltype(x)), size(P, 1), size(x)[2:end]...)
-        return mul!(y, P, x)
-    end
-    @eval function Base.:*(A::Adjoint{<:Any,<:HelmholtzFilterOperator}, x::$TX)
-        P = parent(A)
-        y = similar(x, promote_type(eltype(P), eltype(x)), size(P, 2), size(x)[2:end]...)
-        return mul!(y, A, x)
-    end
+function Base.:*(P::_HelmholtzOp, x::AbstractVecOrMat)
+    y = similar(x, promote_type(eltype(P), eltype(x)), size(P, 1), size(x)[2:end]...)
+    return mul!(y, P, x)
 end
+
+function Base.getindex(P::_HelmholtzOp, i::Integer, j::Integer)
+    e = zeros(eltype(P), size(P, 2))
+    e[j] = one(eltype(P))
+    return (P * e)[i]
+end
+Base.Matrix(P::_HelmholtzOp) = P * Matrix{eltype(P)}(I, size(P)...)
 
 """
     HelmholtzFilterOperator(problem, rmin)
