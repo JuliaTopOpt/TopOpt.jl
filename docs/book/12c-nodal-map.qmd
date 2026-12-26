@@ -1,5 +1,5 @@
 ---
-title: "Level-Set Method: Nodal Parameterization"
+title: "The Nodal Level-Set Map"
 ---
 
 This sub-chapter develops the differentiable nodal parameterization, in which

@@ -1,5 +1,5 @@
 ---
-title: "Optimizers: Gradient, SQP, and MMA"
+title: "Gradient Methods, SQP, and MMA"
 ---
 
 This sub-chapter covers the local methods (methods that improve the current
@@ -12,7 +12,7 @@ approximations with moving asymptotes (MMA; replacing the objective and
 constraints by simpler convex functions that split into one-variable terms
 and whose denominators are controlled by movable boundaries called
 asymptotes). It uses $x$ for the design vector, $J$ for the objective, and
-the constraint notation from [Optimizers: Problems and Optimality](05-optimizers.qmd).
+the constraint notation from [Optimization Problems and Optimality Conditions](05-optimizers.qmd).
 
 ## Gradient, Newton, and quasi-Newton methods
 
@@ -135,13 +135,13 @@ megaflops and 160 MB of storage, compared with $8\,$TB for a dense
 $n\times n$ matrix. A quasi-Newton method can also use SR1 (symmetric rank
 one) updates, which do not enforce positive definiteness and can approximate
 indefinite Hessians better in some settings; Ipopt (the interior-point solver
-of [Optimizers: Interior-Point Methods (Ipopt)](05c-ipopt.qmd)) can use exact
+of [Interior-Point Methods (Ipopt)](05c-ipopt.qmd)) can use exact
 Hessian, L-BFGS, or (in general quasi-Newton implementations) other
 approximations [@NocedalWright2006]. In the augmented Lagrangian inner solver
-([Optimizers: Augmented Lagrangian and SDP Barriers](05e-augmented-lagrangian.qmd)),
+([Augmented Lagrangian and SDP Barriers](05e-augmented-lagrangian.qmd)),
 L-BFGS is used to avoid a dense Hessian; for the compliance FEA system the
 same quadratic model underlies the conjugate-gradient method derived in
-[Finite-Element Analysis: Linear Solvers and Solver Interface](fea-solvers.qmd).
+[Linear Solvers and the Solver Interface](fea-solvers.qmd).
 
 ## Trust-region methods and Newton–CG {#trust-region}
 
@@ -242,7 +242,7 @@ with a tolerance that tends to zero) [@Steihaug1983; @NocedalWright2006].
 | Indefinite Hessian | needs a modification ($B+\delta I$) to get a descent direction | handled naturally; negative curvature is exploited |
 | Rejected trial | backtrack along the same direction | re-solve the subproblem in a smaller ball |
 | Large-scale version | Newton–CG with a line search (stop CG on negative curvature) | Steihaug–Toint truncated CG |
-| Used in this book by | Ipopt, the native IPM, L-BFGS inner solvers | the augmented-Lagrangian inner solver's Newton mode (`linesearch=:trustregion`, see [Optimizers: Augmented Lagrangian and SDP Barriers](05e-augmented-lagrangian.qmd)) |
+| Used in this book by | Ipopt, the native IPM, L-BFGS inner solvers | the augmented-Lagrangian inner solver's Newton mode (`linesearch=:trustregion`, see [Augmented Lagrangian and SDP Barriers](05e-augmented-lagrangian.qmd)) |
 
 : Line-search and trust-region globalization. {#tbl-ls-vs-tr}
 
@@ -638,7 +638,7 @@ the Nonconvex.jl container of convergence thresholds: `kkt` bounds the KKT
 residual (how far the optimality conditions are from holding), `f` bounds the
 objective-change threshold, and `infeas` bounds constraint violation (see
 Stopping criteria in
-[Optimizers: Other Algorithms and Practical Guide](05f-algorithms-practice.qmd)):
+[Other Algorithms and a Practical Guide](05f-algorithms-practice.qmd)):
 
 ```julia
 options = MMAOptions(;
@@ -695,7 +695,7 @@ subproblem has the closed-form solution
 $x_j=x_j^k\sqrt{-\partial c/\partial x_j\,/\,(\lambda\,\partial V/\partial x_j)}$
 (up to move limits), which is the optimality-criteria update with damping
 exponent $\tfrac12$ derived in
-[Optimizers: Problems and Optimality](05-optimizers.qmd#optimality-criteria-the-kkt-conditions-as-an-update-rule).
+[Optimization Problems and Optimality Conditions](05-optimizers.qmd#optimality-criteria-the-kkt-conditions-as-an-update-rule).
 OC is thus a special case of convex separable approximation; MMA keeps the
 same cheap per-variable update while also handling several constraints,
 constraints with gradients of either sign, and adaptive curvature through the

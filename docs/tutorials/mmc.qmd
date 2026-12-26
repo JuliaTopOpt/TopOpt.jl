@@ -3,7 +3,7 @@ title: "Moving Morphable Components and Voids"
 toc: true
 ---
 
-> **Theory:** [Feature Mapping: Moving Morphable Components and Voids](../book/feature-mapping-mmc.html) (the topology description function, the K-S union, the ersatz material model and the derivatives). Prerequisite: [Feature mapping with capsules](feature_mapping.html).
+> **Theory:** [Moving Morphable Components and Voids](../book/feature-mapping-mmc.html) (the topology description function, the K-S union, the ersatz material model and the derivatives). Prerequisite: [Feature mapping with capsules](feature_mapping.html).
 
 ## Description
 
@@ -194,6 +194,6 @@ display_app(visualize(problem3; static=true, topology=Float64.(ρ3.x .> 0.5), de
 
 ## Further reading
 
-- [Feature Mapping: Moving Morphable Components and Voids](../book/feature-mapping-mmc.html) derives the map and reproduces the MMC2d cantilever and the MMC3d MBB beam.
-- [Feature Mapping: Densities, Level Sets and Features Compared](../book/feature-mapping-compare.html) compares components with densities, level sets and capsules on this cantilever.
+- [Moving Morphable Components and Voids](../book/feature-mapping-mmc.html) derives the map and reproduces the MMC2d cantilever and the MMC3d MBB beam.
+- [Densities, Level Sets and Features Compared](../book/feature-mapping-compare.html) compares components with densities, level sets and capsules on this cantilever.
 - [Feature mapping with capsules](feature_mapping.html) uses the simpler capsule primitive.

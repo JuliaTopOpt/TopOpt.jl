@@ -627,7 +627,7 @@ constraints and box bounds), while SAND is used with an interior-point method
 strictly inside the feasible region), an augmented Lagrangian method (which adds
 multiplier and quadratic penalty terms for the constraints to the objective), or
 a Newton solver; these optimizer families are described in
-[Optimizers: Other Algorithms and Practical Guide](05f-algorithms-practice.qmd).
+[Other Algorithms and a Practical Guide](05f-algorithms-practice.qmd).
 A SAND implementation of SIMP has the same ingredients: the density filter
 becomes an equality constraint, slack variables (extra variables that turn
 inequalities into equalities) and log barriers (terms that grow without bound

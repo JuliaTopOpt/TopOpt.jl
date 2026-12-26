@@ -258,7 +258,7 @@ handling degeneracy or excessive overlap, enforcing component bounds, and
 mapping a boundary that cuts elements to a smooth density/stiffness field
 without excessive mesh dependence. TopOpt.jl implements two members of this
 family: capsules (`CapsuleDensityMap`, in
-[Feature Mapping: Foundations and Capsules](feature-mapping.qmd)) and moving
+[Feature Mapping and Capsules](feature-mapping.qmd)) and moving
 morphable components and voids in 2D and 3D (`MorphableComponentDensityMap`,
 in [Moving Morphable Components and Voids](feature-mapping-mmc.qmd), which
 reproduces the 2D and 3D MMC codes).
@@ -272,7 +272,7 @@ target [@XieSteven1997; @HuangXie2010]. They are intuitive and produce nearly
 binary designs, but their heuristic update has been criticized for lacking
 the optimality guarantees of gradient-based methods [@ZhouRozvany2001]. In
 TopOpt.jl, BESO and the stochastic GESO variant are implemented in
-[Optimizers: Other Algorithms](05f-algorithms-practice.qmd).
+[Other Algorithms and a Practical Guide](05f-algorithms-practice.qmd).
 
 **Topology optimization of binary structures (TOBS)** takes a different route:
 linearize the objective and constraints at the current design and solve a

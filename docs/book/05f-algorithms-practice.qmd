@@ -1,5 +1,5 @@
 ---
-title: "Optimizers: Other Algorithms and Practical Guide"
+title: "Other Algorithms and a Practical Guide"
 ---
 
 This final optimizer sub-chapter covers the remaining algorithm families:
@@ -36,11 +36,11 @@ In brief:
   (a linearized, move-limited problem for $V_n$), transports the level set by
   a Hamilton–Jacobi equation, reinitializes it, and nucleates holes from a
   topological derivative. It uses specialized drivers rather than a general
-  NLP solver; see [Level-Set Method: Boundary Evolution](12b-boundary-evolution.qmd).
+  NLP solver; see [Boundary Evolution](12b-boundary-evolution.qmd).
 - **The nodal level-set map** treats nodal level-set values as ordinary
   bounded design variables, maps them to diffuse element densities, and hands
   the resulting smooth problem to MMA or another NLP solver; see
-  [Level-Set Method: Nodal Parameterization](12c-nodal-map.qmd).
+  [The Nodal Level-Set Map](12c-nodal-map.qmd).
 
 ### Choosing the level-set optimizer
 
@@ -103,7 +103,7 @@ interactions that appear when elements are removed or added together, so the
 threshold update is a heuristic rather than an exact binary optimization.
 
 This ranking is the same quantity that the optimality-criteria (OC) update of
-[Optimizers: Problems and Optimality](05-optimizers.qmd#optimality-criteria-the-kkt-conditions-as-an-update-rule)
+[Optimization Problems and Optimality Conditions](05-optimizers.qmd#optimality-criteria-the-kkt-conditions-as-an-update-rule)
 uses. Define $B_e=S_e/(\tau v_e)$, the ratio of an element's stiffness
 contribution per unit volume to the price of volume. The KKT conditions of the
 continuous problem say that every intermediate element has $B_e=1$, solid

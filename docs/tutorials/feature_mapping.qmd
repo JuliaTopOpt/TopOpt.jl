@@ -3,7 +3,7 @@ title: "Feature Mapping with Capsule Features"
 toc: true
 ---
 
-> **Theory:** [Feature Mapping: Foundations and Capsules](../book/feature-mapping.html) (the capsule signed distance, the boundary transition, overlap combination and the derivatives). Prerequisite: [SIMP](simp.html).
+> **Theory:** [Feature Mapping and Capsules](../book/feature-mapping.html) (the capsule signed distance, the boundary transition, overlap combination and the derivatives). Prerequisite: [SIMP](simp.html).
 
 ## Description
 
@@ -223,6 +223,6 @@ The derivative of a capsule's density with respect to a is nonzero even in its f
 
 ## Further reading
 
-- [Feature Mapping: Foundations and Capsules](../book/feature-mapping.html) in the theory book derives the capsule distance, the transition derivative and the overlap combination, and works one element through by hand.
+- [Feature Mapping and Capsules](../book/feature-mapping.html) in the theory book derives the capsule distance, the transition derivative and the overlap combination, and works one element through by hand.
 - [Moving morphable components and voids](mmc.html) uses bars (2D) or rounded cuboids (3D) with the ersatz material model of the MMC codes, and holes with `void = true`.
 - [Level-set representations](levelset_representations.html) shows the other geometric representation in TopOpt.jl, a signed-distance field on the nodes.

@@ -212,7 +212,7 @@ A volume fraction well below the limit can indicate that:
 The KKT residual combines how far the design is from stationarity (the
 gradient of the Lagrangian, with bound multipliers) and how badly the
 constraints and complementarity conditions are violated; see
-[Optimizers: Problems and Optimality](05-optimizers.qmd). A *scaled* residual
+[Optimization Problems and Optimality Conditions](05-optimizers.qmd). A *scaled* residual
 of $10^{-3}$ means, roughly, that no feasible first-order move can improve the
 objective by more than about 0.1% of its typical gradient size per unit step.
 The objective can plateau while the residual stays large: in flat valleys of a

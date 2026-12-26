@@ -1,8 +1,8 @@
 ---
-title: "Feature Mapping: Moving Morphable Components and Voids"
+title: "Moving Morphable Components and Voids"
 ---
 
-The capsules of [Feature Mapping: Foundations and Capsules](feature-mapping.qmd) are one choice of
+The capsules of [Feature Mapping and Capsules](feature-mapping.qmd) are one choice of
 geometric primitive. The best-known feature-mapping method in the literature
 is the **moving morphable components** (MMC) method of
 @GuoZhangZhong2014: the structure is a union of a few dozen bars, each with

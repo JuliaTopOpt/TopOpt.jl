@@ -1,5 +1,5 @@
 ---
-title: "Finite-Element Analysis: Physics Variants and Verification"
+title: "Physics Variants and Verification"
 ---
 
 This sub-chapter shows how the same finite-element framework covers heat
