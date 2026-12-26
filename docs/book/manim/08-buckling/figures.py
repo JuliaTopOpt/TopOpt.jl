@@ -611,46 +611,26 @@ class PSDCone(ThreeDScene):
         self.add_fixed_in_frame_mobjects(title, leg)
 
 
+import json  # noqa: E402
+
+DATA = Path(__file__).resolve().parent / "julia_out"  # TopOpt.jl results (buckling_topopt.jl)
+
+
+def _json(name):
+    d = json.loads((DATA / name).read_text())
+    return {k: (np.array(v) if isinstance(v, list) else v) for k, v in d.items()}
+
+
 def _column_data():
-    rows = []
-    for n in (1, 2, 4, 8):
-        l, eu, grid, mode = bd.cantilever_column(n)
-        rows.append((n, l, eu))
-        if n == 2:
-            keep = (grid.xy.copy(), mode.copy(), grid.en.copy())
-    return dict(rows=np.array(rows), xy=keep[0], mode=keep[1], en=keep[2])
+    return _json("column.json")
 
 
 def _void_data():
-    out = {}
-    for name, kw in [("same", {}), ("cut", {"ks_threshold": 0.1})]:
-        d = bd.void_buckling(**kw)
-        out[f"{name}_lam"] = d["lam"]
-        out[f"{name}_mode"] = d["modes"][:, 0]
-        out[f"{name}_efrac"] = d["efrac"]
-        out["rho"] = d["rho"]
-        out["xy"] = d["grid"].xy
-        out["en"] = d["grid"].en
-    tab = []
-    for xm in (1e-2, 1e-3, 1e-4):
-        a = bd.void_buckling(xmin=xm)["lam"][0]
-        b = bd.void_buckling(xmin=xm, ks_threshold=0.1)["lam"][0]
-        tab.append((xm, a, b))
-    out["tab"] = np.array(tab)
-    return out
-
-
-import os, tempfile
-CACHE = Path(os.environ.get("TOPO_OPT_CACHE", tempfile.gettempdir()))
+    return _json("void.json")
 
 
 def cached(name, fn):
-    path = CACHE / f"topopt-book-08-{name}.npz"
-    if path.exists():
-        return dict(np.load(path, allow_pickle=True))
-    d = fn()
-    np.savez(path, **d)
-    return d
+    return fn()
 
 
 def _mesh_mob(xy, en, center, scale, disp=None, amp=0.0, fill=None, stroke=GRID, sw=0.6):
@@ -802,19 +782,10 @@ class LoadDisplacementPaths(Scene):
 class LOBPCGLadder(Scene):
     def construct(self):
         self.camera.background_color = BG
+        from scipy.sparse import csr_matrix
         from scipy.sparse.linalg import lobpcg
-        l, eu, grid, mode = bd.cantilever_column(2)
-        xy = grid.xy
-        bot = np.where(xy[:, 1] < 1e-9)[0]
-        free = np.setdiff1d(np.arange(grid.ndof), np.concatenate([2 * bot, 2 * bot + 1]))
-        top = np.where(np.abs(xy[:, 1] - 10) < 1e-9)[0]
-        f = np.zeros(grid.ndof); f[2 * top + 1] = -1 / top.size
-        ne = len(grid.en)
-        K = grid.K(np.ones(ne))
-        u = np.zeros(grid.ndof); u[free] = spla.spsolve(K[free][:, free], f[free])
-        Ks = grid.Ksigma(u, np.ones(ne))
-        c = 0.5 * l
-        S = (K + c * Ks)[free][:, free]
+        d = _column_data()  # K and Kσ of the 2 × 20 column on the free DOFs, from TopOpt.jl
+        S = csr_matrix(d["K"] + 0.5 * float(d["lam"]) * d["Ks"])
         exact = np.sort(np.linalg.eigvalsh(S.toarray()))[:4]
         rng = np.random.default_rng(1)
         X = rng.standard_normal((S.shape[0], 4))
@@ -890,7 +861,7 @@ class FiberGeometricStiffness(Scene):
 
 
 def _bcspec():
-    return bd.bc_spectrum()
+    return _json("bcspec.json")
 
 
 class BCSpectrum(Scene):
