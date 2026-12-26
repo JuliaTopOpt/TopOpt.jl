@@ -13,6 +13,13 @@ RESOLUTION="1600,900"
 
 mkdir -p "$OUT" "$MEDIA"
 
+# The TopOpt.jl load-scenario data in julia_out/ are committed; set RECOMPUTE=1
+# to recompute them (about a minute).
+JULIA_CMD="${JULIA:-julia --project=$HERE/../../../..}"
+if [ "${RECOMPUTE:-0}" = 1 ] || [ ! -f "$HERE/julia_out/estimators.json" ]; then
+    $JULIA_CMD "$HERE/stoch_topopt.jl" "$HERE/julia_out"
+fi
+
 render_static() {
     local name="$1" scene="$2"
     local media="$MEDIA/static-$scene"

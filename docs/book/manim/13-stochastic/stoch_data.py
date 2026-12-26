@@ -2,11 +2,12 @@
 Design) figures.
 
 * ``load_rank``: singular values of two load matrices on a solid 40 x 20
-  cantilever (simp88.py numbering): 100 scenarios that are random combinations
-  of 3 base loads (rank 3) and 100 independent random point loads (rank 100);
+  cantilever: 100 scenarios that are random combinations of 3 base loads
+  (rank 3) and 100 independent random point loads (rank 100);
 * ``estimator_errors``: relative error of the Hutchinson (Rademacher) and
   Hadamard trace estimators of the mean compliance versus the number of
-  linear solves, on the full-rank scenario set;
+  linear solves, on the full-rank scenario set
+  (both computed with TopOpt.jl by stoch_topopt.jl, results in julia_out/);
 * ``form_example``: a load P = exp(mu + s u1) (lognormal) against a
   resistance R = mR + sR u2 (normal), G = R - P; HL-RF iterations, the FORM
   estimate Phi(-beta), the exact Pf by 1-D quadrature, and Monte Carlo runs;
@@ -16,77 +17,30 @@ Design) figures.
 
 from __future__ import annotations
 
-import sys
 from math import erf, sqrt
 from pathlib import Path
 
 import numpy as np
-import scipy.sparse as sp
-import scipy.sparse.linalg as spla
-from scipy.linalg import hadamard
 from scipy.stats import norm
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from simp88 import _edof, cantilever_bc, element_stiffness  # noqa: E402
 
-NELX, NELY = 40, 20
+JULIA_OUT = Path(__file__).resolve().parent / "julia_out"
 
 
-def solid_cantilever():
-    KE = element_stiffness()
-    edof = _edof(NELX, NELY)
-    iK = np.kron(edof, np.ones((8, 1), int)).ravel()
-    jK = np.kron(edof, np.ones((1, 8), int)).ravel()
-    fixed, _ = cantilever_bc(NELX, NELY)
-    ndof = 2 * (NELX + 1) * (NELY + 1)
-    K = sp.coo_matrix((np.tile(KE.ravel(), NELX * NELY), (iK, jK)), shape=(ndof, ndof)).tocsc()
-    free = np.setdiff1d(np.arange(ndof), fixed)
-    return K[free][:, free], free, ndof
+def _load(name):
+    import json
+    d = json.loads((JULIA_OUT / name).read_text())
+    return {k: (np.array(v) if isinstance(v, list) else v) for k, v in d.items()}
 
 
-def _right_edge_point_loads(L, rng, ndof, free):
-    """L independent unit point loads in random directions at random nodes of the right half."""
-    F = np.zeros((ndof, L))
-    nodes = rng.choice(np.arange((NELX // 2) * (NELY + 1), (NELX + 1) * (NELY + 1)), size=L, replace=False)
-    ang = rng.uniform(0, 2 * np.pi, L)
-    for k, (n, a) in enumerate(zip(nodes, ang)):
-        F[2 * n, k], F[2 * n + 1, k] = np.cos(a), np.sin(a)
-    return F[free]
+def load_rank():
+    """Singular values and SVD ranks of the two load matrices (stoch_topopt.jl)."""
+    return _load("load_rank.json")
 
 
-def load_rank(L=100, seed=1):
-    rng = np.random.default_rng(seed)
-    K, free, ndof = solid_cantilever()
-    base = _right_edge_point_loads(3, rng, ndof, free)
-    F_low = base @ rng.normal(size=(3, L))
-    F_full = _right_edge_point_loads(L, rng, ndof, free)
-    s_low = np.linalg.svd(F_low, compute_uv=False)
-    s_full = np.linalg.svd(F_full, compute_uv=False)
-    rtol = max(L, F_low.shape[0]) * np.finfo(float).eps   # TopOpt.jl default for a dense F
-    return dict(s_low=s_low, s_full=s_full, rtol=rtol,
-                r_low=int((s_low > rtol * s_low[0]).sum()), r_full=int((s_full > rtol * s_full[0]).sum()))
-
-
-def estimator_errors(L=100, seed=2, nv_list=(1, 2, 4, 8, 16, 32, 64), trials=200):
-    """Relative error of trace estimators of sum_i f_i^T K^-1 f_i."""
-    rng = np.random.default_rng(seed)
-    K, free, ndof = solid_cantilever()
-    F = _right_edge_point_loads(L, rng, ndof, free)
-    lu = spla.splu(K)
-    X = lu.solve(F)
-    C = F.T @ X                          # L x L, diagonal = scenario compliances
-    exact = np.trace(C)
-    hut, had = [], []
-    Hm = hadamard(128)[:L, :]            # rows truncated to L entries
-    for nv in nv_list:
-        errs = []
-        for _ in range(trials):
-            V = rng.choice([-1.0, 1.0], size=(L, nv))
-            errs.append(abs(np.mean(np.einsum("ik,ij,jk->k", V, C, V)) - exact) / exact)
-        hut.append(np.sqrt(np.mean(np.square(errs))))
-        V = Hm[:, :nv].astype(float)
-        had.append(abs(np.mean(np.einsum("ik,ij,jk->k", V, C, V)) - exact) / exact)
-    return dict(nv=np.array(nv_list), hut=np.array(hut), had=np.array(had), L=L)
+def estimator_errors():
+    """Trace-estimator errors on the full-rank scenario set (stoch_topopt.jl)."""
+    return _load("estimators.json")
 
 
 # ---------------------------------------------------------------------------

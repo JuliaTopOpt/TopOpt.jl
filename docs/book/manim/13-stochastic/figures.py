@@ -444,7 +444,7 @@ class LoadRankSpectrum(Scene):
     def construct(self):
         from stoch_data import load_rank
         self.camera.background_color = BG
-        d = _scache("load-rank", load_rank)
+        d = load_rank()
         self.add(header("When does the SVD save solves?",
                         "singular values of two 100-scenario load matrices on a 40 × 20 cantilever (computed)"))
         self.add(rounded_panel([-2.3, -0.45, 0], 8.6, 5.7), rounded_panel([4.4, -0.45, 0], 3.9, 5.7))
@@ -460,7 +460,7 @@ class LoadRankSpectrum(Scene):
                 self.add(Dot(c2p(i + 1, np.log10(max(v, 1e-17))), radius=0.035, color=col))
         rt = float(d["rtol"])
         self.add(DashedLine(c2p(0, np.log10(rt)), c2p(101, np.log10(rt)), color=MUTED))
-        self.add(M(f"cut-off: TopOpt default rtol = max(L, n<sub>dof</sub>)·eps ≈ {rt:.1e}", 13, MUTED).move_to(c2p(70, np.log10(rt) + 0.8)))
+        self.add(M(f"cut-off: TopOpt default rtol = max(L, loaded DOFs)·eps ≈ {rt:.1e}", 13, MUTED).move_to(c2p(70, np.log10(rt) + 0.8)))
         self.add(legend_block([legend_row(M("3 base loads, 100 random combinations", 14, INK), ROSE),
                                legend_row(M("100 independent point loads", 14, INK), BLUE)], c2p(55, -6.5)))
         # bars: solves needed
@@ -482,7 +482,7 @@ class HutchinsonError(Scene):
     def construct(self):
         from stoch_data import estimator_errors
         self.camera.background_color = BG
-        d = _scache("estimators", estimator_errors)
+        d = estimator_errors()
         self.add(header("Trace estimators: error versus linear solves",
                         "mean compliance of 100 independent load scenarios on a 40 × 20 cantilever (computed, 200 trials per point)"))
         self.add(rounded_panel([-3.3, -0.45, 0], 6.4, 5.7), rounded_panel([3.3, -0.45, 0], 6.4, 5.7))
