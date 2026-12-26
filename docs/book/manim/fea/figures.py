@@ -670,10 +670,10 @@ class VirtualWork(Scene):
         self.add(rounded_panel(pc, 5.2, 4.3))
         self.add(VGroup(
             M("<b>For every admissible v:</b>", 19),
-            M("∫<sub>Ω</sub> ε(v) : σ(u) dx", 19, BLUE),
+            M(r"$\int_\Omega \varepsilon(v) : \sigma(u)\,dx$", 19, BLUE),
             M("internal virtual work", 15, MUTED),
             M("=", 22, INK),
-            M("∫<sub>Ω</sub> b·v dx + ∫<sub>Γ<sub>N</sub></sub> t̄·v ds", 19, ORANGE),
+            M(r"$\int_\Omega b\cdot v\,dx + \int_{\Gamma_N} \bar t\cdot v\,ds$", 19, ORANGE),
             M("external virtual work", 15, MUTED),
             M("a(u, v) = ℓ(v). Testing with every v is", 16, INK),
             M("the same as equilibrium at every point.", 16, INK),
@@ -1596,3 +1596,424 @@ class GalerkinProjection(Scene):
 
 def _poly(points, color, width=4.2):
     return VMobject(color=color, stroke_width=width).set_points_as_corners([np.asarray(p) for p in points])
+
+
+# --------------------------------------------------------------------------
+# Weak form, Galerkin tests, quadrature exactness, convergence rates
+# --------------------------------------------------------------------------
+_JOUT = Path(__file__).resolve().parent / "julia_out"
+
+
+def _load(name):
+    import json
+
+    return json.loads((_JOUT / name).read_text())
+
+
+def _tl_lines(lines, size=18, color=INK, buff=0.12):
+    return VGroup(*[TL(s, size, color) for s in lines]).arrange(DOWN, aligned_edge=LEFT, buff=buff)
+
+
+def _hatch_wall(x, y0, y1, side=-1, color=INK):
+    g = VGroup(Line([x, y0, 0], [x, y1, 0], color=color, stroke_width=3))
+    n = int((y1 - y0) / 0.16)
+    for k in range(n + 1):
+        y = y0 + k * (y1 - y0) / n
+        g.add(Line([x, y, 0], [x + side * 0.16, y - 0.13, 0], color=color, stroke_width=1.6))
+    return g
+
+
+class BoundaryTerm(Scene):
+    """Where the conditions on the test function come from: the two boundary terms of the bar."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        head = header("Integration by parts leaves one boundary term at each end",
+                      TL(r"The test function must vanish where the force is an unknown reaction", 20, MUTED))
+        eq = TX(r"\int_0^L EA\,u'\,v'\,dx\;-\;\Bigl[EA\,u'\,v\Bigr]_0^L\;=\;\int_0^L q\,v\,dx", 26).move_to([0, 2.05, 0])
+        x0, x1, yb = -4.3, 4.3, 1.0
+        bar = Rectangle(width=x1 - x0, height=0.34, fill_color="#DBEAFE", fill_opacity=1, stroke_color=BLUE,
+                        stroke_width=2.5).move_to([(x0 + x1) / 2, yb, 0])
+        wall = _hatch_wall(x0, yb - 0.55, yb + 0.55)
+        qarrows = VGroup(*[arrow([x, yb + 0.42, 0], [x + 0.32, yb + 0.42, 0], color=AXIS, stroke_width=2.2,
+                                 tip_length=0.09) for x in np.linspace(x0 + 0.5, x1 - 0.9, 9)])
+        qlab = TL(r"$q$", 20, MUTED).next_to(qarrows, RIGHT, buff=0.12)
+        F = arrow([x1, yb, 0], [x1 + 1.0, yb, 0], color=ORANGE, stroke_width=5, tip_length=0.18)
+        Flab = TL(r"$F$", 22, ORANGE).next_to(F, UP, buff=0.06)
+        R = arrow([x0 - 0.05, yb, 0], [x0 - 1.05, yb, 0], color=ROSE, stroke_width=5, tip_length=0.18)
+        Rlab = TL(r"$R$\,?", 22, ROSE).next_to(R, UP, buff=0.06)
+        # a test function below the bar: v(0) = 0, v(L) free
+        xs = np.linspace(0, 1, 80)
+        vy = 0.55 * np.sin(2.2 * xs) + 0.25 * xs
+        base = -0.05
+        vcurve = VMobject(color=PURPLE, stroke_width=4).set_points_smoothly(
+            [[x0 + (x1 - x0) * t, base + y - 0.4, 0] for t, y in zip(xs, vy)])
+        vaxis = DashedLine([x0, base - 0.4, 0], [x1, base - 0.4, 0], color=GRID, stroke_width=1.5, dash_length=0.08)
+        v0 = Dot([x0, base - 0.4, 0], radius=0.07, color=ROSE)
+        vL = Dot(vcurve.get_end(), radius=0.07, color=ORANGE)
+        vlab = TL(r"a test function $v$: $v(0)=0$, $v(L)$ anything", 17, PURPLE).move_to([0.2, base - 0.72, 0])
+        # the two panels
+        pl = rounded_panel([-3.55, -2.45], 6.6, 2.05, stroke=ROSE)
+        pr = rounded_panel([3.55, -2.45], 6.6, 2.05, stroke=ORANGE)
+        tl = VGroup(TL(r"\textbf{At the support, $x=0$}", 19, ROSE),
+                    _tl_lines([r"$EA\,u'(0)$ is the reaction: unknown before the solve",
+                               r"so require $v(0)=0$: the term drops out",
+                               r"\emph{essential} condition: put into the trial space, $u(0)=0$"], 16)
+                    ).arrange(DOWN, aligned_edge=LEFT, buff=0.14).move_to(pl)
+        tr = VGroup(TL(r"\textbf{At the loaded end, $x=L$}", 19, ORANGE),
+                    _tl_lines([r"$EA\,u'(L)=F$ is known",
+                               r"the term becomes the load $F\,v(L)$; $v(L)$ stays free",
+                               r"\emph{natural} condition: the weak form recovers it"], 16)
+                    ).arrange(DOWN, aligned_edge=LEFT, buff=0.14).move_to(pr)
+        for t, p in ((tl, pl), (tr, pr)):
+            if t.width > p.width - 0.35:
+                t.scale_to_fit_width(p.width - 0.35)
+        self.add(head, eq, bar, wall, qarrows, qlab, F, Flab, R, Rlab, vaxis, vcurve, v0, vL, vlab, pl, pr, tl, tr)
+
+
+class WeakStrongLoop(Scene):
+    """Strong form ⇄ weak form → Galerkin form, with the role of the test function on each arrow."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        head = header("The strong and weak forms say the same thing",
+                      TL(r"Each arrow names the property of the test function $v$ that it uses", 20, MUTED))
+
+        def box(center, w, h, title, lines, color):
+            r = RoundedRectangle(width=w, height=h, corner_radius=0.16, fill_color=PANEL, fill_opacity=1,
+                                 stroke_color=color, stroke_width=2.8).move_to(center)
+            t = VGroup(TL(rf"\textbf{{{title}}}", 22, color), _tl_lines(lines, 18)).arrange(DOWN, buff=0.16)
+            if t.width > w - 0.3:
+                t.scale_to_fit_width(w - 0.3)
+            t.move_to(r)
+            return VGroup(r, t)
+
+        y = -0.25
+        strong = box([-4.75, y, 0], 4.0, 2.1, "Strong form",
+                     [r"$r=-\nabla\cdot\sigma-b=0$ at every point", r"$u=\bar u$ on $\Gamma_D$",
+                      r"$\sigma n=\bar t$ on $\Gamma_N$"], INK)
+        weak = box([0.3, y, 0], 3.9, 2.1, "Weak form",
+                   [r"$a(u,v)=\ell(v)$", r"for every $v\in H^1$ with $v=0$ on $\Gamma_D$",
+                    r"$u=\bar u$ on $\Gamma_D$"], BLUE)
+        gal = box([5.55, y, 0], 2.95, 2.1, "Galerkin form",
+                  [r"$a(u_h,N_i)=\ell(N_i)$", r"one test per free DOF", r"$\Rightarrow\;Ku=f$"], TEAL)
+        sx, wx = strong[0].get_right()[0], weak[0].get_left()[0]
+        top = arrow([sx + 0.05, y + 0.55, 0], [wx - 0.05, y + 0.55, 0], color=INK, stroke_width=4)
+        bot = arrow([wx - 0.05, y - 0.55, 0], [sx + 0.05, y - 0.55, 0], color=BLUE, stroke_width=4)
+        toplab = _tl_lines([r"\textbf{1.} multiply by \emph{any} $v$: $\int r\cdot v\,dx=0$",
+                            r"\textbf{2.} integrate by parts",
+                            r"\textbf{3.} $v=0$ on $\Gamma_D$ removes the reaction"], 17).move_to([-2.2, y + 1.75, 0])
+        botlab = _tl_lines([r"\textbf{4.} $v=\varphi\,r$ with $\varphi>0$ inside: $\int\varphi\,|r|^2=0\Rightarrow r=0$",
+                            r"\textbf{5.} $v$ free on $\Gamma_N$ $\Rightarrow$ $\sigma n=\bar t$"], 17, BLUE).move_to([-2.2, y - 1.75, 0])
+        gx = gal[0].get_left()[0]
+        gar = arrow([weak[0].get_right()[0] + 0.05, y, 0], [gx - 0.05, y, 0], color=TEAL, stroke_width=4)
+        gl = _tl_lines([r"keep the test", r"functions", r"of the mesh"], 15, TEAL, buff=0.06).next_to(gar, UP, buff=0.12)
+        gnote = _tl_lines([r"the residual is orthogonal to", r"every $N_i$, not zero pointwise"], 16, MUTED
+                          ).next_to(gal, DOWN, buff=0.3)
+        foot = TL(r"Holding for \emph{every} admissible $v$ is what makes the weak form as strong as the strong form;"
+                  r" holding for finitely many is what makes it computable.", 17, MUTED).move_to([0, -3.45, 0])
+        if foot.width > 13.4:
+            foot.scale_to_fit_width(13.4)
+        self.add(head, strong, weak, gal, top, bot, toplab, botlab, gar, gl, gnote, foot)
+
+
+class GalerkinTests(Scene):
+    """Any mesh test function is a sum of hats; each hat gives one row of Ku = f."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        head = header("Testing with each hat function tests with every function of the mesh",
+                      TL(r"The weak form is linear in $v$, so one equation per free node is enough", 20, MUTED))
+        left = rounded_panel([-3.55, -0.45], 6.7, 5.6)
+        c2p, ax = make_plot_axes((-6.5, -2.2), 5.8, 3.9, (0, 4), (-1.0, 1.5), [0, 1, 2, 3, 4], [-1, 0, 1],
+                                 xtick_labels=["0", "1", "2", "3", "4"], x_label="node", y_label=None)
+        cols = [BLUE, ORANGE, GREEN, ROSE]
+        cs = [0.8, -0.5, 0.6, 1.1]
+
+        def hat(i, x):
+            return np.clip(1 - abs(x - i), 0, None) if i < 4 else np.clip(x - 3, 0, None)
+
+        g = VGroup()
+        xs = np.linspace(0, 4, 401)
+        for i, (c, col) in enumerate(zip(cs, cols), start=1):
+            pts = [c2p(x, c * hat(i, x)) for x in xs]
+            g.add(DashedVMobject(VMobject(color=col, stroke_width=2.6).set_points_as_corners(pts), num_dashes=40))
+            g.add(TL(rf"${c:+.1f}\,N_{i}$".replace("+", "+"), 15, col).move_to(c2p(i, c * 1.0) + np.array([0, 0.22 if c > 0 else -0.22, 0])))
+        vh = [sum(c * hat(i, x) for i, c in enumerate(cs, start=1)) for x in xs]
+        g.add(VMobject(color=PURPLE, stroke_width=5).set_points_as_corners([c2p(x, y) for x, y in zip(xs, vh)]))
+        sup = _hatch_wall(c2p(0, -0.6)[0], c2p(0, -0.6)[1], c2p(0, 0.6)[1])
+        vlab = TL(r"$v_h=\sum_i c_i\,N_i$", 21, PURPLE).move_to([-4.6, 1.75, 0])
+        note = TL(r"node 0 is fixed: no test function there", 15, MUTED).move_to([-3.4, -3.05, 0])
+        # right: the system, row by row
+        right = rounded_panel([3.55, -0.45], 6.7, 5.6)
+        K = [[2, -1, 0, 0], [-1, 2, -1, 0], [0, -1, 2, -1], [0, 0, -1, 1]]
+        f = ["1", "1", "1", r"\tfrac12"]
+        rows = VGroup()
+        for i in range(4):
+            tint = Rectangle(width=6.2, height=0.62, fill_color=cols[i], fill_opacity=0.10, stroke_width=0)
+            lab = TL(rf"test with $N_{i + 1}$:", 17, cols[i])
+            ent = TX(r"\begin{matrix}" + "&".join(str(k) for k in K[i]) + r"\end{matrix}", 21)
+            eqs = TX(rf"u\;=\;{f[i]}", 21)
+            row = VGroup(lab, ent, eqs).arrange(RIGHT, buff=0.35)
+            tint.move_to(row)
+            rows.add(VGroup(tint, row))
+        rows.arrange(DOWN, buff=0.12).move_to([3.55, 0.15, 0])
+        for r in rows:
+            r[1][1].move_to([4.05, r[1][1].get_center()[1], 0])
+            r[1][0].next_to(r[1][1], LEFT, buff=0.35)
+            r[1][2].next_to(r[1][1], RIGHT, buff=0.35)
+        top = TL(r"row $i$ of $Ku=f$:\; $K_{ij}=a(N_j,N_i)$,\; $f_i=\ell(N_i)$", 18).move_to([3.55, 1.85, 0])
+        bottom = _tl_lines([r"bar: $EA=1$, elements of length 1, $q=1$",
+                            r"a row for node 0 would contain the unknown reaction"], 15, MUTED).move_to([3.55, -2.75, 0])
+        self.add(head, left, ax, g, sup, vlab, note, right, top, rows, bottom)
+
+
+class QuadratureExactness(Scene):
+    """Gauss rules: exact to degree 2n−1; the Q4 stiffness is exact on a square, not on a trapezoid (Ferrite.jl)."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        d = _load("quadrature.json")
+        head = header("An n-point Gauss rule is exact for polynomials up to degree 2n − 1",
+                      TL(r"Distorted elements turn the stiffness integrand into a rational function, which no rule integrates exactly", 20, MUTED))
+        left = rounded_panel([-3.55, -0.45], 6.8, 5.6)
+        cw, ch = 0.53, 0.62
+        x0, y0 = -6.15, 1.2
+        g = VGroup()
+        for k in range(10):
+            g.add(TL(rf"$\xi^{{{k}}}$", 16, MUTED).move_to([x0 + (k + 0.5) * cw + 0.55, y0 + 0.45, 0]))
+        for n in range(1, 5):
+            errs = d["monomials"][str(n)]["err"]
+            yy = y0 - (n - 0.5) * ch
+            g.add(TL(rf"$n={n}$", 17).move_to([x0 + 0.05, yy, 0]))
+            for k, e in enumerate(errs):
+                exact = e < 1e-12
+                cell = Rectangle(width=cw - 0.04, height=ch - 0.06, stroke_width=1,
+                                 stroke_color=GREEN_STROKE if exact else AMBER_STROKE,
+                                 fill_color=GREEN_BG if exact else AMBER_BG, fill_opacity=1
+                                 ).move_to([x0 + (k + 0.5) * cw + 0.55, yy, 0])
+                txt = T("✓", 16, GREEN) if exact else T(f"{100 * e:.1f}%", 11, AMBER)
+                txt.move_to(cell)
+                g.add(cell, txt)
+            # mark degree 2n-1
+            xk = x0 + (2 * n - 1 + 1) * cw + 0.55
+            g.add(Line([xk, yy - ch / 2 + 0.03, 0], [xk, yy + ch / 2 - 0.03, 0], color=INK, stroke_width=3))
+        xlab = TL(r"integrand $\xi^k+1$ on $[-1,1]$", 17, MUTED).move_to([-3.4, y0 + 0.95, 0])
+        leg = _tl_lines([r"black bar: degree $2n-1$, the last one integrated exactly",
+                         r"orange: relative error of $\int_{-1}^{1}(\xi^k+1)\,d\xi$",
+                         r"odd powers integrate to zero by symmetry"], 15, MUTED).move_to([-3.55, -2.45, 0])
+        # right: Q4 stiffness error vs points per direction
+        right = rounded_panel([3.55, -0.45], 6.8, 5.6)
+        c2p, ax = make_plot_axes((1.35, -2.35), 4.9, 3.6, (0.6, 6.4), (-16, 0), [1, 2, 3, 4, 5, 6],
+                                 [-16, -12, -8, -4, 0], ytick_labels=["10⁻¹⁶", "10⁻¹²", "10⁻⁸", "10⁻⁴", "1"],
+                                 x_label="Gauss points per direction", y_label="relative error of K", y_label_buff=0.95)
+        lines = VGroup()
+        for key, col in (("square", BLUE), ("trapezoid", ORANGE)):
+            err = np.maximum(np.array(d["elements"][key]["err"]), 1e-16)
+            pts = [c2p(n, np.log10(e)) for n, e in zip(range(1, 7), err)]
+            lines.add(_poly(pts, col), *[Dot(p, radius=0.06, color=col) for p in pts])
+
+        def shape(xy, col, center, s=0.7):
+            xy = np.array(xy)
+            xy = xy.T if xy.shape[0] == 2 else xy  # Julia matrices arrive column by column
+            pts = [np.array([center[0] + s * (x - 0.5), center[1] + s * (y - 0.5), 0]) for x, y in xy]
+            return Polygon(*pts, color=col, fill_color=col, fill_opacity=0.15, stroke_width=2.5)
+
+        sq = shape(d["elements"]["square"]["xy"], BLUE, (3.6, -0.5), s=0.6)
+        tr = shape(d["elements"]["trapezoid"]["xy"], ORANGE, (3.6, -1.45), s=0.6)
+        sql = TL(r"square: exact from $2\times2$", 15, BLUE).next_to(sq, RIGHT, buff=0.12)
+        trl = TL(r"trapezoid: never exact", 15, ORANGE).next_to(tr, RIGHT, buff=0.12)
+        cap = TL(r"Q4 stiffness, $E=1$, $\nu=0.3$, reference $8\times8$ points", 15, MUTED).move_to([3.55, 1.95, 0])
+        self.add(head, left, g, xlab, leg, right, ax, lines, sq, tr, sql, trl, cap)
+
+
+class ConvergenceRates(Scene):
+    """Compliance error against element size: Q4 vs Q9, smooth vs singular (TopOpt.jl)."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        d = _load("convergence.json")
+        head = header("Smooth solutions reward higher-degree elements; corners cap the rate",
+                      TL(r"Relative compliance error $(c-c_h)/c$ against element size, computed with TopOpt.jl", 20, MUTED))
+        panels = []
+        for cx, key, title, ylim in ((-3.55, "beam", "smooth: cantilever with an exact solution", (-7.5, 0)),
+                                     (3.55, "lshape", "singular: L-shaped bracket", (-3.5, 0))):
+            p = rounded_panel([cx, -0.45], 6.8, 5.6)
+            ox = cx - 2.25
+            yt = list(range(int(ylim[0]), 1, 1 if key == "lshape" else 2))
+            if key == "beam":
+                yt = [-7, -6, -5, -4, -3, -2, -1, 0]
+            sup = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
+            c2p, ax = make_plot_axes((ox, -2.35), 4.7, 3.9, (-5.6, 0.3) if key == "beam" else (-6.3, -0.7),
+                                     ylim, [], yt, ytick_labels=[("10" + str(v).translate(sup)) if v else "1" for v in yt],
+                                     x_label="element size h (log scale)", y_label=None)
+            runs = d[key]
+            g = VGroup()
+            for ct, col, lab in (("Linear", BLUE, "Q4"), ("Quadratic", ORANGE, "Q9")):
+                h = np.array([r["h"] for r in runs[ct]])
+                e = np.array([r["err"] for r in runs[ct]])
+                pts = [c2p(np.log2(hh), np.log10(ee)) for hh, ee in zip(h, e)]
+                g.add(_poly(pts, col), *[Dot(q, radius=0.06, color=col) for q in pts])
+                g.add(T(lab, 17, col, BOLD).next_to(pts[0], UP if ct == "Linear" else DOWN, buff=0.12))
+            # x ticks at h values of the linear runs
+            for r in runs["Linear"]:
+                q = c2p(np.log2(r["h"]), ylim[0])
+                g.add(T(f"{r['h']:g}" if r["h"] >= 1 / 16 else f"1/{round(1 / r['h'])}", 13, MUTED).next_to(q, DOWN, buff=0.08))
+            panels.append((p, ax, g, c2p))
+            p_title = TL(rf"\textbf{{{title}}}", 18).move_to([cx, 1.95, 0])
+            self.add(p, ax, g, p_title)
+
+        def slope(c2p, x, y, s, label, col=MUTED, dx=1.0):
+            tri = VGroup(Line(c2p(x, y), c2p(x - dx, y), color=col, stroke_width=2),
+                         Line(c2p(x - dx, y), c2p(x - dx, y - s * dx * np.log10(2)), color=col, stroke_width=2),
+                         Line(c2p(x, y), c2p(x - dx, y - s * dx * np.log10(2)), color=col, stroke_width=2))
+            return VGroup(tri, TL(label, 15, col).next_to(tri, RIGHT, buff=0.08))
+
+        c2pb = panels[0][3]
+        self.add(slope(c2pb, -3.7, -0.75, 2, r"slope 2: $O(h^2)$", BLUE))
+        self.add(slope(c2pb, -1.6, -5.3, 4, r"slope 4: $O(h^4)$", ORANGE))
+        c2pl = panels[1][3]
+        self.add(slope(c2pl, -2.9, -2.85, 1.09, r"slope $2\lambda=1.09$", MUTED))
+        nb = TL(r"$\times4$ per halving with Q4, $\times16$ with Q9", 15, MUTED).move_to([-3.55, -3.55, 0])
+        nl = TL(r"corner: $u\sim r^{0.544}$; both degrees converge at the same rate", 15, MUTED).move_to([3.55, -3.55, 0])
+        self.add(head, nb, nl)
+
+
+class TestFunctionBump(Scene):
+    """What a test function sees: a wrong guess, the exact solution, and the Galerkin solution (TopOpt.jl)."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        bar = _load("weakform_bar.json")
+        L = bar["L"]
+        k = (np.pi / 6) ** 2
+        head = header("A test function measures the residual where it is placed",
+                      TL(r"Bar: $EA=1$, $L=3$, $q=1$, fixed at $x=0$, free at $x=L$;\; residual $r=-(EA\,u')'-q$", 20, MUTED))
+        panel = rounded_panel([-1.55, -0.62], 9.9, 5.55)
+        c2p, ax = make_plot_axes((-5.95, -3.0), 8.6, 4.3, (0, 3), (-1.25, 1.25), [0, 1, 2, 3], [-1, 0, 1],
+                                 x_label=None, y_label=None)
+        zero = DashedLine(c2p(0, 0), c2p(3, 0), color=GRID, stroke_width=1.5, dash_length=0.08)
+        xlab = TL(r"$x$", 18, MUTED).next_to(c2p(3, 0), RIGHT, buff=0.12)
+        side = rounded_panel([5.05, -0.62], 3.7, 5.55)
+        # inset: the candidate displacement against the exact one
+        i2p, iax = make_plot_axes((3.55, -0.05), 3.0, 1.9, (0, 3), (0, 5), [0, 3], [0, 5], tick_font=12,
+                                  x_label=None, y_label=None)
+        xs = np.linspace(0, L, 301)
+        exact = 3 * xs - xs ** 2 / 2
+        iex = DashedVMobject(VMobject(color=INK, stroke_width=2).set_points_smoothly(
+            [i2p(x, y) for x, y in zip(xs, exact)]), num_dashes=30)
+        ilab = TL(r"$u$ (blue) against the exact $u$ (dashed)", 13, MUTED).move_to([5.05, 2.05, 0])
+        legend = VGroup(
+            VGroup(Line(ORIGIN, RIGHT * 0.4, color=ORANGE, stroke_width=4), TL(r"residual $r(x)$", 15, ORANGE)).arrange(RIGHT, buff=0.12),
+            VGroup(Line(ORIGIN, RIGHT * 0.4, color=PURPLE, stroke_width=4), TL(r"test function $v(x)$", 15, PURPLE)).arrange(RIGHT, buff=0.12),
+            VGroup(Square(0.25, fill_color=GREEN, fill_opacity=0.35, stroke_width=0), TL(r"$r\,v>0$", 15, GREEN)).arrange(RIGHT, buff=0.12),
+            VGroup(Square(0.25, fill_color=ROSE, fill_opacity=0.35, stroke_width=0), TL(r"$r\,v<0$", 15, ROSE)).arrange(RIGHT, buff=0.12),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([5.05, -1.85, 0])
+        self.add(head, panel, ax, zero, xlab, side, iax, iex, ilab, legend)
+
+        state = {"r": lambda x: 0 * x, "spikes": [], "u": exact, "v": lambda x: 0 * x}
+        c = ValueTracker(0.5)
+        w = 0.45
+
+        def bump(x, cc):
+            t = (x - cc) / w
+            return np.where(np.abs(t) < 1, (1 - t ** 2) ** 2, 0.0)
+
+        def integral():
+            v = state["v"](xs)
+            val = np.trapezoid(state["r"](xs) * v, xs)
+            for xp, s in state["spikes"]:
+                val += s * float(state["v"](np.array([xp]))[0])
+            return val
+
+        def draw_r():
+            g = VGroup(VMobject(color=ORANGE, stroke_width=4).set_points_as_corners(
+                [c2p(x, y) for x, y in zip(xs, state["r"](xs))]))
+            for xp, s in state["spikes"]:
+                g.add(Arrow(c2p(xp, 0), c2p(xp, s), buff=0, color=ORANGE, stroke_width=5,
+                            max_tip_length_to_length_ratio=0.25))
+            if state["spikes"]:
+                g.add(TL(r"force jumps $-[EA\,u_h']=1$", 14, ORANGE).next_to(c2p(1.0, 1.0), LEFT, buff=0.1),
+                      TL(r"$EA\,u_h'(L)-F=\tfrac12$", 14, ORANGE).next_to(c2p(3.0, 0.5), UP, buff=0.08).shift(LEFT * 0.35))
+            return g
+
+        def draw_v():
+            v = state["v"](xs)
+            prod = state["r"](xs) * v
+            g = VGroup()
+            for sign, col in ((1, GREEN), (-1, ROSE)):
+                yy = np.where(sign * prod > 0, prod, 0.0)
+                if np.max(np.abs(yy)) > 1e-9:
+                    pts = [c2p(x, y) for x, y in zip(xs, yy)] + [c2p(xs[-1], 0), c2p(xs[0], 0)]
+                    g.add(Polygon(*pts, fill_color=col, fill_opacity=0.35, stroke_width=0))
+            g.add(VMobject(color=PURPLE, stroke_width=4).set_points_smoothly([c2p(x, y) for x, y in zip(xs, v)]))
+            return g
+
+        def draw_readout():
+            val = integral()
+            col = INK if abs(val) < 5e-4 else (GREEN if val > 0 else ROSE)
+            txt = "0.000" if abs(val) < 5e-4 else f"{val:+.3f}"
+            return VGroup(TL(r"$\int_0^L r\,v\,dx\;=$", 20), T(txt, 22, col, BOLD)).arrange(RIGHT, buff=0.15).move_to([5.05, -0.75, 0])
+
+        def draw_u():
+            return VMobject(color=BLUE, stroke_width=3).set_points_as_corners(
+                [i2p(x, y) for x, y in zip(xs, state["u"])])
+
+        rr, vv, ro, uu = always_redraw(draw_r), always_redraw(draw_v), always_redraw(draw_readout), always_redraw(draw_u)
+
+        def act(text):
+            t = TL(text, 19, INK)
+            if t.width > 9.4:
+                t.scale_to_fit_width(9.4)
+            return t.move_to([-1.55, 1.82, 0])
+
+        # Act 1: a wrong guess
+        state["r"] = lambda x: 4.5 * k * np.sin(np.pi * x / 6) - 1
+        state["u"] = 4.5 * np.sin(np.pi * xs / 6)
+        state["v"] = lambda x: bump(x, c.get_value())
+        a1 = act(r"\textbf{1. A wrong guess}, $u=4.5\sin(\pi x/6)$, meets both end conditions, but $r\neq0$")
+        self.add(rr, vv, ro, uu)
+        self.play(FadeIn(a1), run_time=0.6)
+        self.play(c.animate.set_value(2.5), run_time=4.5, rate_func=there_and_back_with_pause if False else linear)
+        self.wait(0.6, frozen_frame=False)
+        # Act 2: the test function phi * r
+        a2 = act(r"\textbf{2. Choose} $v=\varphi\,r$ with $\varphi=x(L-x)$: every contribution is $\varphi\,r^2\ge0$")
+        phi_scale = 1.0
+        state["v"] = lambda x: phi_scale * x * (L - x) * state["r"](x)
+        self.play(FadeOut(a1), FadeIn(a2), run_time=0.6)
+        self.wait(2.6, frozen_frame=False)
+        # Act 3: the exact solution
+        a3 = act(r"\textbf{3. The exact solution}, $u=3x-x^2/2$: $r=0$, and every test function gives zero")
+        state["r"] = lambda x: 0 * x
+        state["u"] = exact
+        c.set_value(0.5)
+        state["v"] = lambda x: bump(x, c.get_value())
+        self.play(FadeOut(a2), FadeIn(a3), run_time=0.6)
+        self.play(c.animate.set_value(2.5), run_time=3.0, rate_func=linear)
+        self.wait(0.5, frozen_frame=False)
+        # Act 4: the finite-element solution of TopOpt.jl
+        uh = np.interp(xs, bar["x"], bar["u"])
+        a4 = act(r"\textbf{4. The finite-element solution} (TopOpt.jl, 3 elements): $r=-1$ inside, plus jumps of the force at the nodes")
+        if a4.width > 9.5:
+            a4.scale_to_fit_width(9.5)
+        state["r"] = lambda x: -np.ones_like(x)
+        state["spikes"] = [(1.0, 1.0), (2.0, 1.0), (3.0, 0.5)]
+        state["u"] = uh
+
+        def hat(i):
+            return lambda x: np.clip(1 - np.abs(x - i), 0, None)
+
+        state["v"] = hat(1)
+        self.play(FadeOut(a3), FadeIn(a4), run_time=0.6)
+        note = TL(r"testing with the hats $N_1,N_2,N_3$: zero, exactly", 17, TEAL).move_to([-1.55, 1.35, 0])
+        self.play(FadeIn(note), run_time=0.4)
+        self.wait(1.2, frozen_frame=False)
+        state["v"] = hat(2)
+        self.wait(1.2, frozen_frame=False)
+        state["v"] = hat(3)
+        self.wait(1.4, frozen_frame=False)
+        note2 = TL(r"a bump inside an element: $-\int q\,v\,dx\neq0$; Galerkin never tested it", 17, ROSE).move_to([-1.55, 1.35, 0])
+        c.set_value(1.5)
+        state["v"] = lambda x: bump(x, c.get_value())
+        self.play(FadeOut(note), FadeIn(note2), run_time=0.5)
+        self.wait(2.8, frozen_frame=False)

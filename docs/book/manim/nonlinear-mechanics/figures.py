@@ -722,3 +722,62 @@ class NLSolveLoop(Scene):
         if note.width > 13.2:
             note.scale_to_fit_width(13.2)
         self.add(head, outer, to, inner, ti, b1, b2, b3, dec, a1, a2, a3, back, ok, fail, a4, a5, note)
+
+
+class NLWeakForm(Scene):
+    """The virtual-work equation on the reference body: nonlinear in u, linear in v."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        head = header("The weak form of a nonlinear problem",
+                      TL(r"The same test-function argument, made on the reference body $\Omega_0$", 20, MUTED))
+        # reference body with a test field
+        x0, y0, Lb, Hb = -6.4, -0.2, 3.4, 0.9
+        ref = Rectangle(width=Lb, height=Hb, fill_color="#DBEAFE", fill_opacity=1, stroke_color=BLUE,
+                        stroke_width=2.5).move_to([x0 + Lb / 2, y0, 0])
+        wall = VGroup(Line([x0, y0 - 0.75, 0], [x0, y0 + 0.75, 0], color=INK, stroke_width=3))
+        for k in range(10):
+            yy = y0 - 0.75 + k * 0.165
+            wall.add(Line([x0, yy, 0], [x0 - 0.16, yy - 0.13, 0], color=INK, stroke_width=1.6))
+        vs = VGroup()
+        for i in range(1, 6):
+            for j in (-1, 0, 1):
+                X = np.array([x0 + i * Lb / 5, y0 + j * Hb / 2.6, 0])
+                s = (i / 5) ** 1.5
+                vs.add(Arrow(X, X + np.array([0.12 * s * j, 0.62 * s, 0]), buff=0, color=PURPLE, stroke_width=3,
+                             max_tip_length_to_length_ratio=0.3))
+        zero = VGroup(*[Dot([x0, y0 + j * Hb / 2.6, 0], radius=0.05, color=ROSE) for j in (-1, 0, 1)])
+        tref = TL(r"reference body $\Omega_0$", 18, BLUE).move_to([x0 + Lb / 2, y0 - 1.05, 0])
+        tv = TL(r"test field $v$: $v=0$ on $\Gamma_D$", 17, PURPLE).move_to([x0 + Lb / 2, y0 + 1.35, 0])
+        # deformed body
+        t = np.linspace(0, 1, 40)
+        cx, cy = -1.6, 0.35
+        R = 3.2
+        th = t * 0.85
+        top = [[cx + (R + Hb / 2) * np.sin(a) - 0.0, cy - (R + Hb / 2) * (1 - np.cos(a)) + Hb / 2 - Hb / 2, 0] for a in th]
+        mid_curve = lambda a, off: np.array([cx + (R - off) * np.sin(a), cy - R + (R - off) * np.cos(a), 0])
+        upper = [mid_curve(a, -Hb / 2) for a in th]
+        lower = [mid_curve(a, Hb / 2) for a in th[::-1]]
+        defo = Polygon(*upper, *lower, fill_color="#FFEDD5", fill_opacity=1, stroke_color=ORANGE, stroke_width=2.5)
+        wall2 = wall.copy().move_to([cx - 0.08, cy, 0])
+        tdef = TL(r"deformed body $\Omega$, $x=X+u(X)$", 17, ORANGE).move_to([cx + 1.2, cy - 2.6 + 0.6, 0])
+        mapar = arrow([x0 + Lb + 0.3, y0 - 0.1, 0], [cx - 0.4, y0 - 0.1, 0], color=AXIS, stroke_width=3)
+        mlab = TL(r"$F=I+\nabla_Xu$", 16, MUTED).next_to(mapar, DOWN, buff=0.1)
+        eq = TX(r"G(u;v)=\int_{\Omega_0}P\bigl(F(u)\bigr):\nabla_X v\,d\Omega_0-\ell_0(v)=0", 22).move_to([-2.6, -2.95, 0])
+        # right: two facts
+        def card(center, title, lines, color):
+            r = RoundedRectangle(width=4.6, height=1.9, corner_radius=0.16, fill_color=PANEL, fill_opacity=1,
+                                 stroke_color=color, stroke_width=2.6).move_to(center)
+            body = VGroup(TL(rf"\textbf{{{title}}}", 18, color),
+                          *[TL(s, 16) for s in lines]).arrange(DOWN, aligned_edge=LEFT, buff=0.12)
+            if body.width > 4.3:
+                body.scale_to_fit_width(4.3)
+            return VGroup(r, body.move_to(r))
+        c1 = card([4.5, 1.15, 0], "nonlinear in $u$, linear in $v$",
+                  [r"$P(F(u))$ carries the nonlinearity", r"testing with each $N_i$ is enough:",
+                   r"$R_i(u)=G(u_h;N_i)=0$"], BLUE)
+        c2 = card([4.5, -1.1, 0], "linearize in $u$, keep $v$",
+                  [r"$DG(u;v)[\Delta u]=\int\nabla_Xv:\mathbb{A}:\nabla_X\Delta u$",
+                   r"$\mathbb{A}=\partial P/\partial F$; with $v=N_i$, $\Delta u=N_j$:",
+                   r"$K_{T,ij}$, the tangent Newton solves with"], TEAL)
+        self.add(head, ref, wall, vs, zero, tref, tv, defo, wall2, tdef, mapar, mlab, eq, c1, c2)

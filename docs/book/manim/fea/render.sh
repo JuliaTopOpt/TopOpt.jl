@@ -33,6 +33,21 @@ render_anim() {
     ffmpeg -loglevel error -y -sseof -0.5 -i "$mp4" -frames:v 1 "$OUT/${name}_poster.png"
 }
 
+# The data in julia_out/ are committed (TopOpt.jl and Ferrite.jl runs); set
+# RECOMPUTE=1 to recompute them with JULIA="julia --project=<repo root>".
+JULIA_CMD="${JULIA:-julia --project=$HERE/../../../..}"
+for script in galerkin_data weakform_data quadrature_data convergence_data; do
+    case "$script" in
+        galerkin_data) target=galerkin.json ;;
+        weakform_data) target=weakform_bar.json ;;
+        quadrature_data) target=quadrature.json ;;
+        convergence_data) target=convergence.json ;;
+    esac
+    if [ "${RECOMPUTE:-0}" = 1 ] || [ ! -f "$HERE/julia_out/$target" ]; then
+        $JULIA_CMD "$HERE/$script.jl" "$HERE/julia_out"
+    fi
+done
+
 render_static isoparametric_quadrature IsoparametricQuadrature
 render_static bar_assembly BarAssembly
 render_static dirichlet_partition DirichletPartition
@@ -54,5 +69,11 @@ render_static energy_bowl_2d EnergyBowl2D
 render_static cantilever_solution CantileverSolution
 RESOLUTION=1600,900 render_static mesh_refinement MeshRefinementStatic
 render_static galerkin_projection GalerkinProjection
+render_static boundary_term BoundaryTerm
+render_static weak_strong_loop WeakStrongLoop
+render_static galerkin_tests GalerkinTests
+render_static quadrature_exactness QuadratureExactness
+render_static convergence_rates ConvergenceRates
+render_anim test_function TestFunctionBump
 
 echo "Wrote figures to $OUT"

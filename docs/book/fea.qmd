@@ -288,21 +288,162 @@ For full three-dimensional elasticity, the symmetric strain and stress tensors
 have six independent components. The same Lamé constants are used with the
 six-component Voigt representation.
 
-## Weak form
+## Weak form {#sec-weak-form}
 
-Multiply equilibrium by a test function $v$ (an arbitrary virtual displacement
-that vanishes on the constrained boundary $\Gamma_D$) and integrate over
-$\Omega$. The key step is integration by parts with the divergence theorem:
+The strong form is a statement about every point of the body. A computer can
+only check finitely many numbers. The **weak form** turns the pointwise
+statement into integrals, and the finite-element method then keeps only
+finitely many of those integrals. This section explains why that is
+allowed: why we may multiply by an almost arbitrary *test function*, which
+properties the test function needs and why, and why nothing is lost. The
+argument is clearest in one dimension, so we make it there first and then
+repeat it for the elastic body [@Hughes2000, §1.2–1.4; @Garikipati2013].
+
+### The test function in one dimension
+
+Take a bar $x\in[0,L]$ (the one discretized in @sec-bar-1d), axial stiffness $EA(x)$, axial load
+$q(x)$ per unit length, the left end fixed and an end force $F$ at the right
+end. Its strong form is
+
+$$
+-\bigl(EA\,u'\bigr)'=q\ \text{ on }(0,L),\qquad
+u(0)=0,\qquad
+EA\,u'(L)=F .
+$$
+
+Collect the differential equation into a **residual**
+$r(x)=-\bigl(EA\,u'\bigr)'(x)-q(x)$. The strong form says that $r(x)=0$ at
+every point.
+
+**Step 1: zero times anything integrates to zero.** If $r(x)=0$ at every
+point, then $r(x)\,v(x)=0$ at every point for *any* function $v$, and so
+
+$$
+\int_0^L r(x)\,v(x)\,dx = 0 \qquad\text{for every } v .
+$$
+
+This is the whole justification for the test function. We have not assumed
+anything about $v$ and we have not added an equation: we have taken a
+weighted average of an equation that is already zero, and a weighted average
+of zeros is zero whatever the weights are. The identity is *inherited* from
+the strong form, which is why it holds for every $v$ at once. The only
+requirement so far is that the integral makes sense.
+
+**Step 2: move a derivative onto $v$.** Integration by parts (the product
+rule integrated over the bar) moves one derivative from $u$ to $v$ and
+produces a boundary term:
+
+$$
+\int_0^L EA\,u'\,v'\,dx-\Bigl[EA\,u'\,v\Bigr]_0^L=\int_0^L q\,v\,dx .
+$$
+
+Now only first derivatives of $u$ appear, which is what lets
+piecewise-linear "hat" functions, which have kinks, serve as approximations
+later.
+
+**Step 3: decide what $v$ must do at the ends.** The boundary term is
+$EA\,u'(L)\,v(L)-EA\,u'(0)\,v(0)$, and the two ends are different
+(@fig-boundary-term):
+
+- At $x=L$ the axial force $EA\,u'(L)$ is *known*: it equals the applied
+  force $F$. The term becomes $F\,v(L)$, a load term.
+- At $x=0$ the axial force $EA\,u'(0)$ is the **support reaction**. It is
+  *unknown* until $u$ has been found. Keeping it would put a second unknown
+  into the equation. So we require $v(0)=0$, which removes the term.
+
+This is the first property of a test function and the reason for it: **$v$
+vanishes wherever $u$ is prescribed, because there the force is an unknown
+reaction.** In the language of virtual work, a support does not move in a
+virtual displacement, so the reaction does no virtual work.
+
+**Step 4: ask only for finite integrals.** After integration by parts the
+integrals contain $u'$ and $v'$. They are finite when $v$ and $v'$ are square
+integrable (the Sobolev space $H^1$). That is the second property, and the
+reason for it is only that every term must make sense. Continuity of $v$ is
+needed, but $v'$ may jump: hat functions qualify.
+
+Nothing else is asked of $v$. It need not satisfy the load condition at
+$x=L$, need not be smooth, need not resemble $u$, and need not be "small".
+The result is the **weak form**: find $u$ with $u(0)=0$ such that
+
+$$
+\int_0^L EA\,u'\,v'\,dx=\int_0^L q\,v\,dx+F\,v(L)
+\qquad\text{for every } v \text{ with } v(0)=0 .
+$$
+
+| Property of the test function $v$ | Why it is needed |
+|---|---|
+| $v=0$ where $u$ is prescribed ($\Gamma_D$) | the force there is an unknown reaction; $v=0$ removes it from the boundary term |
+| $v$ and $v'$ square integrable ($v\in H^1$) | every integral of the weak form must be finite; kinks are allowed |
+| otherwise arbitrary | needed for the converse: holding for *every* such $v$ makes the weak form as strong as the strong form |
+
+: What the test function must satisfy, and why. {#tbl-test-function}
+
+::: {#fig-boundary-term}
+![](figures/fea/boundary_term.png){fig-alt="A bar fixed at the left end and pulled at the right end. Integration by parts produces boundary terms at both ends: at the free end the force is known and becomes the load F v(L); at the support the force is the unknown reaction, and choosing v(0)=0 removes it."}
+
+**Where the conditions on the test function come from.** Integration by parts leaves a boundary term at each end of the bar. At the loaded end the axial force is known, so the term becomes the load $F\,v(L)$, and $v(L)$ may take any value. At the support the axial force is the reaction, which is unknown before the solve. Requiring $v(0)=0$ removes it. Dirichlet conditions are therefore *essential*: they are built into the space of trial functions. Neumann conditions are *natural*: the weak form produces them by itself.
+:::
+
+### Why "for every $v$" loses nothing
+
+The weak form contains only first derivatives and integrals, so it looks
+weaker than the strong form. It is not, provided it holds for *every*
+admissible $v$. Suppose $u$ is smooth and satisfies the weak form. Integrating
+by parts backwards gives
+
+$$
+\int_0^L r(x)\,v(x)\,dx+\bigl(EA\,u'(L)-F\bigr)\,v(L)=0
+\qquad\text{for every } v \text{ with } v(0)=0 .
+$$
+
+- **The equation inside the bar.** Choose $v=\varphi\,r$, where
+  $\varphi(x)>0$ inside the bar and $\varphi(0)=\varphi(L)=0$, for example
+  $\varphi=x(L-x)$. The boundary term drops out and
+  $\int_0^L\varphi\,r^2\,dx=0$. The integrand is never negative, so $r=0$
+  everywhere [@Hughes2000, §1.4]. In pictures: if $r$ were nonzero
+  anywhere, a test function shaped like a bump at that place would detect it
+  (@fig-test-function).
+- **The condition at the loaded end.** With $r=0$ what remains is
+  $\bigl(EA\,u'(L)-F\bigr)v(L)=0$. Choose any $v$ with $v(L)=1$: then
+  $EA\,u'(L)=F$. The force condition was never imposed on $u$; the weak form
+  recovered it.
+
+So the strong and the weak forms are equivalent for smooth solutions. Each
+test function contributes one scalar equation, a weighted average of the
+residual; all of them together pin the residual down at every point. The
+weak form also has solutions that are not twice differentiable. This matters
+for topology optimization: with one density per element the stiffness $EA$
+*jumps* between elements, $u''$ does not exist at the jumps, and the strong
+form has no meaning there. The weak form still does: it requires only that
+the force $EA\,u'$ balances, not that $u'$ is smooth.
+
+::: {#fig-test-function}
+{{< video figures/fea/test_function.mp4 >}}
+
+**What a test function sees (animation).** The bar has $EA=1$, $L=3$ and $q=1$; it is fixed at the left and free at the right. *A wrong guess*, $u=4.5\sin(\pi x/6)$, satisfies both end conditions but not the differential equation: its residual $r(x)$ (orange) is negative near the support and positive near the free end. A bump-shaped test function $v$ (purple) slides along the bar. The meter shows $\int r\,v\,dx$, which is negative over one part of the bar and positive over another. The choice $v=\varphi r$ makes every contribution positive, $\int\varphi r^2\,dx>0$, so this guess fails the weak form. *The exact solution*, $u=3x-x^2/2$, has $r=0$, and every test function gives zero. *The finite-element solution*, computed with TopOpt.jl on three linear elements, satisfies the three tests with the hat functions of its free nodes exactly. A bump placed inside an element still gives $-\int q\,v\,dx\neq0$. Galerkin's method enforces only the tests it can represent.
+:::
+
+### The same argument for an elastic body
+
+In two and three dimensions the residual is a vector,
+$r=-\nabla\cdot\sigma-b$, and the test function is a vector field $v$ (a
+virtual displacement). Step 1 is unchanged:
+$\int_\Omega r\cdot v\,dx=0$ for every $v$. Step 2 uses the divergence
+theorem in place of one-dimensional integration by parts:
 
 $$
 -\int_\Omega(\nabla\cdot\sigma)\cdot v\,dx
 =\int_\Omega\sigma:\nabla v\,dx-\int_{\partial\Omega}(\sigma n)\cdot v\,ds .
 $$
 
-Because $\sigma$ is symmetric, only the symmetric part of $\nabla v$
-survives the contraction, so $\sigma:\nabla v=\sigma:\varepsilon(v)$. On
-$\Gamma_D$ the boundary term vanishes because $v=0$; on $\Gamma_N$,
-$\sigma n=\bar t$. Substituting $\sigma=C:\varepsilon(u)$ gives
+Step 3 treats the boundary term piece by piece, exactly as at the two ends of
+the bar. On $\Gamma_N$ the traction $\sigma n=\bar t$ is known, and the term
+becomes the load $\int_{\Gamma_N}\bar t\cdot v\,ds$. On $\Gamma_D$ the traction
+$\sigma n$ is the unknown support reaction, so $v=0$ on $\Gamma_D$. Because
+$\sigma$ is symmetric, only the symmetric part of $\nabla v$ survives the
+contraction, $\sigma:\nabla v=\sigma:\varepsilon(v)$. Substituting
+$\sigma=C:\varepsilon(u)$ gives
 
 $$
 \int_\Omega \varepsilon(v):C:\varepsilon(u)\,dx
@@ -313,16 +454,17 @@ $$
 $$
 
 Here the colon in $\varepsilon(v):C:\varepsilon(u)$ denotes the double
-contraction (a sum over matching tensor components). The boundary integral
-over $\Gamma_D$ vanishes because $v=0$ there, and the boundary integral over
-$\Gamma_N$ uses the traction condition $\sigma n=\bar t$. The resulting
+contraction (a sum over matching tensor components). The converse also
+carries over: a test field $v=\varphi\,r$ that vanishes on the whole
+boundary gives $r=0$ in $\Omega$, and test fields that are free on
+$\Gamma_N$ then recover $\sigma n=\bar t$ there. The resulting
 variational (weak) problem, which requires an integral identity to hold for
 every test function, is: find $u\in\mathcal U$ (the trial space of admissible
 displacements) such that $a(u,v) = \ell(v) \qquad\text{for all }v\in\mathcal V$
 (the test space), where
 
 $$
-\mathcal U = \{u : u=\bar u \text{ on }\Gamma_D\}, \qquad \mathcal V = \{v : v=0 \text{ on }\Gamma_D\},
+\mathcal U = \{u\in H^1 : u=\bar u \text{ on }\Gamma_D\}, \qquad \mathcal V = \{v\in H^1 : v=0 \text{ on }\Gamma_D\},
 $$
 
 and
@@ -332,6 +474,12 @@ a(u,v) = \int_\Omega \varepsilon(v):C:\varepsilon(u)\,dx,
 \qquad
 \ell(v) = \int_\Omega b\cdot v\,dx + \int_{\Gamma_N}\bar t\cdot v\,ds .
 $$
+
+The two spaces differ only on $\Gamma_D$: trial functions take the
+prescribed values $\bar u$ there, test functions take the value zero. If
+$\bar u=0$ they are the same space.
+
+![The two directions of the equivalence. Left to right: the strong form holds at every point, so its residual integrates to zero against any test function; integration by parts and the choice $v=0$ on $\Gamma_D$ give the weak form. Right to left: if the weak form holds for every admissible $v$, the test function $v=\varphi r$ forces $r=0$ inside, and test functions that are free on $\Gamma_N$ recover the traction condition. The Galerkin method keeps only the test functions of the mesh.](figures/fea/weak_strong_loop.png){#fig-weak-strong-loop fig-alt="A flow diagram: strong form at the left, weak form at the right, with an upper arrow 'multiply by v and integrate by parts' and a lower arrow 'choose v = phi r, then v free on Gamma_N', and a branch from the weak form to the Galerkin form with finitely many test functions."}
 
 **Virtual work.** Read with $v$ as a small virtual displacement, the weak
 form says *internal virtual work equals external virtual work*:
@@ -380,7 +528,7 @@ inside the material region; the interpolation is developed in
 [From Density to Stiffness](02-material.qmd)). The weak form does not depend on
 which parameterization produced $\rho$.
 
-## A one-dimensional bar from first principles
+## A one-dimensional bar from first principles {#sec-bar-1d}
 
 Before the general implementation, a single linear bar element shows every step
 of the finite-element construction. Let the bar occupy $x\in[0,L]$, have axial
@@ -481,6 +629,25 @@ Codes never form $L_e$ explicitly (they add the entries at the indices of the
 element's DOFs), but $u_e=L_eu$ is used silently in every sensitivity and
 stress formula in this book.
 
+**The local-to-global table.** In practice the gather matrix is stored as a
+table of integers, one column per element, listing the global DOF of each
+local DOF (called the *LM array* in [@Hughes2000, §2.10] and `cell_dofs`
+in TopOpt.jl). For two Q4 elements side by side, with nodes numbered
+row by row and node $k$ carrying DOFs $2k-1$ and $2k$:
+
+| local DOF $a$ | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| element 1, nodes $(1,2,5,4)$ | 1 | 2 | 3 | 4 | 9 | 10 | 7 | 8 |
+| element 2, nodes $(2,3,6,5)$ | 3 | 4 | 5 | 6 | 11 | 12 | 9 | 10 |
+
+: Local-to-global DOF table for two Q4 elements on a $3\times2$ grid of nodes. {#tbl-lm-array}
+
+Assembly is then one loop: for each element $e$ and each pair of local DOFs
+$(a,b)$, add $K_e[a,b]$ to $K[\mathrm{LM}_e(a),\mathrm{LM}_e(b)]$. The shared
+DOFs 3, 4, 9 and 10 appear in both columns, so their entries receive two
+contributions, the 2D analog of the shared node of the bar
+(@fig-assembly-scatter).
+
 ![Assembly of two linear bar elements (with $EA/L=1$). Each element contributes its $2\times2$ stiffness block on its two nodes; element 1 (blue) and element 2 (orange) overlap at node 2, adding to $2$ on the shared diagonal of the global $3\times3$ stiffness matrix. Every row sums to zero, so $K[1,1,1]^{\mathsf T}=0$: a rigid translation stores no energy, and $K$ stays singular until a support removes that mode (@fig-dirichlet-partition).](figures/fea/bar_assembly.png){#fig-bar-assembly}
 
 ::: {#fig-assembly-scatter}
@@ -517,6 +684,44 @@ solid material tensor $C_0$ and the element volume; $N_e$ collects the element
 shape functions, and $f_{\mathrm{point}}$ is the vector of concentrated nodal
 loads. For SIMP, $\rho_e$ is replaced by the interpolated factor $g(\rho_e)$
 discussed in [From Density to Stiffness](02-material.qmd).
+
+### Finitely many tests
+
+The weak form asks for one equation per test function, infinitely many in
+all. Galerkin's method keeps exactly as many as there are unknowns, and it
+chooses them without losing any test function of the mesh. The reason is that
+the weak form is **linear in $v$**. Any test function the mesh can represent
+is a combination of the basis functions of the free nodes,
+$v_h=\sum_i c_i N_i$, and therefore
+
+$$
+a(u_h,v_h)-\ell(v_h)=\sum_i c_i\,\bigl(a(u_h,N_i)-\ell(N_i)\bigr).
+$$
+
+If the bracket vanishes for each $N_i$, it vanishes for every $v_h$. Testing
+with the basis functions one at a time gives one equation per free degree
+of freedom: row $i$ of $Ku=f$ *is* the weak form tested with $N_i$
+(@fig-galerkin-tests). Test functions at constrained DOFs are left out, for
+the reason of @tbl-test-function: their rows would contain the unknown
+reactions.
+
+What is lost is every test function the mesh cannot represent. The
+discrete residual is not zero at every point; it is zero *on average* against
+each $N_i$, that is, orthogonal to the finite-element space. A bump inside one
+element still detects it (@fig-test-function). Refining the mesh adds test
+functions and shrinks what can hide between them.
+
+Using the same functions for trial and test (the *Bubnov–Galerkin* choice)
+makes $K$ symmetric whenever $a$ is symmetric, and it makes $u_h$ the best
+approximation in the energy norm (@sec-convergence). Methods that test with
+different functions (*Petrov–Galerkin* methods) are used for
+convection-dominated flow, but not in this book.
+
+::: {#fig-galerkin-tests}
+![](figures/fea/galerkin_tests.png){fig-alt="Left: a test function on a five-node mesh drawn as a sum of scaled hat functions. Right: the stiffness system with each row labelled by the hat function that produced it; the row of the fixed node is greyed out."}
+
+**One test function per row.** Left: any test function the mesh can represent (purple) is a sum of scaled hat functions of the free nodes. Because the weak form is linear in $v$, it holds for this $v_h$ as soon as it holds for each hat. Right: testing with $N_i$ produces row $i$ of the system $Ku=f$, with $K_{ij}=a(N_j,N_i)$ and $f_i=\ell(N_i)$. The node at the support has no test function: its row would contain the unknown reaction.
+:::
 
 ### Shape functions and the isoparametric map
 
@@ -663,6 +868,26 @@ energy at the single Gauss point (@fig-hourglass).
 {{< video figures/fea/hourglass_mode.mp4 >}}
 
 **The hourglass mode, computed** on a unit-square plane-stress element ($E=1$, $\nu=0.3$). The displacement $u_x=\xi\eta$, $u_y=0$ (nodal values $\pm1$) bends opposite edges in opposite directions. Its strain $\varepsilon_{xx}=2\eta$ is zero at the centre, the only point of the $1\times1$ rule, so that rule assigns it zero energy. The four $2\times2$ points sit at $\eta=\pm1/\sqrt3$ and see the strain. Evaluated with the element matrix: $\tfrac12u^{\mathsf T}K_eu=0.989$ with $2\times2$ points and exactly $0$ with one point.
+:::
+
+**Exactness on distorted elements.** The statement "the $2\times2$ rule is
+exact for Q4" holds only for rectangles and parallelograms. There the
+Jacobian $J_e$ is constant, the physical gradients $\nabla_xM_a=J_e^{-\mathsf T}\nabla_\xi M_a$
+are polynomials in $\xi$, and so is $B^{\mathsf T}CB\,\det J_e$. On a general
+quadrilateral $J_e$ varies over the element, and
+$J_e^{-1}=\operatorname{adj}J_e/\det J_e$ puts $\det J_e$ in a denominator. The
+integrand becomes a *rational* function, which no Gauss rule integrates
+exactly (@fig-quadrature-exactness). This does not spoil convergence: as the
+mesh is refined, elements become closer to parallelograms, and the
+quadrature error shrinks at least as fast as the discretization error
+[@StrangFix1973, Ch. 4]. On the structured grids of TopOpt.jl every element is
+a rectangle, so its $2\times2$ (2D) and $2\times2\times2$ (3D) rules are
+exact.
+
+::: {#fig-quadrature-exactness}
+![](figures/fea/quadrature_exactness.png){fig-alt="Left: a table of n-point Gauss rules against polynomial degree, with exact entries in green up to degree 2n-1 and the relative errors in orange beyond. Right: the relative error of the Q4 stiffness matrix against the number of Gauss points per direction for a square, which drops to round-off at 2 by 2, and for a trapezoid, which keeps decreasing without reaching zero."}
+
+**Exactness by polynomial degree, computed with Ferrite.jl's Gauss rules** (the rules TopOpt.jl uses). Left: the relative error of the $n$-point rule for $\int_{-1}^1(\xi^k+1)\,d\xi$. Green cells are exact to round-off; the rule is exact up to degree $2n-1$. Odd powers integrate to zero by symmetry, so they are exact for every $n$. Right: the relative error $\lVert K_n-K_{\text{ref}}\rVert/\lVert K_{\text{ref}}\rVert$ of the Q4 stiffness matrix with $n\times n$ points ($E=1$, $\nu=0.3$, plane stress; reference $8\times8$). For the unit square, $2\times2$ is exact. For the trapezoid, whose top edge is a quarter of its bottom edge, the integrand is rational: the error falls by about a factor of 9 per added point but never reaches zero.
 :::
 
 A bilinear quadrilateral uses $2\times 2$ Gauss points (a tensor product of
@@ -1126,6 +1351,57 @@ as one-element-thick bars and the checkerboards of the
 [Filters](03-filters.qmd) chapter.
 
 ![Galerkin's method as a projection (left, schematic), and its consequence computed with TopOpt.jl (right). Left: the finite-element solution $u_h$ is the point of the finite-element space $V_h$ closest to the exact solution $u$ in the energy norm, so the error $u-u_h$ is orthogonal to $V_h$ and $c=c_h+\lVert u-u_h\rVert_E^2$. Right: a $4\times1$ beam in pure bending (a symmetry roller on the left edge and a linear end traction applied as consistent nodal loads), for which the exact compliance is $c=M^2L/(EI)=48$. With $1,2,4,\dots,32$ Q4 elements through the depth the computed compliance is $0.674c$, $0.892c$, $0.971c$, $0.9925c$, $0.9981c$ and $0.9995c$: always below $c$. The relative error falls by factors 3.0, 3.7, 3.9, 4.0 and 4.0, approaching the $O(h^2)$ rate. The takeaway: a finite-element model never overestimates compliance, and its error shrinks predictably with the element size.](figures/fea/galerkin_projection.png){#fig-galerkin-projection}
+
+## How fast the error shrinks {#sec-convergence}
+
+Galerkin orthogonality says more than "the error is orthogonal to $V_h$". It
+says that $u_h$ is the *best* field in $V_h$: for every $v_h\in V_h$,
+$\lVert u-u_h\rVert_E\le\lVert u-v_h\rVert_E$ (Céa's lemma [@Cea1964]). This
+turns the question "how accurate is the finite-element solution?" into a
+question about approximation alone: how close can *any* field of the mesh
+come to $u$? A convenient candidate is the interpolant $I_hu$, the field
+that agrees with $u$ at the nodes. Taylor's theorem on each element gives,
+for elements of polynomial degree $p$ and element size $h$
+[@StrangFix1973, Ch. 3],
+
+$$
+\lVert u-u_h\rVert_E\;\le\;\lVert u-I_hu\rVert_E\;\le\;C\,h^{p}\,\lvert u\rvert_{p+1},
+\qquad
+c-c_h=\lVert u-u_h\rVert_E^2\;\le\;C^2h^{2p}\lvert u\rvert_{p+1}^2 ,
+$$
+
+where $\lvert u\rvert_{p+1}$ measures the size of the $(p+1)$-th derivatives
+of the exact solution. Two consequences follow, and @fig-convergence-rates
+shows both on TopOpt.jl runs:
+
+- **Higher degree pays off when the solution is smooth.** Bilinear Q4
+  elements ($p=1$) reduce the compliance error by $2^{2}=4$ per halving of
+  $h$; biquadratic Q9 elements ($p=2$) reduce it by $2^{4}=16$.
+- **Singularities cap the rate for every degree.** The bound needs
+  $\lvert u\rvert_{p+1}$ to be finite. Near a re-entrant corner with interior
+  angle $\omega>\pi$ the displacement behaves like $r^{\lambda}$, with $r$ the
+  distance to the corner and $0<\lambda<1$ [@Williams1952]; for the
+  $270^\circ$ corner of an L-shaped plate $\lambda\approx0.544$. Its second
+  derivatives are not square integrable, the energy error falls only like
+  $h^{\lambda}$, and the compliance error like $h^{2\lambda}\approx h^{1.09}$,
+  whatever $p$ is. The stresses at the corner do not converge at all: they
+  grow without bound as $h\to0$.
+
+Topology optimization meets both cases. Its designs have re-entrant corners
+wherever a member meets another, and the stair-stepped boundary of a
+density design adds many more. Compliance, an energy, still converges
+(slowly) on such designs. Local quantities such as the peak stress do not,
+which is one reason the [Stress Constraints](07-stress.qmd) chapter
+relaxes and aggregates them, and why fillets matter in a finished design.
+The displacement itself converges one order faster than the energy norm,
+like $h^{p+1}$ in the mean-square ($L^2$) norm, for smooth problems
+[@StrangFix1973, Ch. 3].
+
+::: {#fig-convergence-rates}
+![](figures/fea/convergence_rates.png){fig-alt="Two log-log plots of compliance error against element size. Left, a smooth cantilever: Q4 errors fall with slope 2 and Q9 errors with slope 4. Right, an L-shaped bracket: both element types fall with slope about 1.1, Q9 sitting below Q4 by a constant factor."}
+
+**Convergence rates, computed with TopOpt.jl** on linear (Q4) and quadratic (Q9) elements, plane stress, $E=1$, $\nu=0.3$. Left: a cantilever $4\times1$ loaded by the self-equilibrated end tractions of the exact elasticity solution with $\sigma_{xx}=-Pxy/I$ and a parabolic shear stress, applied as consistent nodal loads; its exact compliance is $c=P^2L^3/(3EI)+6P^2L/(5GD)$. The relative compliance error falls by a factor of 4.0 per halving with Q4 ($O(h^2)$) and 16 with Q9 ($O(h^4)$); one Q9 element through the depth (27 nodes, 0.70% error) beats eight Q4 elements (297 nodes, 0.79%). Right: an L-shaped bracket clamped on its top edge and loaded by a uniform shear traction on its right edge. The reference compliance is extrapolated from the three finest Q9 meshes. Both element types converge at the rate set by the re-entrant corner: Q9 at $h^{1.10}$ on its finest meshes, against the theoretical $h^{1.09}$, and Q4 approaching it from above ($h^{1.15}$ on its finest pair): the higher degree lowers the error by a constant factor but no longer improves the rate.
+:::
 
 ## A complete finite-element solver in plain Julia
 
