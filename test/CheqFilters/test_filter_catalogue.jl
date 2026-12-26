@@ -261,4 +261,51 @@ end
             @test_throws ArgumentError GESO(comp, vol, 0.5, filt)
         end
     end
+
+    @testset "operators, displays and positional constructors" begin
+        P = DensityFilterFun(solver; rmin=R, kernel=:helmholtz).jacobian
+        @test (P')' === P
+        @test parent(P') === P
+        @test size(P', 1) == n
+        @test eltype(P') == Float64
+        @test occursin("Helmholtz", sprint(show, P))
+        Pm = Matrix(P)
+        @test Pm ≈ reduce(hcat, [P * Matrix(1.0I, n, n)[:, j] for j in 1:n])
+        @test Matrix(P') ≈ Pm'
+
+        for f in (
+            MorphologyFilterFun(solver; rmin=R, operation=:close, β=2.0),
+            BilateralDensityFilterFun(solver; rmin=R, σr=0.5),
+        )
+            @test TopOpt.Nonconvex.NonconvexCore.getdim(f) == n
+            io = IOBuffer()
+            show(io, MIME"text/plain"(), f)
+            @test occursin("filter", String(take!(io)))
+        end
+
+        @test_throws ArgumentError filter_kernel(3)
+
+        # positional constructors keep their pre-switch meaning (two-stage, :plain)
+        df = DensityFilterFun(solver; rmin=R)
+        df3 = DensityFilterFun(df.metadata, df.rmin, df.jacobian)
+        @test df3.kernel isa TwoStageKernel
+        @test df3(PseudoDensities(x)).x ≈ df(PseudoDensities(x)).x
+        sf = SensFilterFun(solver; rmin=R)
+        sf6 = SensFilterFun(
+            sf.elementinfo,
+            sf.metadata,
+            sf.rmin,
+            sf.nodal_grad,
+            sf.cell_weights,
+            sf.operator,
+        )
+        @test sf6.kernel isa TwoStageKernel && sf6.scheme === :plain
+        dy = randn(n)
+        @test gradient!(similar(dy), sf6, dy) ≈ gradient!(similar(dy), sf, dy)
+
+        # metadata without a cached operator builds the two-stage matrix
+        meta = TopOpt.CheqFilters.FilterMetadata(solver, R, Int)
+        dfm = DensityFilterFun(solver; rmin=R, metadata=meta)
+        @test dfm(PseudoDensities(x)).x ≈ df(PseudoDensities(x)).x
+    end
 end
