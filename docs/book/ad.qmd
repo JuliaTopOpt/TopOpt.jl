@@ -167,6 +167,14 @@ still needs one.
 
 ![The computational graph of $f=x^2\sin x$ at $x=2$. Blue: the forward pass computes values from left to right. Orange: the reverse pass starts from $\bar f=1$ and multiplies by each local partial derivative on the way back. Because $x$ feeds two operations, $\bar x$ is the sum of the two incoming contributions.](figures/ad/computational_graph.png){#fig-ad-graph}
 
+@fig-ad-passes runs both modes on the same graph, one step at a time.
+
+::: {#fig-ad-passes}
+{{< video figures/ad/ad_passes.mp4 >}}
+
+**Forward mode, then reverse mode, on $f=x^2\sin x$ at $x=2$ (animation, 18 s).** Watch the blue dual numbers first: each step carries a value and an $\varepsilon$ part, and the $\varepsilon$ part of $f$ is $f'(2)=1.9726$. Then watch the orange cotangents. The reverse pass reuses the stored values $a$ and $b$, starts from $\bar f=1$ at the output, and the two contributions that reach $x$ add up to the same 1.9726.
+:::
+
 ::: {.callout-note}
 ## Columns versus rows
 
@@ -208,6 +216,13 @@ $\bar\rho_e=-g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0u_e$, the formula in
 [Sensitivities](04-sensitivities.qmd). For compliance $\bar u=f$, so
 $\lambda=K^{-1}f=u$ and no extra solve is needed at all: compliance is
 *self-adjoint*.
+
+@fig-adjoint-pullback lays the whole compliance graph out this way. Every
+forward step has its pullback directly underneath. Each pullback needs only
+what its own step stored: the filter needs $P$, the assembly needs
+$\tilde\rho$ and $u$, and the solve needs $u$ and (to save work) the factorization of $K$.
+
+![The compliance graph of @tbl-ad-graph as a diagram. Top, blue: the forward pass from the design $x$ to the compliance $c$. Bottom, orange: the reverse pass, which starts from the seed $\bar c=1$ and runs right to left. Each pullback sits under the step it differentiates, and the dashed lines show what it reuses from the forward pass. Because $K$ is symmetric, the adjoint solve $K^{\mathsf T}\lambda=\bar u$ can reuse the factorization of $K$; for compliance it needs no solve at all.](figures/ad/adjoint_pullback.png){#fig-adjoint-pullback fig-alt="Two rows of five boxes. Top row, left to right: design, filter, assemble, solve, compliance. Bottom row, right to left: the seed, the adjoint solve, the element sensitivity, the filter transpose, and the gradient. Dashed lines connect each step to its pullback."}
 
 The geometric picture behind this is the **implicit function theorem**. The
 equilibrium equation $R(u,\rho)=0$ defines the solution $u(\rho)$ as a curve

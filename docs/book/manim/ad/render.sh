@@ -22,7 +22,20 @@ render_static() {
     cp "$png" "$OUT/$name.png"
 }
 
+render_anim() {
+    local name="$1" scene="$2"
+    local media="$MEDIA/anim-$scene"
+    "$MANIM_BIN" -qm -r "$RESOLUTION" --format=mp4 --media_dir "$media" \
+        -o "$scene" "$HERE/figures.py" "$scene"
+    local mp4
+    mp4="$(find "$media" -path "*/videos/*/$scene.mp4" -not -path "*/partial_movie_files/*" -print -quit)"
+    "$HERE/../encode_mp4.sh" "$mp4" "$OUT/$name.mp4"
+    "${FFMPEG:-ffmpeg}" -loglevel error -y -sseof -0.5 -i "$mp4" -frames:v 1 "$OUT/${name}_poster.png"
+}
+
 render_static computational_graph ComputationalGraph
+render_anim ad_passes ADPasses
+render_static adjoint_pullback AdjointPullback
 render_static jacobian_columns_rows JacobianColumnsRows
 # GradientCheck runs about 50 small finite-element solves (a few seconds).
 render_static gradient_check GradientCheck
