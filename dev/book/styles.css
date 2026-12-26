@@ -463,3 +463,17 @@ main.content table .katex-display > .katex {
 body {
   padding-top: 0 !important;
 }
+
+/* Video controls sit strictly below the video instead of covering its bottom
+   edge (video.js draws its control bar as an overlay inside the frame). */
+.quarto-video .video-js {
+  overflow: visible;
+  margin-bottom: 3em;
+}
+.quarto-video .video-js .vjs-control-bar {
+  bottom: -3em;
+  opacity: 1 !important;
+  visibility: visible !important;
+  background-color: #1e293b;
+  border-radius: 0 0 6px 6px;
+}

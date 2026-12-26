@@ -1536,7 +1536,7 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
 .topopt-widget .tw-col { flex: 1 1 260px; min-width: 240px; }
 .topopt-widget .tw-col.tw-wide { max-width: 560px; }
 .topopt-widget canvas { background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; width: 100%;
-  height: auto; image-rendering: pixelated; display: block; }
+  height: auto; display: block; }
 .topopt-widget label { display: block; font-weight: 600; margin: 6px 0 2px; }
 .topopt-widget input[type=range] { width: 100%; }
 .topopt-widget .tw-read { font-family: var(--bs-font-monospace, monospace); font-size: 0.84rem; color: #334155;
@@ -1546,6 +1546,30 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
 <script>
 (function () {
   "use strict";
+
+  // Crisp canvases. Each widget draws in its own logical units (e.g. 360 x 260)
+  // and CSS stretches the canvas to the column width, so on a wide column or a
+  // high-DPI screen the bitmap was upscaled and the text came out blurry. Give
+  // every widget canvas a bitmap that matches its displayed size times the
+  // device pixel ratio, and scale the context so the drawing code is unchanged.
+  var origGetContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, opts) {
+    var ctx = origGetContext.call(this, type, opts);
+    if (type !== "2d" || !ctx || !this.closest || !this.closest(".topopt-widget")) return ctx;
+    var c = this._crisp;
+    if (c && this.width === c.bw && this.height === c.bh) return ctx;  // already scaled; transform kept
+    var lw = this.width, lh = this.height;  // the size the widget just set
+    if (!lw || !lh) return ctx;
+    var shown = this.getBoundingClientRect().width || lw;
+    var k = Math.max(1, shown / lw) * (window.devicePixelRatio || 1);
+    this.width = Math.round(lw * k); this.height = Math.round(lh * k);
+    this._crisp = { lw: lw, lh: lh, bw: this.width, bh: this.height };
+    ctx.setTransform(this.width / lw, 0, 0, this.height / lh, 0, 0);
+    return ctx;
+  };
+  function logicalW(cv) { return cv._crisp ? cv._crisp.lw : cv.width; }
+  function logicalH(cv) { return cv._crisp ? cv._crisp.lh : cv.height; }
+
   var INK = "#0F172A", MUTED = "#475569", GRID = "#CBD5E1", BLUE = "#2563EB", ORANGE = "#EA580C", TEAL = "#0D9488";
 
   function el(tag, attrs, parent, text) {
@@ -1572,7 +1596,7 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
     cv.width = nelx * scale; cv.height = nely * scale;
     var ctx = cv.getContext("2d");
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(off, 0, 0, cv.width, cv.height);
+    ctx.drawImage(off, 0, 0, nelx * scale, nely * scale);
     return ctx;
   }
 
@@ -1681,7 +1705,7 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
       function dot(a, b) { return a[0] * b[0] + a[1] * b[1]; }
       function update() {
         var kap = Math.pow(10, +s.input.value);
-        s.label.textContent = "condition number κ = " + (kap < 10 ? kap.toFixed(1) : kap.toFixed(0));
+        s.label.textContent = "condition number \\(\\kappa\\) = " + (kap < 10 ? kap.toFixed(1) : kap.toFixed(0));
         // K = R diag(1, kap) R^T
         var K = [[c * c + kap * sn * sn, c * sn * (1 - kap)], [c * sn * (1 - kap), sn * sn + kap * c * c]];
         // worst-case start for steepest descent: eigen-coordinates (a1, a2) with a2 = a1 / kappa
@@ -1727,7 +1751,7 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
         ctx.font = "13px sans-serif"; ctx.fillText("u*", X([0, 0]) + 7, Y([0, 0]) - 7);
         var e10 = Math.sqrt(dot(sd[Math.min(10, sd.length - 1)], mv(K, sd[Math.min(10, sd.length - 1)])) / E0);
         read.innerHTML = "steepest descent, energy-norm error after 10 steps: " + (100 * e10).toFixed(1) + "% of the start" +
-          " (factor per step (κ−1)/(κ+1) = " + ((kap - 1) / (kap + 1)).toFixed(3) + ")" +
+          " (factor per step \\((\\kappa-1)/(\\kappa+1)\\) = " + ((kap - 1) / (kap + 1)).toFixed(3) + ")" +
           "<br>CG: exactly 0 after 2 steps (to round-off)";
       }
       s.input.addEventListener("input", update);
@@ -1735,25 +1759,25 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
     },
 
     "cg-bound": function (div) {
-      el("div", { class: "tw-title" }, div, "How many CG iterations does the √κ bound predict?");
+      el("div", { class: "tw-title" }, div, "How many CG iterations does the \\(\\sqrt{\\kappa}\\) bound predict?");
       var row = el("div", { class: "tw-row" }, div);
       var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
       var sk = slider(c1, "", 0, 10, 0.05, 6), se = slider(c1, "", 2, 14, 1, 8);
       var read = el("div", { class: "tw-read" }, c1);
       var cv = el("canvas", {}, c2);
       el("div", { class: "tw-note" }, div,
-        "k = ⌈ln(2/ε) / ln(1/γ)⌉ with γ = (√κ − 1)/(√κ + 1) is the smallest k for which the bound " +
-        "2γ^k drops below the target ε. It is a worst case: clustered spectra converge faster. Try κ = 10⁶ " +
-        "(an unpreconditioned SIMP matrix can be far worse) and then κ = 10² (after a good preconditioner).");
+        "\\(k = \\lceil \\ln(2/\\varepsilon) / \\ln(1/\\gamma)\\rceil\\) with \\(\\gamma = (\\sqrt{\\kappa} - 1)/(\\sqrt{\\kappa} + 1)\\) is the smallest \\(k\\) for which the bound " +
+        "\\(2\\gamma^k\\) drops below the target \\(\\varepsilon\\). It is a worst case: clustered spectra converge faster. Try \\(\\kappa = 10^6\\) " +
+        "(an unpreconditioned SIMP matrix can be far worse) and then \\(\\kappa = 10^2\\) (after a good preconditioner).");
       function kOf(kap, eps) { var g = (Math.sqrt(kap) - 1) / (Math.sqrt(kap) + 1); return kap <= 1 ? 1 : Math.ceil(Math.log(2 / eps) / Math.log(1 / g)); }
       function update() {
         var kap = Math.pow(10, +sk.input.value), eps = Math.pow(10, -(+se.input.value));
-        sk.label.textContent = "condition number κ = 10^" + (+sk.input.value).toFixed(2);
-        se.label.textContent = "target error reduction ε = 1e-" + se.input.value;
+        sk.label.textContent = "condition number \\(\\kappa = 10^{" + (+sk.input.value).toFixed(2) + "}\\)";
+        se.label.textContent = "target error reduction \\(\\varepsilon = 10^{-" + se.input.value + "}\\)";
         var k = kOf(kap, eps);
         read.innerHTML = "bound: k = " + k.toLocaleString() + " iterations" +
-          "<br>approximation ½√κ·ln(2/ε) = " + Math.round(0.5 * Math.sqrt(kap) * Math.log(2 / eps)).toLocaleString() +
-          "<br>κ 100× smaller → about 10× fewer iterations";
+          "<br>approximation \\(\\tfrac12\\sqrt{\\kappa}\\,\\ln(2/\\varepsilon)\\) = " + Math.round(0.5 * Math.sqrt(kap) * Math.log(2 / eps)).toLocaleString() +
+          "<br>\\(\\kappa\\) 100× smaller → about 10× fewer iterations";
         var W = 360, H = 260, L = 50, R = 12, T = 12, B = 38;
         cv.width = W; cv.height = H;
         var ctx = cv.getContext("2d");
@@ -1778,7 +1802,7 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
     },
     penalty: function (div, d) {
       var m = d.meta, cases = d.cases;
-      el("div", { class: "tw-title" }, div, "Penalty explorer: SIMP g(ρ) = ρ^p and the design it produces");
+      el("div", { class: "tw-title" }, div, "Penalty explorer: SIMP \\(g(\\rho) = \\rho^p\\) and the design it produces");
       var row = el("div", { class: "tw-row" }, div);
       var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
       var cvCurve = el("canvas", {}, c1), cvDesign = el("canvas", {}, c2);
@@ -1786,8 +1810,8 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
       var read = el("div", { class: "tw-read" }, c2);
       el("div", { class: "tw-note" }, div,
         "Each design is a converged run (" + m.nelx + "×" + m.nely + " " + m.problem + ", volume " + m.volfrac +
-        ", density filter r_min = " + m.rmin + "). Compliance c is measured with each run's own penalized " +
-        "stiffness, so a low c at p = 1 does not mean a better structure: gray material is simply not penalized.");
+        ", density filter \\(r_{\\min} = " + m.rmin + "\\)). Compliance \\(c\\) is measured with each run's own penalized " +
+        "stiffness, so a low \\(c\\) at \\(p = 1\\) does not mean a better structure: gray material is simply not penalized.");
       function update() {
         var k = +s.input.value, cs = cases[k], p = cs.p;
         s.label.textContent = "penalty exponent p = " + p;
@@ -1806,7 +1830,7 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
 
     "filter-radius": function (div, d) {
       var m = d.meta, cases = d.cases;
-      el("div", { class: "tw-title" }, div, "Filter-radius explorer: the same problem with different r_min");
+      el("div", { class: "tw-title" }, div, "Filter-radius explorer: the same problem with different \\(r_{\\min}\\)");
       var row = el("div", { class: "tw-row" }, div);
       var c1 = el("div", { class: "tw-col tw-wide" }, row);
       var cv = el("canvas", {}, c1);
@@ -1814,16 +1838,16 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
       var read = el("div", { class: "tw-read" }, c1);
       el("div", { class: "tw-note" }, div,
         "Converged runs on a " + m.nelx + "×" + m.nely + " " + m.problem + " (volume " + m.volfrac + ", p = " +
-        m.penal + ", density filter). The orange circle has radius r_min, drawn to scale. r_min = 1 means no " +
+        m.penal + ", density filter). The orange circle has radius \\(r_{\\min}\\), drawn to scale. \\(r_{\\min} = 1\\) means no " +
         "filtering at all: look for checkerboard patches. Larger radii give thicker members, more gray at the " +
         "boundaries and a higher compliance.");
       function update() {
         var cs = cases[+s.input.value], sc = 7;
-        s.label.textContent = "filter radius r_min = " + cs.rmin + " elements" + (cs.rmin <= 1 ? " (no filtering)" : "");
+        s.label.textContent = "filter radius \\(r_{\\min} = " + cs.rmin + "\\) elements" + (cs.rmin <= 1 ? " (no filtering)" : "");
         var ctx = drawDesign(cv, unpack(cs.rho), m.nelx, m.nely, sc);
         if (cs.rmin > 1) {
           ctx.strokeStyle = ORANGE; ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.arc(cv.width - (cs.rmin + 1.5) * sc, cv.height - (cs.rmin + 1.5) * sc, cs.rmin * sc, 0, 2 * Math.PI);
+          ctx.beginPath(); ctx.arc(logicalW(cv) - (cs.rmin + 1.5) * sc, logicalH(cv) - (cs.rmin + 1.5) * sc, cs.rmin * sc, 0, 2 * Math.PI);
           ctx.stroke();
         }
         read.innerHTML = "c = " + cs.c.toFixed(1) + " &nbsp; gray (0.1 &lt; ρ &lt; 0.9): " + pct(cs.gray) +
@@ -1844,19 +1868,19 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
       var cvDesign = el("canvas", {}, c2);
       var read = el("div", { class: "tw-read" }, c2);
       el("div", { class: "tw-note" }, div,
-        "The input is the filtered density of a converged SIMP run (" + m.nelx + "×" + m.nely + ", r_min = " + m.rmin +
+        "The input is the filtered density of a converged SIMP run (" + m.nelx + "×" + m.nely + ", \\(r_{\\min} = " + m.rmin + "\\)" +
         ", volume " + m.volfrac + "). The projection is applied after the fact, without re-optimizing, so you can see " +
-        "what it does by itself: larger β removes gray, and moving η away from 0.5 erodes or dilates the design " +
+        "what it does by itself: larger \\(\\beta\\) removes gray, and moving \\(\\eta\\) away from 0.5 erodes or dilates the design " +
         "and changes its volume. That volume drift is why projected designs are optimized with the volume " +
-        "constraint on the projected field, and why β is raised gradually.");
+        "constraint on the projected field, and why \\(\\beta\\) is raised gradually.");
       function P(x, b, e) {
         var a = Math.tanh(b * e);
         return (a + Math.tanh(b * (x - e))) / (a + Math.tanh(b * (1 - e)));
       }
       function update() {
         var b = Math.pow(2, +sb.input.value), e = +se.input.value;
-        sb.label.textContent = "sharpness β = " + (b < 10 ? b.toFixed(1) : b.toFixed(0));
-        se.label.textContent = "threshold η = " + e.toFixed(2);
+        sb.label.textContent = "sharpness \\(\\beta\\) = " + (b < 10 ? b.toFixed(1) : b.toFixed(0));
+        se.label.textContent = "threshold \\(\\eta\\) = " + e.toFixed(2);
         drawCurves(cvCurve, [
           { f: function (x) { return x; }, color: GRID, width: 2, dash: [5, 4] },
           { f: function (x) { return P(x, b, e); }, color: TEAL }
@@ -1891,7 +1915,7 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
       var read = el("div", { class: "tw-read" }, c2);
       el("div", { class: "tw-note" }, div,
         "Each point is a converged run of the NumPy reference code on the " + m.nelx + "×" + m.nely + " " + m.problem +
-        " (p = " + m.penal + ", density filter r_min = " + m.rmin + "), one run per volume bound. Hover over a point " +
+        " (\\(p = " + m.penal + "\\), density filter \\(r_{\\min} = " + m.rmin + "\\)), one run per volume bound. Hover over a point " +
         "or drag the slider. Halving the material from V = 0.6 to 0.3 roughly doubles the compliance, and below " +
         "V ≈ 0.25 the cost climbs steeply as members thin and merge.");
       var P;
@@ -1940,9 +1964,9 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
       el("div", { class: "tw-note" }, div,
         "Formulas as implemented in src/Utilities/penalties.jl. The same number p means very different things in " +
         "the three families: RAMP needs p = 6 and sinh p ≈ 4.13 to penalize a half-dense element as much as SIMP " +
-        "with p = 3. The right-hand plots show what matters for optimization: the slope P′ (RAMP and sinh keep a " +
-        "nonzero slope at ρ = 0, so void elements still receive a gradient) and the stiffness per unit material " +
-        "P(ρ)/ρ, which is what makes intermediate densities uneconomical.");
+        "with \\(p = 3\\). The right-hand plots show what matters for optimization: the slope \\(P^{\\prime}\\) (RAMP and sinh keep a " +
+        "nonzero slope at \\(\\rho = 0\\), so void elements still receive a gradient) and the stiffness per unit material " +
+        "\\(P(\\rho)/\\rho\\), which is what makes intermediate densities uneconomical.");
       function pOf() { var F = fams[sel.value]; return F.lo + (F.hi - F.lo) * (+s.input.value); }
       function update() {
         var F = fams[sel.value], p = pOf();
@@ -1973,7 +1997,7 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
     // 03-filters, item 164: raw design -> density filter -> projection, all live.
     "filter-projection": function (div) {
       var nx = 60, ny = 30, n = nx * ny;
-      el("div", { class: "tw-title" }, div, "Filter and projection explorer: x → ρ̃ = Fx → ρ̄ = Π(ρ̃)");
+      el("div", { class: "tw-title" }, div, "Filter and projection explorer: \\(x \\to \\tilde\\rho = Fx \\to \\bar\\rho = \\Pi(\\tilde\\rho)\\)");
       var row = el("div", { class: "tw-row" }, div);
       var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col tw-wide" }, row);
       var sr = slider(c1, "", 0, 3, 1, 1), sb = slider(c1, "", 0, 6, 0.05, 3), se = slider(c1, "", 0.3, 0.7, 0.01, 0.5);
@@ -1983,9 +2007,9 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
       el("div", { class: "tw-note" }, div,
         "The raw field is a fixed noisy layout (three bars plus 25% random noise and isolated speckles), not an " +
         "optimized design, so you can see what each operator does on its own. The filter is the cone-weighted density " +
-        "filter, weights max(0, r_min − dist), on a " + nx + "×" + ny + " grid; the projection is the tanh projection " +
-        "with sharpness β and threshold η. Watch the speckles vanish as r_min grows, the gray band that the filter " +
-        "creates at every edge, and how β removes that band while η moves the edges and changes the volume.");
+        "filter, weights \\(\\max(0, r_{\\min} - d)\\), on a " + nx + "×" + ny + " grid; the projection is the tanh projection " +
+        "with sharpness \\(\\beta\\) and threshold \\(\\eta\\). Watch the speckles vanish as \\(r_{\\min}\\) grows, the gray band that the filter " +
+        "creates at every edge, and how \\(\\beta\\) removes that band while \\(\\eta\\) moves the edges and changes the volume.");
       // fixed raw design (seeded LCG)
       var seed = 12345; function rnd() { seed = (1103515245 * seed + 12345) % 2147483648; return seed / 2147483648; }
       var raw = new Array(n);
@@ -2016,9 +2040,9 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
       function stats(f) { var v = 0, g = 0; f.forEach(function (t) { v += t; if (t > 0.1 && t < 0.9) g++; }); return [v / n, g / n]; }
       function update() {
         var r = radii[+sr.input.value], b = Math.pow(2, +sb.input.value), e = +se.input.value;
-        sr.label.textContent = "filter radius r_min = " + r + " elements";
-        sb.label.textContent = "sharpness β = " + (b < 10 ? b.toFixed(1) : b.toFixed(0));
-        se.label.textContent = "threshold η = " + e.toFixed(2);
+        sr.label.textContent = "filter radius \\(r_{\\min} = " + r + "\\) elements";
+        sb.label.textContent = "sharpness \\(\\beta\\) = " + (b < 10 ? b.toFixed(1) : b.toFixed(0));
+        se.label.textContent = "threshold \\(\\eta\\) = " + e.toFixed(2);
         var f = filt(r), pr = f.map(function (t) { return proj(t, b, e); });
         drawDesign(cvs[0], raw, nx, ny, 5); drawDesign(cvs[1], f, nx, ny, 5); drawDesign(cvs[2], pr, nx, ny, 5);
         var s0 = stats(raw), s1 = stats(f), s2 = stats(pr);
@@ -2038,9 +2062,9 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
       var s = slider(c1, "", 0, 6, 0.01, 2);
       var read = el("div", { class: "tw-read" }, c1);
       el("div", { class: "tw-note" }, div,
-        "Worst-case iterations to reduce the error by ε = 10⁻⁶ on a quadratic with condition number κ. Gradient " +
-        "descent with the optimal fixed step contracts the error by (κ−1)/(κ+1) per step, so it needs about " +
-        "(κ/2)·ln(1/ε) steps. CG (and other Krylov methods) contract by (√κ−1)/(√κ+1), about (√κ/2)·ln(2/ε) " +
+        "Worst-case iterations to reduce the error by \\(\\varepsilon = 10^{-6}\\) on a quadratic with condition number \\(\\kappa\\). Gradient " +
+        "descent with the optimal fixed step contracts the error by \\((\\kappa-1)/(\\kappa+1)\\) per step, so it needs about " +
+        "\\((\\kappa/2)\\ln(1/\\varepsilon)\\) steps. CG (and other Krylov methods) contract by \\((\\sqrt{\\kappa}-1)/(\\sqrt{\\kappa}+1)\\), about \\((\\sqrt{\\kappa}/2)\\ln(2/\\varepsilon)\\) " +
         "steps. Newton's method solves a quadratic in one step whatever κ is. On a log–log plot the slopes are 1, " +
         "1/2 and 0: a 100× worse conditioning costs gradient descent 100× more iterations and CG only 10×.");
       var eps = 1e-6;
@@ -2048,7 +2072,7 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
       function cg(k) { var q = Math.sqrt(k); return k <= 1 ? 1 : Math.ceil(Math.log(2 / eps) / Math.log((q + 1) / (q - 1))); }
       function update() {
         var lk = +s.input.value, k = Math.pow(10, lk);
-        s.label.textContent = "condition number κ = " + (k < 100 ? k.toFixed(1) : Math.round(k).toLocaleString());
+        s.label.textContent = "condition number \\(\\kappa\\) = " + (k < 100 ? k.toFixed(1) : Math.round(k).toLocaleString());
         var P = plotXY(cv, { x: [1, 1e6], y: [1, 1e8], logx: true, logy: true, xt: [1, 100, 1e4, 1e6],
           yt: [1, 100, 1e4, 1e6, 1e8], xlabel: "condition number κ", ylabel: "iterations to ε = 1e−6", W: 520, H: 280 });
         var pts = function (f) { var a = []; for (var t = 0; t <= 6; t += 0.05) a.push([Math.pow(10, t), f(Math.pow(10, t))]); return a; };
@@ -2234,7 +2258,7 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
 
     // 12c, item 346: the whole nodal map in 1D, draggable nodal values and bandwidth slider.
     "nodal-map-1d": function (div) {
-      el("div", { class: "tw-title" }, div, "The nodal map in 1D: φ (nodes) → φ_h → H_b(φ_h) → α_e");
+      el("div", { class: "tw-title" }, div, "The nodal map in 1D: \\(\\varphi\\) (nodes) \\(\\to \\varphi_h \\to H_b(\\varphi_h) \\to \\alpha_e\\)");
       var row = el("div", { class: "tw-row" }, div);
       var c1 = el("div", { class: "tw-col tw-wide" }, row);
       var cv = el("canvas", {}, c1);
@@ -2413,7 +2437,41 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
       .catch(function () { /* keep the fallback text, e.g. when opened from file:// */ });
   }
 
-  function start() { Array.prototype.forEach.call(document.querySelectorAll(".topopt-widget"), init); }
+  // Widget text (titles, notes, slider labels, readouts) may contain \( ... \)
+  // math. Typeset it with the page's MathJax whenever a widget changes it.
+  function whenMathJax(fn, tries) {
+    var mj = window.MathJax;
+    if (mj && mj.startup && mj.startup.promise && mj.typesetPromise) { mj.startup.promise.then(function () { fn(mj); }); return; }
+    if ((tries || 0) < 50) setTimeout(function () { whenMathJax(fn, (tries || 0) + 1); }, 200);
+  }
+  var pendingMath = [], mathQueued = false;
+  function queueMath(node) {
+    if (pendingMath.indexOf(node) < 0) pendingMath.push(node);
+    if (mathQueued) return;
+    mathQueued = true;
+    whenMathJax(function (mj) {
+      requestAnimationFrame(function () {
+        var nodes = pendingMath.filter(function (n) { return n.isConnected && n.textContent.indexOf("\\(") >= 0; });
+        pendingMath = []; mathQueued = false;
+        if (!nodes.length) return;
+        if (mj.typesetClear) mj.typesetClear(nodes);
+        mj.typesetPromise(nodes).catch(function () {});
+      });
+    });
+  }
+  function watchMath(root) {
+    queueMath(root);
+    new MutationObserver(function (records) {
+      records.forEach(function (r) {
+        var n = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+        if (n && !(n.closest && n.closest("mjx-container")) && n.textContent.indexOf("\\(") >= 0) queueMath(n);
+      });
+    }).observe(root, { childList: true, characterData: true, subtree: true });
+  }
+
+  function start() {
+    Array.prototype.forEach.call(document.querySelectorAll(".topopt-widget"), function (div) { init(div); watchMath(div); });
+  }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
 </script>
