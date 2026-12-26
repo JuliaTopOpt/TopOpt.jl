@@ -347,7 +347,7 @@ Figure&nbsp;1: The cantilever on an 80 × 20 mesh: the left edge is clamped and 
 <span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> s <span class="op">./</span> thr <span class="op">.-</span> <span class="fl">1</span></span>
 <span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>stress threshold: 1.2231831909403676
+<pre><code>stress threshold: 1.2231831909399133
 solid-design peak at the element centered at [0.5, 0.5]
 all-void design: max relaxed stress / thr = 83.3</code></pre>
 </div>
@@ -388,9 +388,9 @@ all-void design: max relaxed stress / thr = 83.3</code></pre>
 <span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">"Penalty </span><span class="sc">$</span>p<span class="st">: obj=</span><span class="sc">$</span>(<span class="fu">obj</span>(x))<span class="st">, max_stress=</span><span class="sc">$</span>(<span class="fu">maximum</span>(<span class="fu">stress</span>(<span class="fu">filt</span>(<span class="fu">PseudoDensities</span>(x)))))<span class="st">"</span>)</span>
 <span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Penalty 1.0: obj=0.2646970861878791, max_stress=1.223183579610476
-Penalty 2.0: obj=0.4888930782410032, max_stress=1.2232014926303139
-Penalty 3.0: obj=0.6830644470355643, max_stress=1.2231929123438332</code></pre>
+<pre><code>Penalty 1.0: obj=0.26418090778117714, max_stress=1.2231836609660987
+Penalty 2.0: obj=0.4778279310456262, max_stress=1.2232501520782921
+Penalty 3.0: obj=0.7053203290450621, max_stress=1.2231831904757406</code></pre>
 </div>
 </div>
 <p>The continuation strategy (penalty 1.0 → 2.0 → 3.0) helps converge to feasible designs by first solving a relaxed problem, then progressively penalizing intermediate densities.</p>
@@ -450,9 +450,9 @@ Figure&nbsp;3: The filtered design at the end of each penalty stage.
 <span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">"stress constraint satisfied: </span><span class="sc">$</span>((max_solid <span class="op">-</span> thr) <span class="op">/</span> thr <span class="op">&lt;</span> <span class="fl">0.01</span>)<span class="st">"</span>)</span>
 <span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>maximum(stress(filt(PseudoDensities(x0)))) = 5.762395482615157
-maximum(stress(filt(PseudoDensities(x)))) = 1.2231929123438332
-max stress on solid elements: 1.2231929123438332 (threshold: 1.2231831909403676)
+<pre><code>maximum(stress(filt(PseudoDensities(x0)))) = 5.76239548260928
+maximum(stress(filt(PseudoDensities(x)))) = 1.2231831904757406
+max stress on solid elements: 1.2231831904757406 (threshold: 1.2231831909399133)
 stress constraint satisfied: true</code></pre>
 </div>
 </div>
@@ -473,7 +473,7 @@ stress constraint satisfied: true</code></pre>
 <span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a><span class="fu">Colorbar</span>(fig[<span class="fl">2</span>, <span class="fl">3</span>], h2)</span>
 <span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>solid elements: 1214, of which at the limit (σ̃ ≥ 0.98 thr): 36</code></pre>
+<pre><code>solid elements: 1234, of which at the limit (σ̃ ≥ 0.98 thr): 27</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
 <div id="fig-local-stress" class="quarto-float quarto-figure quarto-figure-center anchored">

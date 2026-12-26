@@ -82,7 +82,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-864fc832d49ff735d3040b1a11ae5ad2.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-bc179b47d1fdd70c26a22a9a6b2101e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -331,9 +331,9 @@ CGMatrixFree vs Direct, rel. error: 7.305466958358016e-10</code></pre>
 <span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>residual of the direct solution: 3.851308859665747e-14
-none                          153 iterations, 51.6 ms
-Jacobi (diagonal)             129 iterations, 41.0 ms
-AMG (smoothed aggregation)     48 iterations, 104.2 ms</code></pre>
+none                          153 iterations, 41.0 ms
+Jacobi (diagonal)             129 iterations, 31.5 ms
+AMG (smoothed aggregation)     48 iterations, 117.3 ms</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
 <div>
@@ -436,10 +436,10 @@ xmin    none    Jacobi  AMG
 <span id="cb12-41"><a href="#cb12-41" aria-hidden="true" tabindex="-1"></a><span class="fu">axislegend</span>(ax1; position<span class="op">=:</span>lt, framevisible<span class="op">=</span><span class="cn">false</span>)</span>
 <span id="cb12-42"><a href="#cb12-42" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Direct          1029 DOFs: 0.0034 s, 0.193M entries; 3993 DOFs: 0.027 s, 1.42M entries; 10125 DOFs: 0.15 s, 5.82M entries; 20577 DOFs: 0.58 s, 17.5M entries
-CG + Jacobi     1029 DOFs: 0.0018 s, 0.0617M entries; 3993 DOFs: 0.015 s, 0.268M entries; 10125 DOFs: 0.055 s, 0.716M entries; 20577 DOFs: 0.15 s, 1.5M entries
-CG + AMG        1029 DOFs: 0.0063 s, 0.13M entries; 3993 DOFs: 0.043 s, 0.566M entries; 10125 DOFs: 0.17 s, 1.51M entries; 20577 DOFs: 0.46 s, 3.17M entries
-CG matrix-free  1029 DOFs: 0.0037 s; 3993 DOFs: 0.039 s; 10125 DOFs: 0.14 s; 20577 DOFs: 0.36 s</code></pre>
+<pre><code>Direct          1029 DOFs: 0.0041 s, 0.193M entries; 3993 DOFs: 0.049 s, 1.42M entries; 10125 DOFs: 0.18 s, 5.82M entries; 20577 DOFs: 0.76 s, 17.5M entries
+CG + Jacobi     1029 DOFs: 0.0022 s, 0.0617M entries; 3993 DOFs: 0.014 s, 0.268M entries; 10125 DOFs: 0.05 s, 0.716M entries; 20577 DOFs: 0.14 s, 1.5M entries
+CG + AMG        1029 DOFs: 0.0075 s, 0.13M entries; 3993 DOFs: 0.07 s, 0.566M entries; 10125 DOFs: 0.18 s, 1.51M entries; 20577 DOFs: 0.63 s, 3.17M entries
+CG matrix-free  1029 DOFs: 0.0048 s; 3993 DOFs: 0.035 s; 10125 DOFs: 0.13 s; 20577 DOFs: 0.4 s</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
 <div id="fig-solver-scaling" class="quarto-float quarto-figure quarto-figure-center anchored">
