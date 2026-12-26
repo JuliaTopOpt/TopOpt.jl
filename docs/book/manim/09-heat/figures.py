@@ -252,7 +252,7 @@ class HeatBenchmarks(Scene):
         else:
             rt = run(80, 40, 0.3, tree_bc)
             rs = run(60, 30, 0.5, sink_bc)
-            d = {f"{k}_{n}": v for n, r in (("tree", rt), ("sink", rs)) for k, v in r.items()}
+            d = {f"{k}_{n}": v for n, r in (("tree", rt), ("sink", rs)) for k, v in r.items() if k != "K"}
             np.savez(cache, **d)
         self.add(header("Two heat-conduction benchmarks, computed",
                         "Density-filtered SIMP (r<sub>min</sub> = 2, k<sub>min</sub> = 10<sup>-3</sup>, p = 1 → 2 → 3) "

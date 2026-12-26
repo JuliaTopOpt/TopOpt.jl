@@ -205,7 +205,7 @@ class NewtonSystemReduction(Scene):
 
         # ---- Right 2x2 matrix ----
         r_entries = [
-            ["W<sub>k</sub>+δ<sub>w</sub>I+Σ<sub>k</sub>", "A<sub>k</sub><sup>T</sup>"],
+            [r"$W_k+\delta_w I+\Sigma_k$", "A<sub>k</sub><sup>T</sup>"],
             ["A<sub>k</sub>", "−δ<sub>c</sub>I"],
         ]
         rcenter = (3.85, -0.45, 0)
@@ -226,7 +226,7 @@ class NewtonSystemReduction(Scene):
             col_labels_r.add(M(lab, 15.5, MUTED, BOLD).move_to([x, 1.05, 0]))
 
         sigma_note = M(
-            "Σ<sub>k</sub> = X<sub>l,k</sub><sup>−1</sup>Z<sub>l,k</sub> + X<sub>u,k</sub><sup>−1</sup>Z<sub>u,k</sub>",
+            r"$\Sigma_k = X_{l,k}^{-1}Z_{l,k} + X_{u,k}^{-1}Z_{u,k}$",
             17,
             INK,
             BOLD,
@@ -460,7 +460,7 @@ class KKTInertia(Scene):
         frame = Rectangle(width=size, height=size, stroke_color=AXIS, stroke_width=1.5).move_to([x0 + size / 2, y0 - size / 2, 0])
         lines = VGroup(Line([x0 + nx * h, y0, 0], [x0 + nx * h, y0 - size, 0], color=INK, stroke_width=1.6),
                        Line([x0, y0 - nx * h, 0], [x0 + size, y0 - nx * h, 0], color=INK, stroke_width=1.6))
-        lab = VGroup(M("W + Σ", 15, INK, BOLD).move_to([x0 + nx * h / 2, y0 + 0.22, 0]), M("Jᵀ", 15, INK, BOLD).move_to([x0 + (nx + m / 2) * h, y0 + 0.22, 0]),
+        lab = VGroup(M(r"$W + \Sigma$", 15, INK, BOLD).move_to([x0 + nx * h / 2, y0 + 0.22, 0]), M("Jᵀ", 15, INK, BOLD).move_to([x0 + (nx + m / 2) * h, y0 + 0.22, 0]),
                      M("J", 15, INK, BOLD).move_to([x0 - 0.25, y0 - (nx + m / 2) * h, 0]), M("0", 15, MUTED).move_to([x0 + (nx + m / 2) * h, y0 - (nx + m / 2) * h, 0]))
         self.add(cells, frame, lines, lab)
         self.add(M("ρ (8), u (8), slack (1) | constraints (9)", 13, MUTED).move_to([x0 + size / 2, y0 - size - 0.25, 0]))
@@ -576,26 +576,36 @@ class MaratosSOC(Scene):
         x, xp, xs = r["x"], r["xp"], r["xs"]
         self.add(Arrow(c2p(*x), c2p(*xp), buff=0.05, color=ROSE, stroke_width=4, max_tip_length_to_length_ratio=0.08))
         self.add(Arrow(c2p(*xp), c2p(*xs), buff=0.03, color=GREEN, stroke_width=4, max_tip_length_to_length_ratio=0.3))
-        self.add(Dot(c2p(*x), radius=0.07, color=INK), M("x_k", 15, INK).next_to(c2p(*x), UR, buff=0.06))
-        self.add(Dot(c2p(*xp), radius=0.07, color=ROSE), M("x_k + p", 15, ROSE).next_to(c2p(*xp), RIGHT, buff=0.1))
-        self.add(Dot(c2p(*xs), radius=0.07, color=GREEN), M("x_k + p + p̂", 15, GREEN).next_to(c2p(*xs), DR, buff=0.08))
-        self.add(Dot(c2p(1, 0), radius=0.05, color=PURPLE), M("x*", 15, PURPLE).next_to(c2p(1, 0), DL, buff=0.06))
+        self.add(Dot(c2p(*x), radius=0.07, color=INK), M(r"$x_k$", 15, INK).next_to(c2p(*x), UR, buff=0.06))
+        self.add(Dot(c2p(*xp), radius=0.07, color=ROSE), M(r"$x_k + p$", 15, ROSE).next_to(c2p(*xp), RIGHT, buff=0.1))
+        self.add(Dot(c2p(*xs), radius=0.07, color=GREEN), M(r"$x_k + p + \hat p$", 15, GREEN).next_to(c2p(*xs), DR, buff=0.08))
+        self.add(Dot(c2p(1, 0), radius=0.05, color=PURPLE), M(r"$x^*$", 15, PURPLE).next_to(c2p(1, 0), DL, buff=0.06))
         self.add(M("grey: contours of f;  black: constraint circle", 13, MUTED).move_to([-3.3, -3.45, 0]))
         # table
-        hdr = M("point          ‖x − x*‖     f          c          f + 2|c|", 14, INK, BOLD)
-        names = ["x_k", "x_k + p", "with SOC"]
+        heads = ["point", r"$\|x - x^*\|$", "$f$", "$c$", r"$f + 2|c|$"]
+        names = ["$x_k$", "$x_k + p$", "with SOC"]
         cols = [INK, ROSE, GREEN]
-        rows = [hdr]
+        xs_col = [0.0, 1.35, 2.45, 3.45, 4.55]  # left edges of the columns
         r["c"] = (abs(r["c"][0]),) + tuple(r["c"][1:])
+
+        def table_row(cells, color, weight=None):
+            g = VGroup()
+            for x0, cell in zip(xs_col, cells):
+                m = M(cell, 14, color, weight) if weight else M(cell, 14, color)
+                g.add(m.move_to([x0, 0, 0], aligned_edge=LEFT))
+            return g
+
+        rows = [table_row(heads, INK, BOLD)]
         for i in range(3):
-            rows.append(M(f"{names[i]:<14}{r['dist'][i]:.4f}    {r['f'][i]:+.4f}   {r['c'][i]:+.4f}   {r['merit'][i]:+.4f}", 14, cols[i]))
+            rows.append(table_row([names[i], f"{r['dist'][i]:.4f}", f"{r['f'][i]:+.4f}",
+                                   f"{r['c'][i]:+.4f}", f"{r['merit'][i]:+.4f}"], cols[i]))
         tab = VGroup(*rows).arrange(DOWN, aligned_edge=LEFT, buff=0.12).move_to([3.75, 1.0, 0])
-        notes = VGroup(M("The full step p cuts the distance to x*", 14, INK),
-                       M(f"from {r['dist'][0]:.3f} to {r['dist'][1]:.3f}, yet it increases both f", 14, INK),
-                       M("and |c|, so any ℓ₁ merit test rejects it and", 14, INK),
+        notes = VGroup(M(r"The full step $p$ cuts the distance to $x^*$", 14, INK),
+                       M(f"from {r['dist'][0]:.3f} to {r['dist'][1]:.3f}, yet it increases both $f$", 14, INK),
+                       M(r"and $|c|$, so any $\ell_1$ merit test rejects it and", 14, INK),
                        M("the line search shortens a good step.", 14, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).next_to(tab, DOWN, buff=0.4, aligned_edge=LEFT)
-        notes2 = VGroup(M("The second-order correction p̂ =", 14, INK),
-                       M("−Aᵀ(AAᵀ)⁻¹ c(x_k + p) pulls the trial point", 14, INK),
-                       M(f"back to the circle (|c| = {r['c'][2]:.4f}); the merit", 14, INK),
+        notes2 = VGroup(M(r"The second-order correction $\hat p =$", 14, INK),
+                       M(r"$-A^{\mathsf T}(AA^{\mathsf T})^{-1} c(x_k + p)$ pulls the trial point", 14, INK),
+                       M(f"back to the circle ($|c| = {r['c'][2]:.4f}$); the merit", 14, INK),
                        M("now decreases and the step is accepted.", 14, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).next_to(notes, DOWN, buff=0.3, aligned_edge=LEFT)
         self.add(tab, notes, notes2)
