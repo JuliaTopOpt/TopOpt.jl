@@ -518,7 +518,7 @@ class HutchinsonError(Scene):
         self.add(Dot(q2p(2, -3), radius=0.08, color=GREEN))
         self.add(legend_block([legend_row(M("Hutchinson (Rademacher), RMS error", 13, INK), ORANGE),
                                legend_row(M("Hadamard probes, one run", 13, INK), PURPLE),
-                               legend_row(M("slope −½: error ∝ 1/√n<sub>v</sub>", 13, INK), MUTED, dashed=True),
+                               legend_row(TL(r"slope $-\tfrac12$: error $\propto 1/\sqrt{n_v}$", 13, INK), MUTED, dashed=True),
                                legend_row(M("exact: 100 solves (full rank)", 13, INK), GREEN)], [3.85, 1.3, 0]))
 
 
