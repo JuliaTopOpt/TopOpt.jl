@@ -1,0 +1,664 @@
+---
+title: "Truss Optimization"
+---
+
+Continuum methods choose where material goes in a region. Truss optimization
+instead starts from a fixed set of nodes and candidate bars and selects which
+bars carry material. The result is a discrete structure (a set of bars rather
+than a continuous material field), and its design variables are
+cross-sectional areas rather than continuum densities. Truss
+ground-structure optimization is one of the classical formulations of
+structural topology optimization [@ChristensenKlarbring2008;
+@BendsoeSigmund2003], and it remains useful because the finite-element model
+is simple, the discrete topology is explicit, and stress limits, stability
+(buckling), and mixed-integer constraints (restrictions that force some design
+variables to be binary choices) can be stated directly on the members.
+
+## Ground structure
+
+The method begins with a **ground structure** [@GilbertTyas2003]: a set of nodes in two- or
+three-dimensional space and a dense set of candidate bars connecting pairs of
+nodes. The bars are a graph, not a continuum mesh: each member has two end
+nodes, a length $L_e$, an orientation, a material $(E_e,\nu_e)$ (though the
+truss stiffness uses only the Young's modulus $E_e$), and a reference
+cross-sectional area $A_e^0$ (the full area before optimization, which a
+member design scale later multiplies). The ground structure can be a regular grid with all nearest- or
+neighboring-node connections, or an irregular network loaded from a file.
+Optimization removes bars by driving their areas toward zero, so the final
+layout is a subset of the candidate bars. Because the candidate set is dense,
+the optimum can have a topology that no designer would guess in advance.
+
+The finite-element problem is posed on the graph. A node has $d$ translational
+degrees of freedom (2 in 2D, 3 in 3D); a bar has only axial stiffness, so
+there are no rotational or bending degrees of freedom. Supports fix selected
+components at selected nodes, and loads are nodal force vectors. The stiffness
+matrix is assembled from the bar matrices exactly as in the continuum case,
+using a cell-to-DOF map, and solved with the same `FEASolver`,
+`DirectSolver`/`CGAssemblySolver`/`CGMatrixFreeSolver` backends, and same
+boundary-condition machinery. In TopOpt.jl, `TrussProblem` is the problem
+type, `TrussGrid` is the underlying grid abstraction, and
+`TrussFEAMaterial`/`TrussFEACrossSec` hold the per-member material and
+cross-sectional area data.
+
+![A ground structure and its optimal layout (computed). Left: 29 candidate bars (nearest-neighbour and cell-diagonal connections) on a 4 × 3 node grid, pinned at the top-left and bottom-left nodes, with a unit downward load at the middle node of the right column. Right: the optimal layout for this single load, 10 active bars with line width proportional to area, blue in tension and red in compression; volume 10 for unit node spacing and unit allowable stress. It was computed as the minimum-volume (plastic) layout by linear programming with `scipy.optimize.linprog` (`manim/10-truss/truss_data.py`); for one load case this layout is also the minimum-compliance design with linear stiffness ($p=1$) at the same volume [@BendsoeSigmund2003]. The top chord is in tension and the bottom chord in compression, as in a cantilever beam.](figures/10-truss/truss_ground_structure.png){#fig-truss-ground-structure}
+
+![Why the candidate set needs diagonals (computed $2\times2$ nodal stiffness, $EA=1$). Left: a node held by two collinear bars has stiffness only along the bars; the eigenvalues are 0 and 2, so $K$ is singular and a transverse load cannot be carried: a mechanism. Right: adding one diagonal bar gives eigenvalues 0.293 and 2.414 and a positive definite $K$. In a ground structure, removing bars can create such mechanisms, which is why the void floor and connectivity checks matter.](figures/10-truss/truss_mechanism.png){#fig-truss-mechanism}
+
+## The bar model
+
+### Geometry and local axes
+
+For member $e$ with endpoint coordinates $x_1$ and $x_2$, the length is $L_e = \lVert x_2-x_1\rVert$, and the axial unit vector is $r_e = \frac{x_2-x_1}{L_e}$. In 2D or 3D, choose remaining mutually perpendicular unit directions
+$b_{e,k}$ orthogonal to $r_e$ to form a local coordinate frame. TopOpt.jl's
+`compute_local_axes(end_vert_u, end_vert_v)` returns the $d\times d$ matrix
+$R_e$ whose columns are the local axes expressed in the global system. The
+transformation convention is
+
+$$
+K_e^{\mathrm{global}} = R_e^{\mathrm{block}}\,K_e^{\mathrm{local}} (R_e^{\mathrm{block}})^{\mathsf T},
+$$
+
+where $R_e^{\mathrm{block}}=\operatorname{diag}(R_e,R_e)$ for the two end
+nodes. The source documents that the columns of `R` are the axes, so the
+global transform is applied as $RKR^{\mathsf T}$ rather than $R^{\mathsf T}KR$;
+this is a common sign/transpose trap in truss implementations.
+
+### Element stiffness
+
+In the local axial direction, a bar with area $A$, modulus $E$, and length $L$
+has the standard two-node spring stiffness
+
+$$
+k_{\mathrm{local}}
+= \frac{EA}{L}
+\begin{pmatrix}
+1 & -1 \\
+-1 & 1
+\end{pmatrix}.
+$$
+
+If $u_1$ and $u_2$ are the global nodal displacement vectors, the axial
+extension is
+
+$$
+\Delta_e = r_e\cdot(u_2-u_1) = a_e^{\mathsf T}u_e,
+\qquad
+a_e = \begin{pmatrix}-r_e\\ r_e\end{pmatrix},
+$$
+
+where $u_e$ stacks the two nodal displacement vectors. The global element
+stiffness is the rank-one matrix $K_e^0 = \frac{E_eA_e^0}{L_e}\,a_e a_e^{\mathsf T} \quad\text{(unscaled reference area);}$ it has a single
+stiffness direction, along the bar. With a design scale $\rho_e$ applied to the
+member area or stiffness, $K_e(\rho_e)=g(\rho_e)K_e^0$; for the linear penalty
+typically used in truss experiments, $g(\rho_e)=\rho_e$ (apart from the chosen
+density floor and, for nonlinear interpolation, the penalty exponent). The interpolation
+machinery is the same as in [From Density to Stiffness](02-material.qmd), and
+the equilibrium equation is $\left(\sum_e g(\rho_e)K_e^0\right)u = f$.
+
+**Worked example: a bar at 30°.** Take $E=A=L=1$ and a bar from node 1 at
+the origin to node 2 at $(\cos30^\circ,\sin30^\circ)$, so
+$r=(c,s)=(\sqrt3/2,\,1/2)$. With DOFs $(u_{1x},u_{1y},u_{2x},u_{2y})$,
+$a=(-c,-s,c,s)$ and
+
+$$
+K_e^0=aa^{\mathsf T}=
+\begin{pmatrix}
+c^2 & cs & -c^2 & -cs\\
+cs & s^2 & -cs & -s^2\\
+-c^2 & -cs & c^2 & cs\\
+-cs & -s^2 & cs & s^2
+\end{pmatrix}
+=
+\begin{pmatrix}
+0.75 & 0.433 & -0.75 & -0.433\\
+0.433 & 0.25 & -0.433 & -0.25\\
+-0.75 & -0.433 & 0.75 & 0.433\\
+-0.433 & -0.25 & 0.433 & 0.25
+\end{pmatrix}.
+$$
+
+Check: every row sums to zero (a rigid translation stores no energy), and
+$K_e^0$ applied to the transverse motion $(0,0,-s,c)$ of node 2 gives zero,
+because a bar has no transverse stiffness.
+
+Because $K_e^0$ has rank one, a single bar resists only relative axial
+displacement between its nodes; the transverse displacement components at a
+node must be restrained by other bars or supports. This is the source of the
+zero-energy modes, also called mechanisms (deformations that produce no
+elastic strain energy), discussed in [Buckling Constraints](08-buckling.qmd).
+
+![Geometry and stiffness of a truss bar (illustrative). Only relative axial extension $\Delta_e=r_e\cdot(u_2-u_1)$ stores strain energy, so the rank-one stiffness has a single spring mode; transverse motion requires other bars or supports.](figures/10-truss/truss_bar_model.png){#fig-truss-bar-model}
+
+### Volume
+
+For a member of reference area $A_e^0$, length $L_e$, and scale $\rho_e$,
+the physical volume is $A_e^0 L_e \rho_e$. TopOpt.jl's truss element
+information computes each cell volume (the line element's integrated volume
+weight, i.e. $A_eL_e$ for the reference member) and `VolumeFun` uses those
+cell volumes:
+
+$$
+V(\rho)=\sum_e A_e^0L_e\,\rho_e,
+\qquad
+V_f(\rho)=\frac{V(\rho)}{\sum_e A_e^0L_e}
+\quad\text{(or normalization over the active members when a mask excludes others).}
+$$
+
+If all members have the same length and reference area, the normalized volume
+equals the average of the $\rho_e$ values, as in the simple tutorial
+constraint `sum(x)/length(x)`. When member lengths or areas differ, as in a
+general ground structure or the buckling tutorial, the volume fraction must
+weight each member by $A_e^0L_e$; an unweighted average of design variables is
+not the physical volume. (Some tutorials use `sum(x)/length(x)` on nonuniform
+ground structures loaded from JSON (JavaScript Object Notation) files as an
+unweighted proxy; use `VolumeFun` or explicit $A_e^0L_e$ weighting when the
+physical volume fraction matters.) The volume derivative with respect to the
+member scale is $A_e^0L_e$.
+
+### Axial stress
+
+For a linear elastic bar, the axial strain is
+
+$$
+\varepsilon_e = \frac{\Delta_e}{L_e}
+= \frac{a_e^{\mathsf T}u_e}{L_e},
+\qquad
+\sigma_e = E_e\varepsilon_e .
+$$
+
+In a physical linear-area bar model, the axial force is
+$N_e=A_e^0\rho_e\sigma_e$; for the
+implemented penalized stiffness interpolation, the axial force is
+$N_e=g(\rho_e)E_eA_e^0\varepsilon_e$, so the simple area formula requires
+$g(\rho)=\rho$ (no floor). The stress depends on the member's end displacements
+and the global equilibrium, not on a local density factor. In TopOpt.jl, `TrussStressFun(solver)` computes the microscopic axial stress from
+the solved displacements using the unpenalized base axial stiffness $K_e^0$:
+the design enters through the penalized global stiffness and the resulting
+displacement, not through a direct density factor on the stress. The sign
+convention returns compressive stress as negative and tensile stress as
+positive. An adjoint (reverse-mode) derivative rule supplies the sensitivity
+with respect to the design through the solved displacements, so stress
+constraints can be composed with `epsilon_relaxed` or another aggregation of
+member stress constraints.
+
+For a member with area $A_e^0$, the same stress can also be computed from the
+member force divided by the current area; the finite-element displacement
+formulation and the force/area form agree when the interpolation and area
+scaling are consistent. In the stress-constrained or buckling-constrained
+truss models, use the same definition of current area for stiffness, volume,
+stress, and geometric stiffness; mixing reference and current area in different
+constraints produces inconsistent sensitivities.
+
+## A two-bar worked example
+
+Take two parallel bars of length $L=1$ and Young's modulus $E=1$, with unit
+reference area $A^0=1$, that share a node carrying a load $F=1$. Each bar is a
+spring of stiffness $k_e=E A^0\rho_e/L$. The two springs act in parallel, so
+equilibrium gives $(k_1+k_2)u=F, \qquad c=Fu=\frac{F^2}{k_1+k_2}$. This worked example uses the idealized unfloored linear spring
+$k_e=EA^0\rho_e/L$, without the density floor or SIMP penalty of the
+finite-element solver. At $\rho_1=\rho_2=0.5$ the stiffnesses are
+$k_1=k_2=0.5$, so $c=1$ and the volume is $1$. The sensitivity with respect
+to one bar is $\frac{\partial c}{\partial\rho_1} = -\frac{F^2}{(k_1+k_2)^2}\cdot\frac{EA^0}{L} = -1$, and the same holds for bar 2. Because $c$ depends only on $\rho_1+\rho_2$,
+parallel bars have a non-unique optimum: moving area between them leaves the
+compliance unchanged, and the volume constraint also depends only on
+$\rho_1+\rho_2$. Designs of this kind need a symmetry-breaking constraint (one
+that distinguishes the bars) or a second objective
+to be unique; for identical parallel bars a stress or stability criterion
+alone is also symmetric and does not break the tie.
+
+The flat direction depends on the **linear** interpolation $k_e\propto\rho_e$.
+With a power penalty $k_e\propto\rho_e^p$, $p>1$, the compliance
+$F^2/(k_1+k_2)$ is no longer a function of $\rho_1+\rho_2$. Along the budget
+line, $\rho_1^p+\rho_2^p$ is largest at the end points, so the optimum moves to
+a vertex: all material in one bar.
+
+### Convexity: why linear truss problems are special
+
+For a single load case and linear interpolation, the compliance
+$c(\rho)=f^{\mathsf T}K(\rho)^{-1}f$ with $K(\rho)=\sum_e\rho_eK_e^0$ is a
+**convex** function of $\rho$ (on the set where $K$ is positive definite).
+One way to see it is the principle of minimum complementary energy:
+
+$$
+c(\rho)=\min_{N:\ \text{equilibrium with } f}\ \sum_e\frac{N_e^2L_e}{E A_e^0\,\rho_e},
+$$
+
+the minimum over statically admissible bar forces $N$ of the complementary
+energy (times two). Each term $N_e^2/\rho_e$ is jointly convex in
+$(N_e,\rho_e)$ for $\rho_e>0$, the equilibrium constraint is linear in $N$, and
+partial minimization of a jointly convex function over a convex set keeps
+convexity in $\rho$. With a linear volume constraint, minimum-compliance truss
+design is therefore a **convex optimization problem**. Every local optimum is
+global, and non-uniqueness can appear only as flat directions, like the two
+parallel bars above. A SIMP penalty $p>1$ destroys this convexity; that is
+why continuum density problems have many local optima while linear truss
+problems do not.
+
+At the optimum, the KKT conditions for the active bars say that the strain
+energy per unit volume is the same in every bar, which for equal $E$ means
+$|\sigma_e|$ is the same in every active bar: the single-load stiffness
+optimum is **fully stressed**. Dense ground structures of this kind
+approximate the classical **Michell** layouts, with orthogonal families of
+tension and compression members [@Michell1904; @BendsoeSigmund2003].
+@fig-truss-refinement shows this convergence on the book's own example.
+
+![Ground-structure refinement toward a Michell layout (computed by linear programming). A 13 × 9 grid of nodes with unit spacing is pinned along its left column and carries a unit downward load at the middle of its right column. Connectivity level $k$ connects each node to all nodes within $k$ grid steps (without overlapping bars): 404, 748 and 1796 candidates. The optimal volume falls from 40.00 to 37.33 ($-6.7\%$) and 36.61 ($-8.5\%$), with diminishing returns. As longer bars become available, the layout develops fans of tension (blue) and compression (red) members that cross at nearly right angles, the pattern of Michell's analytical solution.](figures/10-truss/truss_refinement.png){#fig-truss-refinement}
+
+![Convexity of truss compliance (computed). Two bars at $\pm45^\circ$ meet at a node loaded by a unit force; their stiffnesses are $\propto\rho_i^p$ ($x_{\min}=10^{-3}$). Grey curves are compliance contours in the $(\rho_1,\rho_2)$ plane, the dashed orange line is the equal-volume line $\rho_1+\rho_2=1$, and the small plots show the compliance along that line with its minimizer (red dot). With $p=1$ the compliance along the line curves upward everywhere, as convexity requires. With $p=3$ the compliance along the line is concave near both ends, so a local optimizer can get stuck. Linear truss compliance is a convex problem; the SIMP penalty is what makes it nonconvex.](figures/10-truss/truss_convexity.png){#fig-truss-convexity}
+
+In a general ground structure, the same phenomenon appears as redundant load
+paths: multiple bar layouts can carry the same load with the same total
+material, and the optimizer chooses one arbitrarily if the objective and
+constraints do not distinguish them. A converged objective value does not
+imply a unique topology.
+
+![Non-unique optimum for two parallel bars (illustrative, linear stiffness $k_i\propto\rho_i$, that is $p=1$): both bars share extension $u$ under load $F$, so compliance depends only on $k_1+k_2$. Along the volume budget $\rho_1+\rho_2=1$ (units $F=E=A^0=L=1$), all marked designs have the same compliance and volume, so a symmetry-breaking constraint or second objective is needed for uniqueness. With a power penalty $\rho^p$, $p>1$, the stiffness is no longer a function of $\rho_1+\rho_2$ and the optimum moves to a vertex with all material in one bar.](figures/10-truss/truss_redundant_optimum.png){#fig-truss-redundant-optimum}
+
+## Continuous and discrete areas
+
+With continuous areas $\rho_e\in[0,1]$, a bar whose area goes toward zero is
+removed from the structure. A gradient method can reduce an area to a small
+number, but it cannot guarantee an exact zero because the solver stops at a
+tolerance and the density floor keeps a small stiffness. The design is usually
+cleaned up by thresholding small areas to zero and recomputing the compliance,
+stress, and stability. Thresholding changes the structure: a bar with a small
+but non-zero area may be carrying a large stress or providing a critical
+buckling restraint, so recompute all physical quantities after cleanup rather
+than trusting the pre-cleanup objective.
+
+@fig-truss-threshold shows what small but load-bearing looks like. Before
+looking, predict: cutting every bar thinner than 3% of the thickest one, how
+much does the compliance change?
+
+![Thresholding a continuous minimum-compliance truss (computed with `manim/10-truss/truss_data.py`: $13\times9$ nodes, connectivity level 2, 748 candidate bars, linear stiffness $p=1$, volume 40, 300 optimality-criteria iterations with a floor of $10^{-9}$; compliance 34.85). Left: the bar areas on a log scale; 556 bars sit at the floor, but the rest spread over eight decades with no clear gap. Middle and right: the layout after removing every bar with $A<tA_{\max}$; removed bars with $A\ge10^{-4}A_{\max}$ are coloured. At $t=10^{-3}$ the 142 remaining bars give compliance 34.88 (+0.07%). At $t=0.03$ only 74 bars remain and the compliance jumps to 57.41 (+65%), because the removed thin bars still carried part of the load. At $t=0.1$ the remaining bars form a mechanism. Recompute the compliance after every cleanup and choose the threshold from the compliance change, not from the histogram.](figures/10-truss/truss_threshold.png){#fig-truss-threshold}
+
+Cleanup can also leave a **mechanism**: an unbraced chain of compression
+bars, or a node whose remaining bars are all collinear. Then $K$ is singular
+in the cleaned structure even though the pre-cleanup design was fine. Detect
+it by checking the rank of $K$ on the free DOFs (or computing its smallest
+eigenvalues, which are zero for a mechanism), and plot the corresponding
+eigenvector: it shows the bars rotating freely. The spurious-mode diagnostics
+in [Buckling Constraints](08-buckling.qmd) apply directly.
+
+With a binary design, each candidate bar is either present at its full area or
+absent. The continuous relaxation is convenient for large ground structures;
+the binary problem is a mixed-integer nonlinear program (MINLP) or, for a
+linearized compliance objective, a mixed-integer program; @Stolpe2016
+reviews both. The two formulations have different practical trade-offs.
+
+### Mixed-integer truss with Juniper and IPOPT
+
+The [mixed-integer truss tutorial](../tutorials/mixed_integer_truss.html)
+enforces a discrete choice directly: each member is either present with its
+full area or absent, so the design variables are binary. The tutorial builds
+the same `TrussProblem`, compliance objective, and volume constraint as the
+continuous truss, then declares the variables integer with
+`addvar!(model, zeros(n), ones(n); integer=trues(n))`. It solves the model
+with `NonconvexJuniper`'s `JuniperIpoptAlg`:
+
+- Juniper [@Kroger2018Juniper] performs branch-and-bound [@LandDoig1960] over the binary variables (a tree search
+  that fixes variables to 0 or 1 and prunes branches that cannot improve the
+  objective);
+- IPOPT [@WachterBiegler2006] solves the continuous relaxation at each branch-and-bound node;
+- the resulting design is binary up to the branch-and-bound and integrality
+  tolerances.
+
+This gives a true binary truss layout. Juniper's branch-and-bound is
+**exact only if every continuous relaxation is solved to global
+optimality**. That holds for the convex case (single-load compliance with
+linear interpolation and linear constraints), where it can prove that no
+better binary design exists within the solver tolerances. With a SIMP
+penalty, stress, or buckling constraints, the relaxations are nonconvex,
+IPOPT returns local solutions, and branch-and-bound becomes a heuristic that
+can prune the branch containing the true optimum. The worst-case search is
+exponential in the number of bars. For large ground structures, a continuous area
+optimization followed by thresholding, or a TOBS/BESO-style heuristic, is
+usually more practical.
+
+## Stress constraints for trusses
+
+Because a bar carries only axial force, its stress is a scalar with a sign
+(tension positive, compression negative). A stress constraint for compression
+and tension may use $|\sigma_e|$:
+
+$$
+\frac{|\sigma_e|}{\sigma_{\lim}}\le1
+\qquad\text{or}\qquad
+\frac{\sigma_e}{\sigma_{\lim}^{\mathrm{t}}}\le1,\quad
+\frac{-\sigma_e}{\sigma_{\lim}^{\mathrm{c}}}\le1
+$$
+
+in a material with different tensile and compressive limits. The singularity
+problem is especially clear in trusses: if a bar is removed, its area goes to
+zero while its end displacements and strain can remain finite, so the
+microscopic stress can remain nonzero at zero area. The ε-relaxation of
+@ChengGuo1997 is standard: $g_e(\rho) = \rho_e\left(\frac{|\sigma_e|}{\sigma_{\lim}}-1\right) -\varepsilon \le0$, with $\rho_e$ the bar-area design variable (without a floor) and continuation
+on $\varepsilon\to0$. At $\rho_e=0$ the constraint is $-\varepsilon\le0$ and
+the bar can be removed; continuation means gradually reducing $\varepsilon$
+toward zero. The [truss stress tutorial](../tutorials/truss_stress.html)
+solves the classic 10-bar benchmark (a standard ten-bar truss ground
+structure from the structural-optimization literature [@HaftkaGurdal1992]):
+
+- **Compliance-only:** minimize compliance subject to a 50% volume fraction.
+- **Fully stressed (stress-constrained):** minimize volume subject to the
+  ε-relaxed axial stress constraints at a limit chosen below the full-design
+  peak stress, starting from the full design.
+
+The stress-constrained design is lighter and has active members near the
+stress limit, but a thin member can carry a microscopic stress above
+$\sigma_{\lim}$ while satisfying the relaxed constraint because the allowed
+stress is $\sigma_{\lim}(1+\varepsilon/\rho_e)$. The printed maximum
+constraint value is the feasibility check; the physical peak stress should be
+checked on members with meaningful area, and a post-cleanup analysis should be
+run after thresholding. The tutorial uses `keep_best=true` (retain the best
+feasible iterate found) for the stress run because the ε-relaxed problem can
+make plain MMA cycle between feasible and infeasible iterates.
+
+![$\varepsilon$-relaxation at fixed stress ratio $|\sigma_e|/\sigma_{\lim}=2$ (illustrative): left, $g_e(\rho)=\rho-\varepsilon$ is feasible at $\rho=0$; right, the allowed stress ratio $1+\varepsilon/\rho$ grows as $\rho\to0$, so thin bars can satisfy the relaxed constraint while their microscopic stress exceeds $\sigma_{\lim}$.](figures/10-truss/truss_stress_relaxation.png){#fig-truss-stress-relaxation}
+
+The two-dimensional picture behind these curves is the feasible set of a
+three-bar truss in the plane of two bar areas, shown in
+@fig-stress-singular-optimum of [Stress Constraints](07-stress.qmd): the
+stress constraint of a vanishing bar turns the optimum into an isolated spike
+on a coordinate axis, and the ε-relaxation fills in a corridor that leads to
+it.
+
+### Geometric stiffness and buckling
+
+A truss bar's geometric stiffness matrix $K_{\sigma,e}$ (the stress-dependent
+stiffness contribution defined in [Buckling Constraints](08-buckling.qmd)) is
+
+$$
+K_{\sigma,e}
+= g(\rho_e)\,\frac{E_eA_e^0}{L_e^2}
+  (a_e^{\mathsf T}u_e)
+  \sum_{k=2}^{d}b_{e,k}b_{e,k}^{\mathsf T},
+\qquad
+b_{e,k}=\begin{pmatrix}-t_{e,k}\\ t_{e,k}\end{pmatrix},
+$$
+
+where $t_{e,k}\in\mathbb R^d$ are unit transverse vectors with
+$t_{e,k}\cdot r_e=0$, so $b_{e,k}\in\mathbb R^{2d}$ and each outer
+product is $2d\times2d$.
+
+`TrussElementKσFun(problem, solver)` returns these per-member matrices, and
+`ElementKFun`/`AssembleKFun`/`apply_boundary_with_zerodiag!` build the
+combined stability matrix $K+cK_\sigma$ for a semidefinite constraint (a matrix
+inequality requiring all eigenvalues to be nonnegative), where $c$ is the
+factor scaling the applied load. The
+[buckling tutorial](../tutorials/buckling.html) optimizes a truss with a
+volume constraint and a stability constraint at a chosen load factor.
+
+Truss buckling has characteristic failure modes:
+
+- **Compression member buckling.** A compressed bar has negative geometric
+  stiffness in its transverse directions and can buckle globally when the
+  assembled stability matrix loses positive definiteness.
+- **Tension stiffening.** A tensile bar contributes positive geometric
+  stiffness; removing tension members can change the stiffness of the
+  remaining load paths and the critical factor.
+- **Mechanisms and zero-area bars.** A node held only by near-zero-area or
+  zero-force bars is a mechanism, not a buckling mode; the stability matrix
+  inherits zero or near-zero elastic stiffness. The spurious-mode section in
+  [Buckling Constraints](08-buckling.qmd) explains how to distinguish these
+  from true instability, including which matrix appears on each side of the
+  generalized eigenproblem and the effect of a zero preload (no initial axial
+  load, so $K_\sigma=0$).
+- **Spurious modes from the density floor and tension-only states.** Uniform
+  tension gives a positive-definite stability matrix; a zero-load state has
+  $K_\sigma=0$ and no buckling; a low-density disconnected member has a
+  near-zero mode that should not be interpreted as a critical compression
+  mode. A tension-only state is one in which some bars are slack (they carry
+  no compression) and therefore contribute no stiffness.
+
+A stress constraint and a buckling constraint are complementary: stress
+limits the material's local yielding, while stability limits the global or
+member loss of stiffness under compression. A fully stressed design can still
+buckle, and a buckling-stable design can still yield.
+
+### Multiple loads and multiple materials
+
+A truss JSON file can contain several named load cases. The
+`load_truss_json` parser returns a six-tuple
+`(node_points, elements, mats, crosssecs, fixities, load_cases)`, where
+`load_cases` is the dictionary of load cases; `TrussProblem` is constructed
+with one chosen `loads` dictionary. `MultiLoad` currently has no truss
+finite-element method, so wrapping a `TrussProblem` in `MultiLoad` and building
+`FEASolver` fails. To handle multiple load cases with a truss, optimize
+separate `TrussProblem`/solver pairs for each load case and combine compliance
+and stress constraints explicitly (or add `MultiLoad` support for trusses
+before using the multi-load stochastic functions, which handle uncertainty and
+are covered in [Stochastic and Reliability-Based Design](13-stochastic.qmd)).
+There is no built-in "maximum-compliance function": that chapter represents a
+maximum-compliance bound using `BlockComplianceFun` plus an epigraph variable
+or one constraint per load case. Because the truss response is linear in the
+load, responses add linearly when loads are combined (superposition), and
+stress/buckling constraints should be checked per load case.
+
+The parser assigns each element a material and cross-section by its
+`elem_tag` (an identifier that matches an element to its material and
+cross-section entries). A single `TrussFEAMaterial` or `TrussFEACrossSec` can be passed
+instead of vectors to override all members. Different members can have
+different $E_e$ and $A_e^0$; the volume and stress definitions must use the
+same per-member values. The JSON parser uses zero-based node and load indices
+(the Python convention) and converts them to Julia's one-based indices. The
+required JSON fields are:
+
+- `dimension`: 2 or 3;
+- `node_num` and `element_num`, matching the array lengths;
+- `nodes`: list of `{node_ind, point}` objects with node indices and
+  coordinates;
+- `elements`: list of `{end_node_inds, elem_tag}` objects; the end-node
+  indices are zero-based;
+- `supports`: list of `{node_ind, condition}` objects, with a boolean per
+  displacement component;
+- `loadcases`: dictionary of load-case objects, each with `ploads` containing
+  `{node_ind, force}` entries; `lc_ind`, `loadcase`, and `name` are ignored
+  metadata if present;
+- `materials`: list of `{elem_tags, E, mu}` (with `mu` optional);
+- `cross_secs`: list of `{elem_tags, A}`.
+
+Optional metadata fields such as `unit`, `model_type`, `generate_time`,
+`TO_model_type`, and `model_name` are ignored by the structural solve but are
+useful for record keeping. The [truss problem-types tutorial](../tutorials/problems_truss.html)
+gives a minimal JSON example and a programmatic alternative using
+`Dict`/`SVector` data (`SVector` is the immutable static vector type from
+StaticArrays.jl). The `load_truss_geo` parser handles the legacy `.geo`
+geometry file format mentioned in the tutorial. For programmatic definition:
+
+```julia
+node_points = Dict(
+    1 => SVector(0.0, 0.0),
+    2 => SVector(0.0, 1.0),
+    3 => SVector(1.0, 1.0),
+    4 => SVector(1.0, 0.0),
+)
+elements = Dict(1 => (1, 2), 2 => (1, 3), 3 => (1, 4),
+                4 => (2, 3), 5 => (2, 4), 6 => (3, 4))
+mats = [TrussFEAMaterial(1.0, 0.3) for _ in 1:length(elements)]
+crosssecs = [TrussFEACrossSec(1.0) for _ in 1:length(elements)]
+fixities = Dict(1 => SVector(true, true), 2 => SVector(true, true))
+loads = Dict(4 => SVector(0.0, -1.0))
+problem = TrussProblem(node_points, elements, loads, fixities, mats, crosssecs)
+```
+
+For 3D trusses, use 3-element coordinate vectors and 3 DOFs per node. The
+[truss tutorial](../tutorials/truss.html) explains the 2D JSON workflow, the
+[3D truss tutorial](../tutorials/truss_3d.html) runs a 41-node, 172-member
+space truss and visualizes the deformed design, and the
+[buckling tutorial](../tutorials/buckling.html) uses a 2D truss with an SDP
+stability constraint.
+
+### Verification checklist for trusses
+
+A truss result should be checked with the same care as a continuum result,
+plus a few graph-specific checks:
+
+1. **Equilibrium and supports.** Check that the support set removes all
+   rigid-body modes (3 in 2D, 6 in 3D, with some components constrained by
+   symmetry) and that each loaded node is connected to the supports by
+   positive-area bars. A node isolated by zeroed bars is a mechanism.
+2. **Rank and stiffness.** Check that the free stiffness matrix (restricted to
+   the unconstrained degrees of freedom) is positive definite; a singular or
+   near-singular matrix indicates a mechanism,
+   disconnected component, or zero-area load path. Do not hide it with a large
+   floor.
+3. **Volume weighting.** Verify that the volume uses $A_e^0L_e$ weights, not an
+   unweighted count, when lengths or areas vary.
+4. **Stress consistency.** Check the axial stress sign and magnitude, and
+   compare the force/area stress with the displacement-based stress on a
+   uniform bar. After thresholding small areas, recompute stress and compliance
+   on the cleaned design.
+5. **Buckling modes.** Check the smallest eigenpairs (eigenvalues and their
+   mode shapes) of $K+cK_\sigma$ on the free subspace (the unconstrained
+   degrees of freedom), inspect mode shapes for rigid/mechanism/zero-force artifacts,
+   and verify the sign of compression/tension in the geometric stiffness.
+6. **Threshold sensitivity.** Remove bars below a threshold and re-optimize or
+   recompute the objective at several thresholds; a topology that changes
+   drastically under a small threshold change is not robust.
+7. **Ground-structure dependence.** The result is optimal only within the
+   candidate bars of the ground structure; adding candidate bars can change
+   the topology and lower the objective. Report the ground-structure
+   definition and node/bar counts.
+8. **Load-case coverage.** If multiple load cases are supplied, verify all
+   constraints for every case and check which case is active. A design that is
+   optimal for one load case may fail another.
+
+## In TopOpt.jl
+
+- `TrussGrid`, `TrussProblem`, `TrussFEAMaterial`, `TrussFEACrossSec`:
+  truss grid, problem, material, and cross-section types.
+- `load_truss_json`, `load_truss_geo`: input parsers for 2D/3D truss
+  geometries and load cases.
+- `compute_local_axes`: local-to-global transformation matrix for a bar.
+- `FEASolver(DirectSolver, problem; xmin, penalty)`: the same solver factory as
+  continuum problems, with `LinearElasticity` physics and truss element
+  matrices.
+- `ComplianceFun`, `VolumeFun`, `DisplacementFun`: compliance, volume (with
+  member volume weights), and displacement responses.
+- `TrussStressFun`: axial stress with an adjoint (reverse-mode) derivative
+  rule; `epsilon_relaxed`: local stress relaxation for truss constraints.
+- `TrussElementKσFun`, `ElementKFun`, `AssembleKFun`,
+  `apply_boundary_with_zerodiag!`, `apply_boundary_with_meandiag!`:
+  differentiable building blocks for the stability matrix.
+- `BESO`, `GESO`: binary heuristics suitable for simple compliance/volume
+  trusses; `JuniperIpoptAlg` with `NonconvexJuniper` for exact binary trusses;
+  `SDPBarrierAlg`, a semidefinite-programming (SDP) barrier solver, for
+  buckling-constrained trusses.
+- `visualize(problem; u, topology, ...)`: draws the truss with member areas
+  and optional stress coloring (`cell_colors`).
+
+## Implementation map in TopOpt.jl
+
+- `src/TrussTopOptProblems/`: truss grid, problem types, DOF metadata, element
+  stiffness/volume assembly, local axes, and JSON/GEO parsers.
+- `src/Functions/truss_stress.jl`: `TrussStressFun` and its reverse rule.
+- `src/Functions/element_ksigma.jl`: `TrussElementKσFun` and geometric
+  stiffness derivatives.
+- `src/Functions/compliance.jl`, `volume.jl`, `displacement.jl`: shared
+  response functions used by trusses.
+- `test/`: truss assembly, compliance, stress, buckling, 3D, JSON/GEO parsing,
+  and mixed-integer tutorial tests.
+
+## Further reading
+
+- @ChristensenKlarbring2008 and @BendsoeSigmund2003: truss topology
+  optimization and the ground-structure method.
+- @HaftkaGurdal1992: classical truss and structural optimization, including
+  the 10-bar benchmark.
+- @ChengGuo1997 and @SvedGinos1968: ε-relaxation and singular optima in
+  stress-constrained trusses.
+- @Gavin2014: 2D truss geometric stiffness.
+- @Kocvara2002: truss design with global stability constraints.
+- @XieSteven1997, @HuangXie2010, and @LiuYiLiShen2008: ESO/BESO and GESO
+  applied to truss and continuum topology optimization.
+- @Browne2013: binary gradient-based topology optimization for linear elastic
+  structures.
+- @SivapuramPicelli2018: sequential binary linear programming for discrete
+  structures.
+- @Tarek2021thesis: finite-element and sensitivity background shared with the
+  continuum formulations.
+
+## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
+| Symbol | Meaning |
+|---|---|
+| $x_1$, $x_2$, $L_e$, $r_e$ | member endpoint coordinates, length, and axial unit vector |
+| $d$, $R_e$, $R_e^{\mathrm{block}}$ | spatial dimension, local-axis rotation matrix, and block rotation matrix |
+| $A_e^0$, $A_e$, $\rho_e$ | reference area, current area, and design scale |
+| $E_e$, $\nu_e$ | member modulus and Poisson ratio metadata |
+| $a_e$, $b_{e,k}$, $u_e$ | axial and transverse element vectors $(-r_e;r_e)$, $(-t_{e,k};t_{e,k})$ (code: `γ`, `δ`), and element displacement |
+| $K_e^0$, $K_e(\rho_e)$, $K$ | reference element stiffness, scaled element stiffness, and global stiffness |
+| $\Delta_e$, $\varepsilon_e$, $\sigma_e$, $N_e$ | axial extension, strain, stress, and axial force |
+| $V(\rho)$, $V_f(\rho)$ | total member volume and volume fraction |
+| $K_{\sigma,e}$, $K_\sigma$ | element and global geometric stiffness matrices |
+| $\sigma_{\lim}$, $\varepsilon$ | stress limit and ε-relaxation parameter |
+
+::: {.callout-tip}
+
+## Key points
+- A truss ground structure is a graph of nodes and candidate bars; member
+  variables scale cross-sectional areas (or binary presence).
+- A bar's global stiffness is
+  $K_e^0=(EA^0/L)aa^{\mathsf T}$ with
+  $a=(-r,r)$; it resists axial extension only.
+- Volume is $\sum_e A_e^0L_e\rho_e$; use the physical member volumes when
+  lengths or areas vary.
+- Axial stress is $\sigma=E\varepsilon$ and is computed from displacement or
+  force/area consistently. For trusses, ε-relaxation removes the stress
+  singularity (a nonzero stress that persists as a bar's area goes to zero)
+  as a bar area goes to zero.
+- Buckling uses the transverse geometric stiffness $g(\rho_e)(EA^0/L^2)(a^{\mathsf T}u_e)\sum_k b_kb_k^{\mathsf T}$;
+  mechanisms, zero-force bars, and an incorrectly posed generalized
+  eigenproblem (wrong sign or wrong matrix ordering) must not be confused with
+  true buckling.
+- Continuous-area optimization, mixed-integer branch-and-bound, BESO/GESO, and
+  SDP stability constraints are different tools for different truss
+  requirements; recompute the cleaned design after thresholding.
+:::
+
+## Exercises
+
+1. **Parallel bars.** Prove $c=F^2/(k_1+k_2)$ for two parallel bars and show
+   that the volume-constrained problem has a line of optima for linear
+   stiffness. Repeat with $k_e\propto\rho_e^3$ and find the optimum.
+2. **Optimality condition.** For minimum compliance with
+   $K=\sum_e\rho_eK_e^0$ and $\sum_eA_e^0L_e\rho_e\le V$, write the KKT
+   conditions and show that all bars with $0<\rho_e<1$ have the same strain
+   energy per unit volume, and hence the same $|\sigma_e|$.
+3. **Three-bar truss by hand.** Three bars meet at a loaded node from
+   directions $-45^\circ$, $0^\circ$ (vertical), and $+45^\circ$ above it,
+   each pinned at the other end. For a vertical load, compute the optimal
+   areas with a volume constraint. Then rotate the load by $30^\circ$ and
+   repeat.
+4. **Convexity check (coding).** On a small ground structure, run the
+   continuous truss tutorial from five random initial designs with linear
+   interpolation, then with $p=3$. Compare the final compliances and layouts.
+5. **Mechanism after cleanup.** Threshold the optimized areas at $10^{-2}$,
+   remove the small bars, and compute the three smallest eigenvalues of $K$.
+   If one is (near) zero, plot its eigenvector and describe the mechanism.
+
+::: {.callout-note collapse="true"}
+## Hints
+
+2. The Lagrangian gives $-\partial c/\partial\rho_e=\Lambda A_e^0L_e$ with
+   $-\partial c/\partial\rho_e=N_e^2L_e/(EA_e^0\rho_e^2)$, so
+   $\sigma_e^2=N_e^2/(A_e^0\rho_e)^2=\Lambda E$ for every active bar.
+   3. For the vertical load only the vertical bar is needed. For the rotated
+   load the optimum uses the vertical bar and the diagonal on the side the
+   load leans toward. 4. With linear interpolation all runs reach the same
+   compliance (convexity); with $p=3$ they need not.
+:::
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Figure drawing and NumPy computations (`manim/10-truss/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->

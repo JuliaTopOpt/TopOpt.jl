@@ -1,0 +1,1004 @@
+---
+title: "Level-Set Method: Boundary Evolution"
+---
+
+This sub-chapter develops the boundary-evolution (Hamilton–Jacobi) level-set
+method: initializing the level-set field as a signed distance, extracting
+boundary geometry with marching squares, converting element sensitivities to
+boundary motion (sensitivity mapping), optimizing the boundary velocity,
+advancing $\phi$ with an upwind weighted essentially non-oscillatory (WENO)
+scheme, restoring the signed-distance property by fast-marching
+reinitialization (advancing distances outward from the interface), extending
+boundary velocities into the grid, and nucleating (inserting) new holes. Here
+*upwind* means using grid information from the direction the boundary motion
+comes from, which keeps the update stable. The chapter uses $\phi$ for the
+level-set field, $V_n$ for the normal boundary velocity, $\alpha_e$ for element
+area fractions, and the structural sensitivity symbols from
+[Level-Set Method: Foundations and Structural Model](12-levelset.qmd).
+
+One iteration of the method is the following loop; each box is one section of
+this chapter.
+
+![](figures/12b-boundary-evolution/iteration_loop.png){fig-alt="One boundary-evolution iteration: signed distance on the grid, marching squares, FEA and adjoint, sensitivity mapping, velocity subproblem, optional hole nucleation, velocity extension, WENO transport, reinitialization, then repeat."}
+
+::: {.callout-note}
+
+## Symbols reused in this chapter
+
+To stay close to the source codes, a few letters carry more than one meaning
+here: $\delta$ is the perturbation size of the local-perturbation mapping and
+also the normal displacement $\delta_i=V_{n,i}\Delta t$; $v$ is the inward
+velocity and, in the WENO section, a one-sided difference $v_k$; $q$ is a
+Gauss point, the stress weight exponent, or the coefficient $q_{ej}$; $h$ is the
+grid spacing and, in hole nucleation, the secondary field $h_\phi$. The
+context always fixes the meaning, and the notation table lists each.
+:::
+
+## Boundary-evolution formulation
+
+### Initialization of the signed-distance field
+
+The initial level set is constructed from the domain boundary and circular
+holes. For a rectangular grid $D=[0,L_x]\times[0,L_y]$, the signed distance to
+the outer boundary (positive inside) is $d_D(x,y) = \min(x,\;L_x-x,\;y,\;L_y-y)$. For a circular hole centered at $c_j=(c_{x,j},c_{y,j})$ with radius $r_j$,
+the signed distance to the circle is
+$d_j(x,y) = \|(x,y)-c_j\| - r_j$: positive outside the hole, negative inside.
+Both functions are positive in material: $d_D$ is positive inside the
+domain (away from its outer edges), and $d_j$ is positive outside hole $j$
+(where there is material). Along the horizontal line $y=L_y/2$ through a hole,
+$d_D$ is a tent rising from the two side edges, $d_j$ is a V centred on the
+hole, and their minimum is positive in the material, negative inside the hole,
+and zero exactly on each boundary. The signed distance to the boundary of the
+material region is the minimum of the outer-boundary distance and all hole
+distances:
+
+$$
+\phi_0(x,y) = \min\!\left( d_D(x,y),\;\min_j\left[\sqrt{(x-c_{x,j})^2+(y-c_{y,j})^2}-r_j\right] \right).
+$$
+
+The minimum is an exact signed distance wherever the closest feature is
+unique. Where two features are equally close (along the medial line between
+two holes, or between a hole and the outer edge) it is still the correct
+distance, but its gradient jumps; and where holes overlap, the minimum
+measures distance to the union of the circles only outside the union, not to
+the boundary of the combined hole inside it. Reinitialization repairs both
+defects after the first iteration. @fig-initial-signed-distance shows both
+the construction and where it fails.
+
+![The initial field (computed on a $40\times20$ domain with two overlapping holes of radius 4 and a hole of radius 3 close to the bottom edge). Left: $\phi_0=\min(d_D,d_j)$ with level sets at spacing 1 and the boundary in red. Right: the difference from the exact signed distance to the material boundary; it is zero almost everywhere and reaches 1.6 cells inside the overlap of the two holes, where the minimum measures the distance to each circle rather than to the boundary of their union. Bottom: the slice $y=10$; $d_D$ is the tent of the outer edges, each $d_j$ a V around its hole, and their minimum (red) is positive exactly in the material (shaded).](figures/12b-boundary-evolution/initial_signed_distance.png){#fig-initial-signed-distance}
+
+This is exactly the formula implemented by `initial_signed_distance`: the grid
+nodes are visited in x-fastest order (the $x$ index changes fastest within each
+row), and `min` is taken with `hypot(x-hx,y-hy)-hr`, the Euclidean distance to
+each hole center minus its radius. `OpenLSTO.LevelSet` (TopOpt's translation of
+the OpenLSTO C++ level-set code) stores the same field in its own x-fastest node
+numbering. When the problem grid has cell sizes
+$(s_x,s_y)$, the physical coordinates are $(i_x s_x, i_y s_y)$ and the formula
+is evaluated on the physical coordinates. The problem-aware overload
+`initial_signed_distance(problem, holes)` reads `nels` and `sizes` from the
+problem's `RectilinearGrid`, avoiding any mismatch between the signed-distance
+field and the FE mesh.
+
+### Grid ordering and permutation to Ferrite cells
+
+The level-set grid has $(n_x+1)(n_y+1)$ nodes and $n_x n_y$ cells, where $n_x$
+and $n_y$ are the numbers of cells in the $x$ and $y$ directions. Level-set
+node/cell ordering is x-fastest: $\mathrm{index}(i_x,i_y) = i_y(n_x+1)+i_x+1, \qquad \mathrm{cell}(i_x,i_y)=i_y n_x+i_x+1$. Ferrite uses its own cell and node order. For every Ferrite cell $c$, its
+geometric center (centroid) $(c_x,c_y)$ is converted to integer level-set
+coordinates
+
+$$
+i_x = \operatorname{round}(c_x/s_x - \tfrac12), \qquad i_y = \operatorname{round}(c_y/s_y - \tfrac12),
+$$
+
+and the permutation array entry for that Ferrite cell stores the corresponding
+level-set cell index $i_y n_x+i_x+1$. The implementation checks that the mapped
+indices are in range, unique, and one-to-one, and throws if any check fails.
+`to_ferrite_cells(problem, v)` returns `v[perm]`, mapping a vector from
+level-set cell order to Ferrite cell order, and `to_level_set_cells(problem, v)`
+performs the inverse mapping. The `SignedDistanceDensityMap` applies the same
+permutation inside its area-fraction map, so its outputs are always in Ferrite
+cell order.
+
+In practice the permutation is currently trivial for 2D problems: a
+`RectilinearGrid`, the only grid type the drivers accept, numbers its Ferrite
+cells x-fastest as well. Running `level_set_cell_permutation` on a $3\times2$
+grid gives `[1, 2, 3, 4, 5, 6]` (Ferrite cell 1 has centroid $(0.5,0.5)$, cell
+2 $(1.5,0.5)$, cell 4 $(0.5,1.5)$), and on the $40\times20$ cantilever it is
+the identity as well. The mapping is therefore a safeguard: it keeps the code
+correct if the grid generator ever changes its numbering, and it turns a
+silent mismatch into an error. Code that bypasses it (for example by reshaping
+a Ferrite-ordered vector by hand) should not rely on this coincidence.
+
+### Marching squares: boundary points and element area fractions
+
+The zero contour of the piecewise-linear nodal field is extracted cell by cell
+with marching squares (the 2D version of marching cubes
+[@LorensenCline1987]), which connect the zero crossings on cell edges with
+straight segments. For a cell with nodal values $\phi_a$ and an edge
+connecting nodes $a$ and $b$ whose signs differ, the level set varies linearly
+along the edge: $\phi(s) = (1-s)\phi_a + s\phi_b = 0 \quad\Longrightarrow\quad s = \frac{\phi_a}{\phi_a-\phi_b}$. The cut point is $x_\Gamma = (1-s)x_a + s x_b = x_a + \frac{\phi_a}{\phi_a-\phi_b}(x_b-x_a)$, which is exactly the interpolation `d = sd[n1]/(sd[n1]-sd[n2])` in
+`discretise!`. Nodes with $|\phi|<10^{-6}$ are flagged as boundary nodes,
+nodes with $\phi<0$ as outside, and nodes with $\phi>0$ as inside. A cell with
+no outside nodes is fully inside ($\alpha_e=1$); a cell with no inside nodes
+is fully outside ($\alpha_e=0$); a cell with both is cut and produces one or
+two boundary segments.
+
+For the four-edge cut case (a saddle, where two opposite corners are inside and
+the other two outside), the two possible pairings are selected using the
+cell-center sign estimate
+
+$$
+\sum_{a=1}^4 \phi_a
+\;\begin{cases}
+>0 & \text{center is solid},\\
+<0 & \text{center is void}.
+\end{cases}
+$$
+
+(The bilinear interpolant of the four nodal values has a hyperbola as its
+zero set in a saddle cell; marching squares replaces it by two straight
+segments, and the centre value $\frac14\sum_a\phi_a$, which is the bilinear
+value at the cell centre, only decides which pair of edges to connect.
+The chords cut off a little more or less area than the hyperbola; in cells
+where the contour is smooth on the scale of $h$ this error is $O(h^2)$ per
+unit boundary length, which is the second-order convergence of the disk area
+in [Foundations](12-levelset.qmd), but in a genuine saddle the two chords and
+the hyperbola can differ by a sizeable fraction of the cell.)
+
+*Before looking at @fig-marching-squares-cases, predict:* in the saddle
+with corner values $(+1,-1,+1,-1.5)$, is the centre solid or void, and how
+many solid pieces does the cell contain?
+
+![The marching-squares lookup (computed). Top: the 16 sign cases; the case number is $\sum_k2^k[\phi_k>0]$ with corners numbered counter-clockwise from the bottom-left; 14 cases have zero or one chord, and cases 5 and 10 are saddles. Bottom: one saddle cell resolved three ways. With corner values $(+1,-1,+1,-1.5)$ the centre sum is $-0.5$, so the centre is void and two solid corners are cut off ($\alpha_e=0.200$); with corner values $(+1.5,-1,+1,-1)$ the centre sum is $+0.5$, and the solid centre joins the solid corners ($\alpha_e=0.800$), a change of topology inside one cell. The purple curve is the true bilinear zero set (a hyperbola), whose exact area fraction is 0.331 for the first cell. The four-triangle clipping used by hole nucleation gives 0.400 for the same nodal values.](figures/12b-boundary-evolution/marching_squares_cases.png){#fig-marching-squares-cases}
+
+Numbering the four cell nodes cyclically, if the first node is inside and the
+sum is positive, or the first node is outside and the sum is negative, the code
+pairs boundary points as $(1,2)$ and $(3,4)$; otherwise it pairs $(1,4)$ and
+$(2,3)$. The diagonal boundary corner cases with a zero contour through a grid
+corner are handled by a dedicated diagonal formula before the WENO gradient
+described below is used.
+
+Coincident boundary points on shared element edges are merged if their
+coordinates differ by less than $10^{-6}$. Each segment stores its two
+endpoints and its length $\ell_s = \sqrt{(x_1-x_2)^2+(y_1-y_2)^2}$. Each endpoint receives half of each incident segment length. For a boundary
+point $i$, its tributary length is therefore $L_i = \frac12\sum_{s\ni i}\ell_s$. This is the discrete line-integral weight used in the boundary integrals: for
+a piecewise-linear boundary, $\sum_i L_i = \ell(\Gamma)$ and
+$\int_\Gamma g\,ds \approx \sum_i g_i L_i$. The total material area is the
+sum over cells of $\alpha_e|D_e|$.
+
+The material area of a cut cell is computed geometrically. The cell polygon is
+formed by its inside vertices and the cut points on its edges; for a
+quadrilateral with vertices ordered around the cell center $(x_i,y_i)$, the
+shoelace formula (the standard polygon-area formula) gives $A = \frac12\left|\sum_{i=1}^m (x_i y_{i+1}-x_{i+1}y_i)\right|, \qquad x_{m+1}=x_1,\; y_{m+1}=y_1$. If the cell is marked as center-outside (its center is on the void side), the solid fraction is $1-A/|D_e|$;
+otherwise it is $A/|D_e|$. The code sorts polygon vertices by polar angle
+around the cell center and removes duplicate coordinates. The fitted cut-cell
+area is used directly. For a polygon whose vertices are cell corners and edge
+points, the shoelace area cannot exceed the cell area, so the fraction stays
+in $[0,1]$ in exact arithmetic; clamping to $[0,1]$ appears only in the
+separate `hole_cut_area` routine used during hole nucleation, which guards
+against round-off in its own triangle construction. Fully inside
+and outside cells have fractions $1$ and $0$.
+
+![Marching squares (schematic on a small nodal grid): piecewise-linear zero crossings give boundary points and segments; cell shading is the solid area fraction $\alpha_e$, and the highlighted point $j$ has tributary length $L_j=\tfrac12(\ell_1+\ell_2)$.](figures/12b-boundary-evolution/marching_squares_boundary.png){#fig-marching-squares}
+
+```{=html}
+<div class="topopt-widget" data-widget="tributary"><em>Interactive widget (needs JavaScript in the online book): drag the nine nodal values of φ to see the cut points, boundary segments, tributary lengths L_j and cell area fractions α_e update, including saddle cells.</em></div>
+```
+
+
+### Boundary sensitivity mapping variants
+
+The shared boundary drivers accept
+`sensitivity_mapping=:gauss_least_squares` (default) or
+`sensitivity_mapping=:local_perturbation`. This keyword selects how
+element-level sensitivities are converted into boundary motion:
+`:gauss_least_squares` fits a smooth field sampled at Gauss (quadrature)
+points, the continuous-style OpenLSTO mapping, while `:local_perturbation`
+perturbs the level-set field locally and applies the chain rule to discrete
+element sensitivities, the ParaLeSTO discrete-adjoint mapping. For stress,
+`stress_aggregation=:element_average` (default) selects the OpenLSTO
+element-average p-norm and `stress_aggregation=:gauss_point` selects the
+Gauss-point p-norm of the Jauregui/ParaLeSTO formulation [@Jauregui2026]. Here
+stress is measured by the von Mises equivalent stress (a scalar combination of
+the stress components that indicates how close the material is to yielding),
+and the p-norm combines many local stress values into one smooth scalar
+objective that approximates the maximum stress. The two options are
+independent, so the full ParaLeSTO variant uses
+`sensitivity_mapping=:local_perturbation` together with
+`stress_aggregation=:gauss_point`.
+
+![Two boundary-sensitivity mappings (schematic): OpenLSTO fits Gauss-point fields to a boundary point within radius $r$ by weighted least squares (left), while ParaLeSTO maps exact element sensitivities through a local perturbation of nodal $\phi$ within a 1.5-cell support (right).](figures/12b-boundary-evolution/sensitivity_mapping_variants.png){#fig-sensitivity-mapping-variants}
+
+#### OpenLSTO variant: weighted least squares
+
+The FE sensitivity is known at element Gauss points, while the boundary
+velocity is needed at the contour points. The OpenLSTO boundary implementation
+fits a local quadratic polynomial to the Gauss-point sensitivity field. Let a
+boundary point have coordinates $(p_x,p_y)$ and let nearby Gauss points have
+offset $(\xi,\eta)=(x_q-p_x,y_q-p_y)$. The fit basis is
+
+$$
+r(\xi,\eta) =
+\begin{pmatrix}
+1 & \xi & \eta & \xi\eta & \xi^2 & \eta^2
+\end{pmatrix}^\top,
+\qquad
+p(\xi,\eta) = c^\top r(\xi,\eta).
+$$
+
+The coefficients $c$ minimize
+
+$$
+\Phi(c) = \sum_q w_q^2\big(p(\xi_q,\eta_q)-g_q\big)^2,
+\qquad
+w_q = \frac{\alpha_{e(q)}}{\sqrt{\xi_q^2+\eta_q^2}},
+$$
+
+where $g_q$ is the sensitivity value stored at Gauss point $q$ and the sum runs
+over Gauss points within radius $r=2$ of the boundary point. Because the
+quadratic field is linear in $c$, setting the derivatives of $\Phi$ to zero
+(the stationarity condition $\partial\Phi/\partial c=0$) gives a small linear
+system, the normal equations $M c = b, \qquad M = \sum_q w_q^2\,r_q r_q^\top, \qquad b = \sum_q w_q^2\,g_q r_q$. The boundary value is $p(0,0)=c_1=(M^{-1}b)_1$. The factor
+$w_q^2=\alpha_{e(q)}^2/d_q^2$ downweights far points and void elements; only
+points with $d_q<r$ contribute, and fewer than ten contributing points returns
+zero. This last rule is a silent failure mode: a boundary point on a thin
+member, or near the edge of the domain where few material Gauss points lie
+within the radius, receives a zero sensitivity and therefore no velocity from
+the objective, so that part of the boundary moves only with the volume term.
+If thin members stop evolving, this is a likely cause. For stress, two right-hand sides are used in the same matrix solve
+(component 1 and component 2), then combined with the p-norm formula described
+below. The matrix $M$ is 6-by-6 and is solved by standard Gaussian elimination
+with pivoting (row swaps for numerical stability); a zero, NaN, or infinite
+pivot is a fatal error.
+
+The inverse-distance weight is singular when a Gauss point coincides with
+the boundary point ($d_q=0$ gives $w_q=\infty$). The implementation has no
+special guard for this case; it relies on the coincidence being a
+measure-zero event, and if it does happen, the infinite weight produces a NaN
+pivot and the fatal error above. Inverse distance (rather than, say, a
+Gaussian kernel) is inherited from OpenLSTO. It makes the fit interpolate the
+nearest samples strongly, which favors locality at the price of this
+singularity.
+
+#### Compliance and stress boundary sensitivities in the OpenLSTO variant
+
+For compliance, the Gauss-point field is the stored strain-energy field
+$g_{c,e}(x_q) = -\alpha_e\,\varepsilon(u):C_0:\varepsilon(u)$, where
+$\varepsilon(u):C_0:\varepsilon(u)$ is twice the local strain-energy density,
+and the least-squares fit returns
+$b_c(x_\Gamma)\le0$. The driver stores the objective boundary sensitivity
+$s_1=-b_c\ge0$. Because $dJ_c/dt=\int_\Gamma g_\alpha V_n\,ds$ with
+$g_\alpha<0$, the signs work out as in this table:
+
+| motion of the boundary | outward speed $V_n$ | driver's inward speed $v=-V_n$ | material | compliance $J_c$ |
+|---|---|---|---|---|
+| outward (into the void) | $>0$ | $<0$ | added | decreases at rate $\approx s_1V_n$ per unit length |
+| inward (into the solid) | $<0$ | $>0$ | removed | increases |
+
+So a large positive $s_1$ marks a boundary point where adding material pays
+most; the velocity law below moves such points outward (negative $v$) and
+points with small $s_1$ inward, with the volume term deciding the balance.
+
+For stress, the two Gauss-point component fields are
+
+$$
+g_{1,e}(x_q) = \alpha_e\,s_e(x_q),
+\qquad
+g_{2,e}(x_q) = \alpha_e\,\varepsilon(u(x_q)):C_0:\varepsilon(u_{\mathrm{adj}}(x_q)),
+$$
+
+where $s_e(x_q)$ is the von Mises stress at Gauss point $x_q$, and
+$u_{\mathrm{adj}}$ is the displacement of an adjoint linear solve,
+$K u_{\mathrm{adj}}=f_{\mathrm{adj}}$, with the adjoint right-hand side
+$f_{\mathrm{adj}}=-p\sum_e T_{\mathrm{vm},e}^{p-2}\lambda_e$ (an adjoint load,
+sometimes called a pseudoload). Here
+$B_{\mathrm{int},e}=\sum_q B_{e,q}\det J_q$ is the integrated
+strain-displacement matrix (the shared code absorbs the Voigt ordering into
+$M_{\mathrm{int},e}=P B_{\mathrm{int},e}$, where $P$ is the permutation matrix
+that puts stress components into Voigt order);
+$T_{\mathrm{vm},e}$ is the **element-average** von Mises stress computed from
+$C_0M_{\mathrm{int},e}u_e$, and $\lambda_e=M_{\mathrm{int},e}^{\mathsf T}C_0^{\mathsf T}V_{\mathrm{vm}}C_0M_{\mathrm{int},e}u_e$
+where $V_{\mathrm{vm}}$ is the fixed matrix encoding the quadratic formula for
+squared von Mises stress in [Stress Constraints](07-stress.qmd). Thus the pseudoload uses
+the element-average stress $T_{\mathrm{vm},e}$, not the Gauss-point field
+$s_e(x_q)$; the Gauss-point values are used later for the stored boundary
+fields. The least-squares fits give $b_1(x_\Gamma)$ and $b_2(x_\Gamma)$, and
+the boundary stress sensitivity is
+
+$$
+\boxed{
+b_\sigma(x_\Gamma)
+= J_\sigma^{1-p}\,\frac{b_1(x_\Gamma)^p+b_2(x_\Gamma)}{p}.
+}
+$$
+
+This is the M2DO/OpenLSTO boundary stress-sensitivity formula implemented by
+`compute_boundary_sensitivity` with `indicator=1`. It combines the explicit von
+Mises weight contribution and the adjoint stress/strain contribution at the
+boundary point using the stored-field normalization
+$g_{1,e}=\alpha_es_e$, $g_{2,e}=\alpha_e\varepsilon(u):C_0:
+\varepsilon(u_{\mathrm{adj}})$, which carries an $\alpha_e/p$ normalization
+relative to the pointwise integrand in the shape derivative. Note that the
+formula fits first and raises to a power afterwards: $b_1$ is the
+least-squares fit of $\alpha_es_e$, and $b_1^p$ is *not* the fit of
+$(\alpha s)^p$. The formula is therefore a heuristic recovery of the
+continuous p-norm shape derivative
+$J_\sigma^{1-p}\bigl(s^p/p+\varepsilon(u):C_0:\varepsilon(u_{\mathrm{adj}})\bigr)\big|_\Gamma$,
+up to the stored-field normalization, not an exact discretization of it; the two
+aggregation paths should therefore be compared through their stored-field
+conventions. The shared analyzer computes the same two fields from TopOpt's
+shared FEA solution, and the shared and OpenLSTO-translation drivers agree
+numerically up to floating-point summation order and solver tolerance, not
+bitwise.
+
+#### ParaLeSTO variant: discrete adjoint and local perturbation
+
+The ParaLeSTO variant (selected with
+`sensitivity_mapping=:local_perturbation`) follows the discrete-adjoint
+shape-sensitivity construction of @Kambampati2021 and
+@Jauregui2026 [Sec. 3.2.1]. Here *discrete adjoint* means differentiating the
+discretized finite-element equations: the effect of the displacement is
+accounted for by one adjoint linear solve rather than by sampling a continuous
+sensitivity field. The shared analyzer first differentiates the discrete
+objective with respect to the element area fractions, giving
+$g_e=\partial J/\partial\alpha_e$ exactly for the shared FE discretization.
+For compliance $g_e=-u_e^\top K_e^0u_e$. For the Gauss-point p-norm stress
+defined below, $g_e$ includes both the explicit density-weight derivative and
+the stress adjoint through the discrete equilibrium. The boundary map then
+perturbs the level set locally around each boundary point $j$ instead of
+fitting Gauss-point fields.
+
+With the chapter's positive-inside convention, the driver uses the inward
+velocity $v=-V_n$ (`boundary.points[i].velocity`); a positive inward velocity
+shrinks the structure. The localized nodal perturbation is
+
+$$
+\phi_i^{(\mathrm{pert})}
+= \phi_i - \delta\max\!\left(0,\;1.5-r_{ij}\right),
+\qquad
+r_{ij}=\|x_i-x_{\Gamma,j}\|,
+$$
+
+within a $1.5$-cell support around boundary point $j$, excluding fixed/support
+nodes; `perturbation` sets $\delta$ (default $0.15$). The affected cell area fractions are recomputed
+with the same geometric area-fraction map (including the small minimum area
+fraction, or floor, used in the compliance or stress solve), and the local
+derivative is
+
+$$
+q_{ej} = \frac{\alpha_e^{(\mathrm{pert})}-\alpha_e}{\delta} \approx \frac{\partial\alpha_e}{\partial\Omega_j}.
+$$
+
+The boundary-point shape and volume sensitivities are then
+
+$$
+s_{J,j}=\sum_e g_e\,q_{ej}, \qquad s_{V,j}=\operatorname{clamp}\!\left(\sum_e q_{ej},-1.5,-0.5\right).
+$$
+
+This is the discrete chain rule
+$dJ/d\Omega_j=\sum_e(\partial J/\partial\alpha_e)
+(\partial\alpha_e/\partial\Omega_j)$ with the local perturbation
+approximation of $\partial\alpha_e/\partial\Omega_j$
+[@Kambampati2021; @Jauregui2026, Eqs. 3.8–3.9]. The objective sensitivity is
+not clamped; the volume sensitivity clamp mirrors ParaLeSTO's implementation.
+The clamp guards against noisy finite-difference estimates at nearly
+tangential or corner cut cells. Its bounds are best read against what the hat
+actually measures: on a smooth boundary the perturbation moves the zero
+contour by about $\delta\max(0,1.5-r)$, and the integral of the hat along a
+straight line through its centre is $\int(1.5-|s|)\,ds=2.25$, so the
+unclamped sum $\sum_e q_{ej}$ is close to $-2$ rather than $-1$. For the
+circular hole of @fig-local-perturbation it lies between $-2.40$ and $-1.92$ at
+all 20 boundary points, so the lower bound $-1.5$ is active at every point and
+$s_{V,j}$ is effectively the constant $-1.5$. ParaLeSTO's clamp is reproduced
+as it is.
+Only cells whose area fraction changes by more than $10^{-3}\delta$ contribute
+to the sums, and the FE problem is not re-solved for each boundary point
+because the element sensitivities already contain the discrete adjoint.
+
+![The local perturbation is a forward difference (computed with NumPy, marching-squares area fractions as in OpenLSTO). An $8\times8$ patch of unit cells is cut by a circular hole of radius $2.6$ ($\phi$ is the signed distance, positive in material). Left: the hat $\delta\max(0,1.5-r)$ is nonzero at six nodes around the boundary point (dot size and color show its value); subtracting it with $\delta=0.15$ moves the discrete boundary inward by at most $0.225$ cells (dashed). Middle: the resulting $q_{ej}=(\alpha_e^{(\mathrm{pert})}-\alpha_e)/\delta$ on the five cut cells that pass the $10^{-3}\delta$ threshold; their sum is $-2.03$. Right: the largest error of $q_{ej}$ against a central difference with step $10^{-5}$, as a function of $\delta$. For large $\delta$ the truncation error falls in proportion to $\delta$; below about $10^{-8}$ round-off grows like $1/\delta$. At the default $\delta=0.15$ the largest error is $0.076$ (10% of the largest $|q_{ej}|$) and the error of the sum is $0.009$: the default trades accuracy for robustness to the kinks of the piecewise-linear area map.](figures/12b-boundary-evolution/local_perturbation.png){#fig-local-perturbation fig-alt="Three panels. Left: a grid with a polygonal circular hole, six orange nodes around a blue boundary point, and a dashed boundary slightly pushed into the material near that point. Middle: five shaded cells along the boundary labelled with values between minus 0.73 and minus 0.16. Right: a log-log V-shaped curve of error against step size, with a minimum near 1e-8 and the default step 0.15 marked near the top right."}
+
+For stress, `stress_aggregation=:gauss_point` defines the p-norm directly at
+the $2\times2$ Gauss points of each 2D cell:
+
+$$
+J_\sigma =
+\left(
+\sum_e\sum_{g=1}^{4}
+w_g\,\det J\,
+\left(\alpha_e^{q}\,\sigma_{\mathrm{vm},eg}\right)^p
+\right)^{1/p}.
+$$
+
+where $w_g$ is the quadrature weight, $\det J$ the Jacobian determinant, and
+$\sigma_{\mathrm{vm},eg}$ the von Mises stress at Gauss point $g$ of element
+$e$. The default weighting is `stress_weight_exponent` $q=1$ and
+`stress_area_threshold` $=0$, which corresponds to the density-dependent
+stress integral in Eq. (3.7) of @Jauregui2026 without a hard cutoff.
+ParaLeSTO's C++ stress relaxation (which makes stress vanish in void material
+so low-density elements do not create spurious stress constraints; see
+[Stress Constraints](07-stress.qmd)) uses `qnorm = 2` as the density-weight
+exponent in $\alpha_e^{q_{\mathrm{norm}}}\sigma^p$; in this chapter's
+convention, where the density weight sits inside the p-th power, that is
+`stress_weight_exponent = 2/p_norm`. By contrast,
+`stress_aggregation=:element_average` retains the OpenLSTO element-average
+stress with $q=1$ and an active cutoff that ignores cells with $\alpha_e\le0.1$.
+
+The two variants also differ in scope, not only in formulas:
+
+- **Transport primitives.** The shared `TopOpt.LevelSet` implementation uses
+  the dense OpenLSTO geometry (storing $\phi$ at every grid node),
+  fast-marching velocity extension, WENO advection, and periodic Eikonal
+  reinitialization for both sensitivity mappings. ParaLeSTO's VDB-LSTO branch
+  uses OpenVDB's sparse volumetric data structure, dual marching cubes (an
+  adaptive variant of the 3D contouring algorithm), fast sweeping (a sparse
+  Eikonal solver), and moving-least-squares velocity extension (local weighted
+  polynomial fitting), and its own update path. TopOpt does not add an OpenVDB
+  dependency, so the ParaLeSTO variant matches the discrete-adjoint sensitivity
+  and stress formulation on the shared dense-grid primitives; it is not a port
+  of the sparse VDB data structure.
+- **Topology changes.** Dynamic hole nucleation is part of the OpenLSTO
+  variant. The ParaLeSTO variant has no dynamic hole-nucleation step and
+  rejects `hole_nucleation=true`; topology changes come from boundary motion
+  and the initial holes.
+- **Velocity subproblem.** Both shared variants use the same single-volume
+  Newton specialization described next. ParaLeSTO's general linearized
+  subproblem with multiple constraints and alternative optimizers is the
+  broader formulation derived below, not a separate solver exposed by these
+  drivers.
+
+The matching API calls are
+
+```julia
+compliance_minimization(
+    problem;
+    sensitivity_mapping=:local_perturbation,
+    perturbation=0.15,
+)
+stress_minimization(
+    problem;
+    sensitivity_mapping=:local_perturbation,
+    stress_aggregation=:gauss_point,
+    perturbation=0.15,
+)
+compliance_minimization_3d(
+    problem;
+    sensitivity_mapping=:local_perturbation,
+    perturbation=0.15,
+)
+```
+
+### Velocity optimization: general subproblem and single-volume specialization
+
+Let boundary point $i$ have tributary length $L_i$, normal displacement
+$\delta_i=V_{n,i}\Delta t$ over a time step $\Delta t$, objective shape
+sensitivity $g_{J,i}$, and constraint shape sensitivities $g_{m,i}$,
+$m=1,\dots,M$. Linearizing the
+objective and constraints about the current boundary gives the general
+boundary-velocity subproblem
+
+$$
+\begin{aligned}
+\min_{\delta}\quad &
+\sum_i L_i\,g_{J,i}\,\delta_i \\
+\text{s.t.}\quad &
+g_m(\Omega)+\sum_i L_i\,g_{m,i}\,\delta_i \le 0,
+\quad m=1,\dots,M,\\
+& \ell_i \le \delta_i \le u_i .
+\end{aligned}
+$$
+
+The box bounds encode the Courant–Friedrichs–Lewy (CFL) step limit
+[@CourantFriedrichsLewy1928] (a
+stability bound on how far the boundary can move in one step) and, where
+needed, the distance to the design-domain boundary. Multiple constraints and
+general bounds are permitted; with only a linear objective, linear
+constraints, and bounds this is a linear program, and the formulation of
+@Jauregui2026 notes that it can be solved with MMA (a gradient-based optimizer
+for structural problems), Ipopt (the interior-point solver described in
+[Optimizers: Interior-Point Methods (Ipopt)](05c-ipopt.qmd)), the simplex
+method for linear programs, or other numerical optimizers. The
+resulting normal velocities are then extended to the grid and used in
+Hamilton–Jacobi transport.
+
+The shared boundary drivers do not solve this general subproblem for either
+sensitivity mapping. They implement a particular specialization for a single
+volume target. Let $s_{J,i}$ be the objective sensitivity in the driver's
+descending sign convention (positive $s_{J,i}$ increases the objective) and
+let the volume sensitivity be $s_{V,i}=-1$ for the least-squares mapping or
+the locally perturbed value from the previous subsection for the
+local-perturbation mapping. The specialization uses the regularized linearized
+velocity law $z_i = \lambda_f\,s_{1,i} + \lambda_g\,s_{2,i}, \qquad v_i = -\min(z_i,\,d_{\mathrm{dom},i})$, where $s_{1,i}$ is the normalized objective sensitivity,
+$s_{2,i}=s_{V,i}$ ($-1$ for the weighted least-squares mapping and the clamped
+local-perturbation value for the local-perturbation mapping),
+$\lambda_g$ is the move limit (`lambda_g = moveLimit` for compliance and
+`reduced_move_limit` for the L-beam stress problem), and $d_{\mathrm{dom},i}$
+is the signed distance from the point to the domain boundary. This pointwise
+form treats one scalar volume multiplier and applies the clamps directly; it
+is a particular specialization of the general linearized subproblem above,
+not the general subproblem itself. The corresponding L-beam stress
+implementation replaces the domain clamp by box bounds:
+
+$$
+z_i = \operatorname{clamp}(\lambda_g s_{2,i}+\lambda_f s_{1,i},
+                         \text{lower}_i,\text{upper}_i),
+\qquad
+v_i = -z_i.
+$$
+
+**What the two scalars mean.** It is tempting to call $\lambda_f$ "the volume
+multiplier", and the code's comments do. But look at where it appears: it
+multiplies the *objective* sensitivity $s_1$, while $\lambda_g$ multiplies
+the volume sensitivity. Compare with the trust-region law
+$V_n=-\tau(G+\lambda)$ derived in
+[Connections, Limits, and Special Cases](12d-connections.qmd), where $\tau$ is
+a step size and $\lambda$ is the true volume multiplier. With $s_1=-G$ and
+$s_2=-1$, the driver's law is $V_n=-\lambda_f\,(G+\lambda_g/\lambda_f)$. So
+
+- $\lambda_f$ plays the role of the **step size** $\tau$, and
+- $\lambda_g/\lambda_f$ plays the role of the **volume multiplier** $\lambda$.
+
+Because $\lambda_g$ is fixed to the move limit, the root solve below, which
+adjusts only $\lambda_f$, moves the step size and the effective multiplier
+together along a one-parameter family until the predicted area meets the
+target. In this book we keep the code's names, but read $\lambda_f$ as "step
+size / inverse multiplier", not as a multiplier. That update is derived by linearizing the area
+change. Before the solve, the target material area is set
+to
+
+$$
+A_{\mathrm{target}}
+= \max\left(
+A_{\max} A_{\mathrm{mesh}},\;
+A_\Gamma + \sum_i L_i\,\theta\,(-\lambda_g)
+\right),
+$$
+
+where $A_\Gamma$ is the current area, $A_{\max}$ is the requested volume
+fraction, $A_{\mathrm{mesh}}$ is the total area of the design domain, and
+$\theta=0.5$ in the compliance driver and $\theta=0.25$ in the stress driver.
+The second term prevents a single update from shrinking the area by more than
+a fraction of the move limit; the maximum enforces the target volume fraction
+when it is lower than that step-limited area.
+
+Given a trial value $\lambda$ for $\lambda_f$, the predicted area after the
+update is $A(\lambda) = A_\Gamma + \sum_i L_i\,c_i(\lambda)$, with
+$c_i(\lambda)=\min(d_{\mathrm{dom},i},\lambda_g s_{2,i}+\lambda s_{1,i})$
+for the unbounded compliance case and
+$c_i(\lambda)=\operatorname{clamp}(\lambda_g s_{2,i}+\lambda s_{1,i},
+\text{lower}_i,\text{upper}_i)$ for the bounded stress case. The Newton
+iteration (a scalar root-finding update using the function value and its slope)
+solves $A(\lambda)-A_{\mathrm{target}}=0$:
+
+$$
+\lambda^{(k+1)}
+= \lambda^{(k)}
+- \frac{A(\lambda^{(k)})-A_{\mathrm{target}}}
+       {A'(\lambda^{(k)})},
+\qquad
+A'(\lambda)\approx
+\frac{A(\lambda+\delta_\lambda)-A(\lambda-\delta_\lambda)}
+     {2\delta_\lambda},
+$$
+
+with $\lambda^{(0)}=0$ and $\delta_\lambda=0.1$. The compliance driver allows
+50 iterations, terminates when the absolute area residual
+$|A(\lambda)-A_{\mathrm{target}}|<10^{-3}$, and throws on non-convergence or a
+NaN or infinite slope. The L-beam stress driver allows 250 iterations, terminates
+when the mesh-area-normalized residual
+$|A(\lambda)-A_{\mathrm{target}}|/A_{\mathrm{mesh}}<10^{-3}$ holds on two
+consecutive iterations, and detects the saturated case in which every boundary
+point is clamped at its box bound; that saturated response has zero area slope
+and is accepted after the check that all points are actually clamped. The resulting velocities are
+then scaled if their maximum magnitude exceeds the move limit:
+
+$$
+v_i \leftarrow v_i\,\frac{\text{move limit}}{\max_j |v_j|} \quad\text{if}\quad \max_j|v_j|>\text{move limit}.
+$$
+
+This scaling is the discrete CFL/move-limit condition. With grid spacing
+$h=1$ and `timeStep=1.0`, the interface moves by at most one move-limit
+fraction of a cell per iteration. In a general CFL formulation for
+$\phi_t+v|\nabla\phi|=0$, the explicit scheme requires
+$\Delta t \le C h / \max|v|$, where $C$ is a dimensionless safety factor
+(typically of order one); here the velocity rescaling enforces that condition
+and the periodic reinitialization removes accumulated distance drift.
+
+![Scalar velocity update (illustrative data): the predicted area $A(\lambda)$ meets the target $A_{\mathrm{target}}$ at $\lambda_f$ by a Newton step (left), and pointwise velocities are clipped by move limits and domain bounds before CFL rescaling (right).](figures/12b-boundary-evolution/velocity_newton_clamp.png){#fig-velocity-newton-clamp}
+
+Because $A(\lambda)$ is piecewise linear and saturates once every point is
+clamped, Newton's method can fail even though $A$ is monotone.
+@fig-newton-iterates runs the driver's update rule on synthetic data.
+
+![Newton iterates of the scalar area equation (synthetic data for 30 boundary points; the update rule is the driver's: central-difference slope with $\delta_\lambda=0.1$ from $\lambda^{(0)}=0$). Left: a reachable target converges in 4 steps to $\lambda=1.761$. Right: a target above the saturated area makes each step overshoot onto flatter pieces, and iterate 4 ($\lambda=7.52$) lands where every point is clamped and the slope is exactly zero. The compliance driver throws an error at that point; the stress driver checks that all points are clamped and accepts the saturated velocities.](figures/12b-boundary-evolution/newton_iterates.png){#fig-newton-iterates}
+
+### Hamilton–Jacobi WENO update
+
+Why upwind? A one-dimensional experiment shows the issue
+(@fig-upwind-cfl). Transporting a level-set profile with central differences
+and forward Euler time steps is unstable at any step size: oscillations grow
+until they dominate. Taking the difference from the side the motion comes
+from (upwind) is stable as long as the front moves at most one cell per step,
+$\text{CFL}=|v|\Delta t/h\le1$, and becomes unstable beyond it. First-order
+upwinding also smears kinks (numerical diffusion, visible at CFL 0.5), which
+is what the higher-order WENO reconstruction below reduces. These are
+standard results for transport equations [@LeVeque2002]; the figure shows them
+on the book's own 1D example.
+
+![Transport of a signed-distance-like profile by $\phi_t+\phi_x=0$ on 100 cells (computed). Left: central differences blow up, while upwind differences at CFL 0.5 are stable but smooth the kinks. Right: upwind differences at CFL 0.5, 1, and 1.5; CFL 1 reproduces the exact shift in 1D and CFL 1.5 is unstable (shown after 7 steps).](figures/12b-boundary-evolution/upwind_cfl.png){#fig-upwind-cfl}
+
+The level-set field is advanced by the first-order Hamilton–Jacobi equation
+$\phi_t + v\,|\nabla\phi|=0$ (first-order meaning that only first derivatives of
+$\phi$ appear). Let $D_x^-\phi$ and $D_x^+\phi$ be backward and forward
+one-sided approximations of $\partial_x\phi$ (using nodes on one side or the
+other of node $i$), and similarly for $y$. An upwind scheme takes derivatives
+from the side from which the interface motion arrives, rather than from the
+downstream side. The Godunov upwind approximation of $|\nabla\phi|$ for a
+speed $v$ with sign $\operatorname{sgn}(v)$ is obtained by taking positive
+derivatives from the upwind side and negative derivatives from the downwind
+side:
+
+$$
+|\nabla\phi| \approx
+\sqrt{
+\max(D_x^-\phi,0)^2 + \min(D_x^+\phi,0)^2
++ \max(D_y^-\phi,0)^2 + \min(D_y^+\phi,0)^2
+}
+$$
+
+for $v>0$ (with the signs reversed for $v<0$). Written out for $v<0$ (the front moves the other way, so the roles of
+the two sides swap):
+
+$$
+|\nabla\phi| \approx
+\sqrt{
+\min(D_x^-\phi,0)^2 + \max(D_x^+\phi,0)^2
++ \min(D_y^-\phi,0)^2 + \max(D_y^+\phi,0)^2
+}.
+$$
+
+The implementation evaluates the same two formulas, choosing one or the other
+by the sign of $v$ at each node.
+
+Each one-sided derivative is the fifth-order Hamilton–Jacobi weighted
+essentially non-oscillatory (WENO) reconstruction, which combines several
+candidate polynomial interpolations with data-dependent weights so that
+oscillations near sharp changes in $\phi$ are suppressed. For five consecutive
+differences (these $v_k$ are auxiliary differences, not velocities)
+
+$$
+v_1=\phi_{i+3}-\phi_{i+2},\quad
+v_2=\phi_{i+2}-\phi_{i+1},\quad
+v_3=\phi_{i+1}-\phi_i,\quad
+v_4=\phi_i-\phi_{i-1},\quad
+v_5=\phi_{i-1}-\phi_{i-2},
+$$
+
+the smoothness indicators are
+
+$$
+\begin{aligned}
+S_1 &= \frac{13}{12}(v_1-2v_2+v_3)^2
+      +\frac14(v_1-4v_2+3v_3)^2,\\
+S_2 &= \frac{13}{12}(v_2-2v_3+v_4)^2
+      +\frac14(v_2-v_4)^2,\\
+S_3 &= \frac{13}{12}(v_3-2v_4+v_5)^2
+      +\frac14(3v_3-4v_4+v_5)^2.
+\end{aligned}
+$$
+
+The WENO weights are
+
+$$
+\alpha_1=\frac{0.1}{(S_1+\varepsilon)^2},\quad
+\alpha_2=\frac{0.6}{(S_2+\varepsilon)^2},\quad
+\alpha_3=\frac{0.3}{(S_3+\varepsilon)^2},\quad
+w_j=\frac{\alpha_j}{\alpha_1+\alpha_2+\alpha_3},
+$$
+
+with $\varepsilon=10^{-6}$, and the reconstructed derivative is $D\phi = \frac{ w_1(2v_1-7v_2+11v_3) +w_2(5v_3-v_2+2v_4) +w_3(2v_3+5v_4-v_5) }{6}$. The three linear stencils (the small sets of neighboring nodes
+used by each candidate formula) are third-order accurate, and their weighted
+combination is fifth-order accurate *in smooth regions* (where the weights
+approach the optimal linear weights $0.1$, $0.6$, $0.3$). @JiangPeng2000
+recommend scaling $\varepsilon$ with the data, roughly
+$10^{-6}\max_k v_k^2$. A fixed $\varepsilon=10^{-6}$ works for a unit grid with
+$\phi$ of order the grid spacing, but behaves differently if $\phi$ is
+rescaled. The smoothness
+indicators suppress oscillatory contributions when the stencil crosses a
+curvature change or a topological feature; this is the Hamilton–Jacobi WENO
+reconstruction of @JiangPeng2000 in the level-set framework of
+@OsherSethian1988 and @OsherFedkiw2003. Near boundaries the stencil is
+mirrored or repeated so that five samples are always available; the corner
+cases where the zero contour passes diagonally through a grid corner use the
+direct diagonal expression `|φ - φ_opposite|√2` before WENO is applied; this
+reproduces the upstream OpenLSTO corner convention verbatim. This is very
+likely an upstream bug rather than a deliberate convention: a unit-grid
+diagonal difference would normally *divide* by $\sqrt2$, so multiplying by it
+makes $|\nabla\phi|$, and hence the local boundary speed, too large by a factor
+of 2 at these corner nodes. It only affects the rare nodes where the zero
+contour passes diagonally through a grid corner, and it is kept so that the
+port matches OpenLSTO's results, but treat it as a known discrepancy. The
+explicit update is $\phi_i \leftarrow \phi_i - \Delta t\,\,|\nabla\phi|_i\,v_i$, followed by the domain-boundary clamp that keeps domain nodes from becoming
+positive when they are constrained to the boundary. If a mine node (a
+warning-marker node near the edge of the narrow band) has $|\phi|<1$ after the
+update, the field is reinitialized immediately. Otherwise the compliance driver triggers a
+scheduled reinitialization when its counter reaches 20, while the stress
+driver's counter triggers it on each non-automatic update after the first;
+an automatic reinitialization resets the counter.
+
+::: {#fig-weno-upwind-stencil}
+![](figures/12b-boundary-evolution/weno_upwind_stencil.png){fig-alt="Four panels: five differences on a stencil, three candidate third-order stencils, smoothness weights for smooth and kinked data, and the Godunov upwind selection."}
+
+**Hamilton–Jacobi WENO reconstruction.** The panels show five differences, three candidate stencils, adaptive smoothness weights, and the Godunov upwind derivative (schematic). When a kink enters a stencil, its smoothness indicator grows and its weight collapses, so the derivative is taken from the smooth side.
+:::
+
+
+```{=html}
+<div class="topopt-widget" data-widget="weno"><em>Interactive widget (needs JavaScript in the online book): drag six samples of φ to see the five differences, the smoothness indicators, the nonlinear weights against the linear weights 0.1, 0.6, 0.3, and the reconstructed derivative.</em></div>
+```
+
+### Velocity extension and fast marching
+
+The boundary velocity is defined on the interface, but the Hamilton–Jacobi
+update needs a velocity at every grid node in the narrow band (the layer of
+nodes near the interface). The method first maps boundary velocities to nodes
+by inverse-squared-distance weighting. For a
+boundary point $b$ with velocity $v_b$ and nearby node $i$, $v_i = \frac{\sum_{b\in \mathcal{N}(i)} v_b/r_{ib}^2} {\sum_{b\in \mathcal{N}(i)} 1/r_{ib}^2}$, where $r_{ib}$ is the distance from node $i$ to boundary point $b$; an exact
+coincidence $r_{ib}^2<10^{-6}$ sets $v_i=v_b$ directly. The fast-marching
+method (FMM), a front-propagation algorithm that accepts nodes outward from the
+interface in order of increasing distance, follows @Sethian1996 and
+@AdalsteinssonSethian1995; the velocity extension along normals is the approach
+of @AdalsteinssonSethian1999. The FMM then extends this nodal velocity along
+normals by solving the stationary advection equation
+$\nabla v \cdot \nabla \phi = 0$, or equivalently keeps $v$ constant along the
+characteristic curves (curves that cross the level sets at right angles). In
+the fast-marching sweep, a newly accepted node receives the velocity of its
+closest already accepted (frozen) neighbor along the x- and y-directions,
+weighted by the distance differences: $v_i = \frac{\Delta x_i\,v_{i-x}+\Delta y_i\,v_{i-y}} {\Delta x_i+\Delta y_i}$. This is the discrete characteristic interpolation used by
+`finalise_velocity!`. It requires at least one frozen neighbor with nonzero
+distance difference; a zero denominator is a fatal error.
+
+Why insist on extending *along normals*? If $v$ is constant along each normal
+line, then $\nabla v\cdot\nabla\phi=0$ and, for a signed distance,
+$|\nabla(\phi+\Delta t\,v)|^2=1+\Delta t^2|\nabla v|^2$: the update keeps
+$|\nabla\phi|=1$ to first order. Any other extension varies $v$ along the
+normal and changes $|\nabla\phi|$ at first order (@fig-velocity-extension).
+
+![Velocity extension (computed). A boundary speed $V(\theta)=\cos3\theta+0.4\sin\theta$ on a circle of radius 5 is extended into a band of half-width 2.5 in two ways. Left: constant along the normals (dashed rays). Middle: inverse-squared-distance averaging of boundary samples within radius 3. Right: the speed along one normal line; the second extension varies along the normal. After one transport step of $\phi+\Delta t\,V|\nabla\phi|$, the deviation $\max||\nabla\phi|-1|$ (for $3<r<7$) is 0.0059 for $\Delta t=0.1$ and 0.0013 for $\Delta t=0.05$ with extension along normals (second order in $\Delta t$), against 0.0334 and 0.0167 with distance smoothing (first order). Extension along normals keeps the signed-distance property, so reinitialization is needed far less often.](figures/12b-boundary-evolution/velocity_extension.png){#fig-velocity-extension}
+
+The fast-marching method also solves the Eikonal reinitialization problem
+$|\nabla d| = 1, \qquad d=0 \text{ on } \Gamma$, which restores $d$ to a signed
+distance with the same sign as $\phi$. It maintains three node sets: frozen
+(accepted) nodes, trial nodes in a priority queue (a sorted list that returns
+the smallest tentative distance first) keyed by $|d|$, and unvisited nodes.
+For each direction (x and y), the second-order upwind approximation uses the
+nearest frozen neighbor and, when available, the next frozen neighbor in the
+same direction. If $a$ is the nearest distance and $b$
+the next, the second-order one-sided derivative is $D^- d \approx \frac{3d - 4a + b}{2h}$, and setting this equal to the upwind slope gives the quadratic equation. With
+$h=1$, define
+
+$$
+\tau = \frac{4a-b}{3}, \qquad (D^-d)^2 \approx \frac94(d-\tau)^2 = \left(\frac{3d-3\tau}{2}\right)^2.
+$$
+
+Summing the squares over active directions gives $\sum_{\text{active dir.}} \frac94(d-\tau_k)^2 = 1$, which is assembled as the quadratic
+
+$$
+a_q d^2 + b_q d + c_q = 0,
+\quad
+a_q=\frac94 N_{\mathrm{dir}},
+\quad
+b_q=-\frac{9}{2}\sum_k \tau_k,
+\quad
+c_q=\frac94\sum_k \tau_k^2-1,
+$$
+
+where $N_{\mathrm{dir}}$ is the number of active directions (directions with at
+least one frozen neighbor available). Each direction
+with two frozen neighbors contributes the second-order coefficients above; if
+only the nearest frozen neighbor $d_1$ is available in a direction, its
+first-order contribution is added as $a_q\mathrel{+}=1$,
+$b_q\mathrel{+}=-2d_1$, and $c_q\mathrel{+}=d_1^2$. The code solves the quadratic
+with the quadratic formula and chooses the root matching the sign of the
+original signed distance (positive root for positive nodes and negative root
+for negative nodes). A direction uses the second-order formula only when the
+next node along it is also frozen and lies closer to the interface; next to
+the interface, at the domain edge, or where the front arrives from one side
+only, the first-order term is used, so one direction may be second order and
+the other first order in the same update. If the discriminant
+$b_q^2-4a_qc_q$ is not positive (possible when the two directions disagree
+strongly), `solve_quadratic` returns the node's current tentative value
+unchanged, and the node is updated again when another neighbour freezes. The initial frozen nodes are the exact zeros and the
+nodes next to the interface whose sign changes along an incident edge; their
+distance is initialized from the edge crossing fractions
+
+$$
+d_x = \frac{\phi_i}{\phi_i-\phi_j}, \qquad d_i = \frac{\operatorname{sgn}(\phi_i)} {\sqrt{1/d_x^2+1/d_y^2}},
+$$
+
+where a missing direction contributes zero to the denominator. This is the
+formula in `initialise_frozen!`; it gives the intersection of two edge distance
+estimates and preserves the sign of the original field. Geometrically, the
+zero contour crosses the two edges at distances $d_x$ and $d_y$ from the node
+(in cell units), and $1/\sqrt{1/d_x^2+1/d_y^2}$ is the distance from the node to
+the straight line through those two crossings: the height of the right
+triangle with legs $d_x$ and $d_y$. The narrow band is the
+set of nodes with $|\phi|<n_{\mathrm{band}}$, where $n_{\mathrm{band}}$ is the
+narrow band in cells (keyword `narrow_band_cells`, default 6); nodes with
+$|\phi|>n_{\mathrm{band}}-1$ are marked as mines and trigger reinitialization
+when the front approaches them.
+
+::: {#fig-fast-marching-sets}
+{{< video figures/12b-boundary-evolution/fast_marching_sets.mp4 >}}
+
+**Fast marching on a 17 × 12 grid (computed, first-order update).** Nodes next to the circular interface start frozen with the edge-crossing distance; the heap holds the trial nodes, and each step freezes the one with the smallest tentative distance and updates its neighbours. The final frame shows a narrow band of width 4 (the drivers default to 6) and its outer ring of mines. Because a node's distance depends only on smaller distances, the smallest trial value is already final, which is why fast marching can visit each node once.
+:::
+
+### Hole nucleation
+
+Smooth boundary motion can move, merge, or split existing boundaries, but it
+cannot create a new hole inside a simply connected solid (a solid region with no
+hole in it). The OpenLSTO method therefore adds a hole-nucleation step
+controlled by a secondary level-set field. It is based on the
+topological-derivative idea: for a small ball $B_r(x)$ of radius $r$ (a disk in
+2D) inserted at $x$ in a solid region, the objective changes as
+$J(\Omega\setminus B_r(x)) - J(\Omega) = r^d D_T(x) + o(r^d)$, where $D_T$ is
+the topological derivative (the leading coefficient of the change), $d$ is the
+spatial dimension, and $o(r^d)$ denotes terms that vanish faster than $r^d$ as
+$r\to0$. Analytic formulas for $D_T$ exist
+for compliance and other objectives [@AmstutzAndrae2006;
+@SokolowskiZochowski1999], but the OpenLSTO implementation constructs an
+equivalent secondary field directly from the adjoint/compliance sensitivity
+fields, following the M2DO/OpenLSTO implementation
+[@Kambampati2018OpenLSTO]. Dynamic hole nucleation is specific to the OpenLSTO
+variant and is not part of the ParaLeSTO variant in `TopOpt.LevelSet`.
+
+For compliance the topological derivative has a closed form
+[@SokolowskiZochowski1999; @AmstutzAndrae2006]. In plane stress, a
+small traction-free circular hole of radius $r$ placed where the stress is
+$\sigma$ increases the compliance by $r^2D_T$ with
+
+$$
+D_T = \frac{\pi}{E}\bigl(4\,\sigma:\sigma-(\operatorname{tr}\sigma)^2\bigr)
+    = \frac{\pi}{E}\bigl(3\sigma_1^2+3\sigma_2^2-2\sigma_1\sigma_2\bigr),
+$$
+
+where $\sigma_1,\sigma_2$ are the principal stresses. For uniaxial stress $s$
+this gives $3\pi r^2s^2/E$, twice the classical extra strain energy of a hole
+in a plate under load [@Barber2010]. The OpenLSTO secondary field is instead driven by the
+nodal compliance boundary sensitivity, the strain energy density
+$w=\bigl(\sigma_1^2+\sigma_2^2-2\nu\sigma_1\sigma_2\bigr)/(2E)$. The two
+quadratic forms are almost proportional: $D_T=6\pi w$ exactly when
+$\nu=1/3$, and for $\nu=0.3$ the ratio $D_T/w$ stays between
+$4\pi/(1-\nu)\approx17.95$ (equal principal stresses) and
+$8\pi/(1+\nu)\approx19.33$ (pure shear). Both indicators therefore rank
+candidate hole locations in nearly the same order (@fig-topological-indicator).
+
+![Topological derivative and strain energy density on a fully solid $40\times20$ cantilever (computed with a bilinear plane-stress FE model, element-centre stresses, log colour scale normalized to each field's maximum). Both are smallest in the unloaded corners at the free end, where the circles mark the 40 lowest cells, and low along the neutral axis; those are the places where a new hole raises the compliance least. Over this beam $D_T/w$ ranges only from 18.53 to 19.33.](figures/12b-boundary-evolution/topological_indicator.png){#fig-topological-indicator}
+
+@fig-hole-nucleation-flow summarizes the decision logic of one nucleation step,
+and the numbered list below gives the details.
+
+::: {#fig-hole-nucleation-flow}
+```text
+if iteration ≤ 5 or area ≤ 1.05 × target:
+    skip (go to transport)
+candidates ← nodes with φ ≥ 2h that are not fixed
+s ← nodal sensitivities (−s_f; volume −1),
+    smoothed node → element → node (weights 1/4)
+if a hole was inserted on the previous iteration:
+    h_φ ← h_bar;  update h_φ with λ_f, λ_g;  clear the flag
+    skip (go to transport)
+update h_φ with λ_f, λ_g
+if no candidate has h_φ < 0:
+    skip (go to transport)
+while (A_mesh − A(h_φ)) / A(φ) > limit:
+    h_φ ← h_φ − 0.005 · min h_φ          # raise h_φ, shrinking the new hole
+on candidates with h_φ ≤ h_bar and h_φ < φ:
+    φ ← h_φ;  set the flag
+reinitialize φ
+```
+
+One hole-nucleation step as implemented in both OpenLSTO drivers (`TopOpt.OpenLSTO` and the shared driver with `hole_nucleation=true`). It runs after the velocity subproblem and before transport, only when the gate in the first line is open.
+:::
+
+The algorithm is:
+
+0. **Gate.** The step runs only after the fifth iteration and only while the
+   material area exceeds $1.05$ times the target area
+   (`n_iterations > 5 && boundary.area/mesh_area > 1.05*max_area` in the
+   source), so holes are nucleated only while the volume constraint is far from
+   met. It runs after the velocity subproblem, which provides
+   $\lambda_f,\lambda_g$, and before the transport step.
+1. **Candidate region.** Nodes with $\phi_i\ge l_{\mathrm{band}} h$, where
+   $h$ is the grid spacing and $l_{\mathrm{band}}=2$, lie outside the narrow
+   band on the solid side and are candidates. A node is available when
+   `signedDistance[i] >= nb && (node.isActive || !node.isFixed)` in the
+   implementation, where `nb` is the threshold $l_{\mathrm{band}}h$; inactive
+   nodes must not be fixed, so fixed/support nodes are excluded. Elements with
+   at least one available node are candidate elements.
+2. **Nodal sensitivity construction.** For each candidate node, compute the
+   negative objective boundary sensitivity at the node coordinate and set the
+   volume sensitivity component to $-1$. Smooth the nodal values to element values by
+   the four-node average $\bar{s}_e = \frac14\sum_{a=1}^4 s_{n_a}$, and accumulate element values back to nodes with the fixed weight $1/4$: $\tilde{s}_i = \frac14\sum_{e\ni i}\bar{s}_e$. At boundary or corner nodes with fewer than four incident elements this is
+   a fixed-weight accumulation rather than a count-normalized average, and it
+   regularizes the sensitivity field used to drive the secondary level set.
+3. **Secondary level-set update.** On available nodes, update with the
+   objective and volume multipliers $\lambda_f,\lambda_g$: $h_\phi \leftarrow h_\phi + \lambda_f\tilde{s}_1 + \lambda_g\tilde{s}_2$. The driver stores `lambdas = -[lambda_f, lambda_g]` and subtracts
+   `lambdas[j]*sensitivity[j]`, which is the same update. When a
+   hole was inserted on the previous iteration, the secondary field is reset
+   to the reference value $h_{\mathrm{bar}}$, which is initialized to the grid
+   spacing $h$, before this update and the detection branch is skipped for that
+   iteration; otherwise detection runs after the update and sets the flag for
+   the next reset.
+4. **Trigger and area control.** If any candidate node has $h_\phi<0$, a hole
+   is nucleated. The material area of $h_\phi$ and of the current level set
+   are evaluated by a polygon-clipped signed-distance area routine. The ratio $\rho_{\mathrm{hole}} = \frac{A_{\mathrm{mesh}}-A(h_\phi)} {A(\phi)}$ measures the candidate hole area relative to the current material
+   area. While $\rho_{\mathrm{hole}}$ exceeds `new_hole_area_limit`, the
+   secondary field is shifted by $h_\phi\leftarrow h_\phi-0.005\min_i h_{\phi,i}$;
+   because the minimum is negative in this loop, the shift raises the field
+   and shrinks the candidate hole. Then every available node with
+   $\rho_{\mathrm{hole}}>10^{-3}$, $h_{\phi,i}\le h_{\mathrm{bar}}$, and
+   $h_{\phi,i}<\phi_i$ is updated by $\phi_i\leftarrow h_{\phi,i}$, and the
+   primary level set is reinitialized. This inserts a small, localized hole
+   when the volume constraint is far from met and limits its initial size.
+
+The area routine `hole_area_fractions` splits each quadrilateral into four
+triangles around its center and clips each triangle against the half-plane
+$s\ge0$ (the material side, where $s$ is the linearly interpolated level-set
+value) by linear edge interpolation, using the interpolated center value to
+resolve ambiguous saddle cells. This differs from marching-squares
+`compute_area_fractions!`, which constructs the cell polygon from the nodal
+sign classification. The two routines use different geometric triangulations
+and interpolation conventions, so they do not produce identical area fractions
+for the same nodal field in cut cells.
+
+@fig-nucleation-filmstrip shows what the step does in practice. Started from a
+solid block with no holes, the shared driver with the OpenLSTO mapping either
+only moves the outer boundary (`hole_nucleation=false`) or also inserts holes
+(`hole_nucleation=true`).
+
+![Hole nucleation in practice (computed with the shared driver on the $40\times20$ cantilever, no initial holes, area target 0.5, `holes=TopOpt.OpenLSTO.LevelSetHole[]`; script `parity2.jl` in `docs/book/manim/12d-connections/parity_data/`). Without nucleation the block is carved from its edges; the one interior hole at iteration 100 appears when material closes across the left notch, a merge that needs no nucleation. With nucleation, holes appear along the neutral axis, where @fig-topological-indicator predicts that removing material costs little, before iteration 10 while the area is still far above the target. After 100 iterations the compliance is 16.69 without and 16.22 with nucleation (areas 0.499 and 0.500), and for comparison the fully solid block has compliance 9.81.](figures/12b-boundary-evolution/nucleation_filmstrip.png){#fig-nucleation-filmstrip}
+
+## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
+| Symbol | Meaning |
+|---|---|
+| $\phi$, $\alpha_e$ | nodal level-set field and element area fractions |
+| $V_n$, $n$, $m$, $\kappa$ | normal velocity, inward normal, outward normal, and curvature |
+| $g_\Gamma$, $g_{\alpha,e}$ | boundary shape sensitivity density and element area-fraction sensitivity |
+| $F_{\mathrm{ext}}$ | extension velocity used off the boundary |
+| $\lambda_f$ | driver scalar on the objective sensitivity; acts as the step size $\tau$ (the effective volume multiplier is $\lambda_g/\lambda_f$) |
+| `narrow_band_cells`, `interface_width` | narrow band (in cells) and interface width $b$ (a length); see the [glossary](glossary.qmd) |
+| `sensitivity_mapping` | choice of OpenLSTO Gauss least-squares or local-perturbation velocity mapping |
+
+::: {.callout-tip}
+
+## Key points
+- **Implicit to explicit geometry.** Marching squares turns the nodal field into boundary points, tributary lengths $L_i$, and cut-cell area fractions $\alpha_e$ that the finite-element model uses.
+- **Continuous versus discrete shape sensitivity.** `sensitivity_mapping=:gauss_least_squares` fits quadratic fields to Gauss-point sensitivities (continuous-style); `:local_perturbation` maps exact element sensitivities through local perturbations of $\phi$ (discrete).
+- **A linearized velocity subproblem.** The boundary velocity comes from linearizing the objective and constraints in the normal displacements; the drivers use a single-volume specialization with a scalar Newton solve, in which $\lambda_f$ acts as a step size.
+- **Upwind transport and CFL.** The level set is advanced with upwind WENO differences under a CFL step limit; central differences would be unstable.
+- **Reinitialization and new holes.** Fast marching restores the signed-distance property and extends velocities along normals; hole nucleation (OpenLSTO mapping only) uses a topological-derivative-type indicator to create holes that boundary motion alone cannot.
+:::
+
+## Exercises
+
+1. **Cut cell by hand.** A unit cell has nodal values $\phi=(0.5,-0.5,-1.5,-0.5)$ counter-clockwise from the bottom-left. Find the cut points, the boundary segment, and the solid area fraction.
+2. **Perimeter convergence.** For the disk $\phi=R-|x|$ sampled on an $N\times N$ grid, compute $\sum_iL_i$ from marching squares and compare with $2\pi R$ for $N=10,20,40,80$. What is the observed order?
+3. **Upwind and CFL.** Implement 1D upwind advection of $\phi_0(x)=x-0.5$ with periodic boundaries replaced by inflow values, and find experimentally the largest stable CFL number. Repeat with central differences.
+4. **WENO weights.** For the five samples $v_1,\dots,v_5=(1,1,1,1,5)$ compute the three smoothness indicators and nonlinear weights of this chapter, and explain which stencil dominates.
+5. **Fast marching by hand.** On a $4\times4$ grid with the zero contour along the vertical line $x=1.5$ (in cell units), run the fast-marching method by hand and check that the result is $|x-1.5|$ with the correct sign.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Figure drawing and NumPy computations (`manim/12b-boundary-evolution/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->
