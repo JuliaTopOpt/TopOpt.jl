@@ -569,10 +569,10 @@ class WenoUpwindStencil(Scene):
         act4.add(M("upwind", 19, MUTED, BOLD).move_to([-2.35, strip_y - 0.58, 0]))
         act4.add(M("downwind", 19, MUTED, BOLD).move_to([2.35, strip_y - 0.58, 0]))
         act4.add(
-            M("|∇φ| ≈ √[ max(D<sub>x</sub><sup>−</sup>φ, 0)² + min(D<sub>x</sub><sup>+</sup>φ, 0)²", 24, INK, BOLD).move_to([0, -0.35, 0])
+            TX(r"|\nabla\varphi|\approx\Big[\max(D_x^-\varphi,0)^2+\min(D_x^+\varphi,0)^2", 24, INK).move_to([0, -0.35, 0])
         )
         act4.add(
-            M("+ max(D<sub>y</sub><sup>−</sup>φ, 0)² + min(D<sub>y</sub><sup>+</sup>φ, 0)² ]", 24, INK, BOLD).move_to([0, -0.92, 0])
+            TX(r"+\max(D_y^-\varphi,0)^2+\min(D_y^+\varphi,0)^2\Big]^{1/2}", 24, INK).move_to([0, -0.92, 0])
         )
         act4.add(M("v &lt; 0 reverses the signs;   φ<sub>i</sub> ← φ<sub>i</sub> − Δt |∇φ|<sub>i</sub> v<sub>i</sub>", 22, MUTED).move_to([0, -1.78, 0]))
         self.play(FadeOut(act3), run_time=0.5)

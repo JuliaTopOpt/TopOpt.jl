@@ -655,7 +655,7 @@ class WeakModes(Scene):
                                  label_font=19, y_label_buff=0.75)
         self.add(ax)
         self.add(DashedLine(c2p(2, 1.5), c2p(5, 4.5), color=MUTED, stroke_width=2, dash_length=0.07))
-        self.add(T("dashed: slope 1, c ∝ 1/x_min", 16, MUTED).move_to(c2p(4.1, 1.55)))
+        self.add(M("dashed: slope 1, c ∝ 1/x<sub>min</sub>", 16, MUTED).move_to(c2p(4.1, 1.55)))
         for name, _ in names:
             lc = np.log10(res[name]["c"])
             pts = [c2p(-a, b) for a, b in zip(lx, lc)]

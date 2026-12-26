@@ -494,21 +494,22 @@ class BoundaryValueProblem(Scene):
         dp = pts[k + 1] - pts[k - 1]
         nv = np.array([dp[1], -dp[0]]) / np.linalg.norm(dp)
         self.add(arrow([x, y, 0], [x + 0.7 * nv[0], y + 0.7 * nv[1], 0], PURPLE, 4, 0.14),
-                 M("n", 20, PURPLE).move_to([x + 0.95 * nv[0], y + 0.95 * nv[1], 0]))
-        self.add(M("Ω", 30, INK).move_to([-2.1, -0.62, 0]), M("b", 20, TEAL).move_to([-0.3, -0.35, 0]),
-                 M("Γ<sub>D</sub>: u = ū", 20, INK).move_to([-5.6, 1.0, 0]),
-                 M("Γ<sub>N</sub>: σn = t̄", 20, ORANGE).move_to([1.2, 1.55, 0]))
+                 TX(r"n", 22, PURPLE).move_to([x + 0.95 * nv[0], y + 0.95 * nv[1], 0]))
+        self.add(TX(r"\Omega", 30, INK).move_to([-2.1, -0.62, 0]), TX(r"b", 22, TEAL).move_to([-0.3, -0.35, 0]),
+                 TL(r"$\Gamma_D$: $u=\bar u$", 21, INK).move_to([-5.6, 1.0, 0]),
+                 TL(r"$\Gamma_N$: $\sigma n=\bar t$", 21, ORANGE).move_to([1.2, 1.55, 0]))
         panel = (4.55, -0.4)
-        self.add(rounded_panel(panel, 4.3, 4.0))
+        self.add(rounded_panel(panel, 4.3, 4.3))
+
         self.add(VGroup(
             M("<b>Strong form</b>", 20),
-            M("∇·σ + b = 0   in Ω", 18, INK),
-            M("σ = C : ε(u)", 18, INK),
-            M("ε(u) = ½(∇u + ∇u<sup>T</sup>)", 18, INK),
-            M("u = ū   on Γ<sub>D</sub>  (supports)", 18, INK),
-            M("σn = t̄   on Γ<sub>N</sub>  (tractions)", 18, ORANGE),
-            M("Γ<sub>D</sub> ∪ Γ<sub>N</sub> = ∂Ω, no overlap", 16, MUTED),
-        ).arrange(DOWN, buff=0.2).move_to([panel[0], panel[1], 0]))
+            TL(r"$-\nabla\cdot\sigma(u)=b$ in $\Omega$", 19),
+            TL(r"$\sigma=\mathbb{C}:\varepsilon(u)$", 19),
+            TL(r"$\varepsilon(u)=\tfrac12\left(\nabla u+\nabla u^{\mathsf T}\right)$", 19),
+            TL(r"$u=\bar u$ on $\Gamma_D$ (supports)", 19),
+            TL(r"$\sigma n=\bar t$ on $\Gamma_N$ (tractions)", 19, ORANGE),
+            TL(r"$\Gamma_D\cup\Gamma_N=\partial\Omega$, no overlap", 17, MUTED),
+        ).arrange(DOWN, buff=0.22).move_to([panel[0], panel[1], 0]))
 
 
 class StrainModes(Scene):

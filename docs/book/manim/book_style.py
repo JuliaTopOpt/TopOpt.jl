@@ -1,7 +1,9 @@
 """Shared visual style and helpers for the book's static Manim figures.
 
-All labels use Manim's native Text/MarkupText (no LaTeX). Chapter scripts add
-the parent directory to sys.path and import this module.
+Plain labels use Manim's native Text/MarkupText. Labels with mathematics use
+TL() / TX(), which typeset real LaTeX with LuaLaTeX and pdftocairo (Noto Sans
+text, Latin Modern math; no dvisvgm needed). Chapter scripts add the parent directory to sys.path and import
+this module.
 """
 
 from __future__ import annotations
@@ -38,12 +40,107 @@ FONT = "Noto Sans"
 FONT_FLOOR = 0
 
 
+# Labels that contain mathematics (sub/superscripts, Greek letters, operators,
+# accented symbols) are typeset by LaTeX through TL(); see tex_labels.py. Set
+# TOPO_OPT_PLAIN_LABELS=1 to fall back to Pango for every label.
+import os as _os
+
+_LATEX_LABELS = _os.environ.get("TOPO_OPT_PLAIN_LABELS", "0") != "1"
+
+
+def _latex_label(markup, size, color, weight, is_markup, kwargs):
+    if not _LATEX_LABELS or kwargs:
+        return None
+    from tex_labels import needs_math, to_latex
+
+    if not needs_math(markup):
+        return None
+    try:
+        lines = [TL(to_latex(line, is_markup), size, color, weight) for line in markup.split("\n")]
+    except Exception as err:  # never fail a render on one label
+        print(f"[book_style] LaTeX label failed, using Pango: {markup!r}: {err}".splitlines()[0])
+        return None
+    return lines[0] if len(lines) == 1 else VGroup(*lines).arrange(DOWN, buff=0.12 * size / 22, aligned_edge=LEFT)
+
+
 def T(text, size=22, color=INK, weight=NORMAL, **kwargs):
+    if "$" in text and not kwargs:
+        return TL(text, size, color, weight)
+    m = _latex_label(text, max(size, FONT_FLOOR), color, weight, False, kwargs)
+    if m is not None:
+        return m
     return Text(text, font=FONT, font_size=max(size, FONT_FLOOR), color=color, weight=weight, **kwargs)
 
 
 def M(markup, size=22, color=INK, weight=NORMAL, **kwargs):
+    if "$" in markup and not kwargs:
+        return TL(markup, size, color, weight)
+    m = _latex_label(markup, max(size, FONT_FLOOR), color, weight, True, kwargs)
+    if m is not None:
+        return m
     return MarkupText(markup, font=FONT, font_size=max(size, FONT_FLOOR), color=color, weight=weight, **kwargs)
+
+
+_TEX_PREAMBLE = r"""\documentclass[12pt]{article}
+\usepackage{amsmath}
+\usepackage{fontspec}
+\usepackage{xcolor}
+\usepackage{unicode-math}
+\setmainfont{Noto Sans}[BoldFont={Noto Sans},BoldFeatures={RawFeature={axis={wght=700}}}]
+\setmathfont{Latin Modern Math}
+\usepackage[active,tightpage]{preview}
+\begin{document}\begin{preview}\mbox{%s}\end{preview}\end{document}
+"""
+_TEX_SCALE = {}
+
+
+def _tex_svg(body):
+    """Typeset `body` with LuaLaTeX (Noto Sans text, Latin Modern math) into an SVG, cached by content."""
+    import hashlib
+    import os
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    cache = Path(os.environ.get("TOPO_OPT_TEX_CACHE", Path(tempfile.gettempdir()) / "topopt-book-tex"))
+    cache.mkdir(parents=True, exist_ok=True)
+    key = hashlib.sha1((_TEX_PREAMBLE + body).encode()).hexdigest()[:16]
+    svg = cache / f"{key}.svg"
+    if not svg.exists():
+        work = Path(tempfile.mkdtemp(dir=cache))
+        (work / "t.tex").write_text(_TEX_PREAMBLE % body)
+        r = subprocess.run(["lualatex", "-interaction=nonstopmode", "-halt-on-error", "t.tex"], cwd=work,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if r.returncode != 0:
+            raise RuntimeError(f"LaTeX failed for {body!r}:\n" + r.stdout[-1500:])
+        subprocess.run(["pdftocairo", "-svg", "t.pdf", str(svg)], cwd=work, check=True)
+    return svg
+
+
+def TL(label, size=22, color=INK, weight=NORMAL):
+    r"""A label typeset by LaTeX: text in Noto Sans, math between $...$ in Latin Modern Math.
+
+    Scaled so that its text matches T() of the same size. Use it for every label that
+    contains mathematics, e.g. TL(r"$\Gamma_D$: $u=\bar u$").
+    """
+    body = rf"\textbf{{{label}}}" if weight == BOLD else label
+    mob = SVGMobject(str(_tex_svg(body)), height=None, stroke_width=0, fill_opacity=1)
+    if size not in _TEX_SCALE:  # match the height of a capital M in both systems
+        ref = SVGMobject(str(_tex_svg("M")), height=None, stroke_width=0)
+        _TEX_SCALE[size] = Text("M", font=FONT, font_size=size).height / ref.height
+    mob.scale(_TEX_SCALE[size])
+    mob.set_fill(color, opacity=1).set_stroke(width=0)
+    if "textcolor" in body:  # keep per-span colours from the SVG
+        mob = SVGMobject(str(_tex_svg(body)), height=None, stroke_width=0, fill_opacity=1).scale(_TEX_SCALE[size])
+        for sub in mob.family_members_with_points():
+            if sub.get_fill_color().to_hex().upper() in ("#000000",):
+                sub.set_fill(color, opacity=1)
+    return mob
+
+
+def TX(tex, size=22, color=INK):
+    """Pure LaTeX math (without the $...$)."""
+    return TL(f"${tex}$", size, color)
 
 
 def header(title, subtitle=None):

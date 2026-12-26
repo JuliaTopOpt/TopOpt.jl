@@ -179,7 +179,7 @@ class DiffuseSharpLimit(Scene):
             xm, ym = 0.5 * (x_log[k] + x_log[k + 1]), 0.5 * (y_log[k] + y_log[k + 1])
             notes.add(T(f"{slopes[k]:.1f}", 15, TEAL, BOLD).move_to(c2p(xm, ym) + np.array([-0.2, 0.3, 0])))
         note = VGroup(T("local slopes in teal", 14, TEAL), T("the straight part of the band cancels exactly;", 14, MUTED),
-                      T("the error comes from where the band meets", 14, MUTED), T("the cell edges (area ~ b²)", 14, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to(c2p(-2.0, -1.75) + np.array([0.9, 0, 0]))
+                      T("the error comes from where the band meets", 14, MUTED), TL(r"the cell edges (area $\sim b^2$)", 14, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to(c2p(-2.0, -1.75) + np.array([0.9, 0, 0]))
 
         self.add(head, panel, axes, data_curve, ref_line, ref_lab, notes, note)
 
@@ -381,7 +381,7 @@ class TrustRegionVelocity(Scene):
         )
         box = Rectangle(width=c2p(vmax, 0)[0] - c2p(-vmax, 0)[0], height=2.95, stroke_width=0,
                         fill_color=GREEN_BG, fill_opacity=1).move_to([c2p(0, 0)[0], -1.6 + 1.475, 0])
-        boxlab = T("allowed |V| ≤ v_max", 13, GREEN, BOLD).move_to(c2p(0.1, 1.38))
+        boxlab = TL(r"\textbf{allowed} $|V|\le v_{\max}$", 13, GREEN).move_to(c2p(0.1, 1.38))
         curves = VGroup()
         for G, col, lab in Gs:
             f = lambda v, G=G: (G + lam) * v + v * v / (2 * tau)
@@ -423,7 +423,7 @@ class TrustRegionVelocity(Scene):
         lstar = 0.5 * (lo + hi)
         sol = Dot(c2q(lstar, target), color=ROSE, radius=0.08)
         sl = M(f"λ* = {lstar:.2f}  gives ΔA = {target}", 14, ROSE, BOLD).next_to(c2q(lstar, target), UR, buff=0.15)  # above the dashed line, right of the curve
-        flat = T("flat ends: every point clipped at ±v_max", 13, MUTED).move_to(c2q(1.45, 3.1))
+        flat = TL(r"flat ends: every point clipped at $\pm v_{\max}$", 13, MUTED).move_to(c2q(1.45, 3.1))
         ttl = T("target ΔA", 13, ROSE).next_to(c2q(-2.4, target), UP, buff=0.06).shift(RIGHT * 0.35)
         self.add(head, lp, lt, box, axes, boxlab, curves, note_l, rp, rt, axes2, acurve, tline, ttl, sol, sl, flat)
 
@@ -702,7 +702,7 @@ class OneActualStep(Scene):
             mobs.add(M(f"after one step: volume {a1.mean():.3f}", 13, MUTED).next_to(mobs[-3], DOWN, buff=0.08))
             mobs.add(M(f"Δα: {np.count_nonzero(np.abs(d) > 1e-3)} of 800 cells change, max |Δα| = {mx:.2f}", 13, MUTED)
                      .next_to(mobs[-3], DOWN, buff=0.08))
-            mobs.add(T("→", 26, MUTED).move_to([(xs[0] + xs[1]) / 2, y - 0.1, 0]))
+            mobs.add(TX(r"\to", 26, MUTED).move_to([(xs[0] + xs[1]) / 2, y - 0.1, 0]))
         cb = Group()
         for k, (lab, c) in enumerate([("Δα = −1", DIVG[0]), ("0", DIVG[2]), ("+1", DIVG[4])]):
             sq = Square(0.16, fill_color=c, fill_opacity=1, stroke_color=AXIS, stroke_width=0.8)

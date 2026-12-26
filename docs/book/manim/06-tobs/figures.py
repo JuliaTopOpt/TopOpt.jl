@@ -579,7 +579,7 @@ class TobsLoop(Scene):
             step_box("1 · Analyze the binary design x<sub>k</sub>",
                      "FE solve; objective, constraints\nand their sensitivities", width=W, height=H),
             step_box("2 · Linearize around x<sub>k</sub>",
-                     "each element may change by\nΔx<sub>e</sub> ∈ {−x<sub>e</sub>, 1 − x<sub>e</sub>}", width=W, height=H),
+                     r"each element may change by" "\n" r"$\Delta x_e \in \{-x_e,\ 1 - x_e\}$", width=W, height=H),
             step_box("3 · Integer LP", "minimize the linearized objective\nwithin relaxed constraint targets\nand the flip limit β",
                      color=ORANGE, width=W, height=H),
             step_box("4 · Flip the chosen elements", "x<sub>k+1</sub> = x<sub>k</sub> + Δx", width=W, height=H),
