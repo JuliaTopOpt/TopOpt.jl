@@ -3,9 +3,9 @@
 The SIMP runs use TopOpt.jl with the 88-line OC update (``manim/topopt_simp.py``;
 plane stress, Q4, penalty-first floor ``E = emin + P(rho) (1 - emin)``), also
 for the projected penalty ``ProjectedPenaltyFun``; the compliance curves of
-fixed designs use TopOpt.jl solves (``topopt_simp.compliance``). Only the
-weak-design sweep, whose loads sit on arbitrary nodes, solves with the NumPy
-reference ``manim/simp88.py``; the rest is closed-form. Run this file
+fixed designs use TopOpt.jl solves (``topopt_simp.compliance``), and the
+weak-design sweep comes from ``weak_sweep.jl`` (julia_out/weak.json); the rest
+is closed-form. Run this file
 directly to print the numbers quoted in the chapter text and captions.
 
 Set TOPOPT_BOOK_CACHE=/some/dir to cache the expensive runs between renders.
@@ -20,11 +20,8 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
-import scipy.sparse as sp
-import scipy.sparse.linalg as spla
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import simp88  # noqa: E402
 import topopt_simp  # noqa: E402
 
 
@@ -39,39 +36,6 @@ def _cached(name, fn):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(pickle.dumps(val))
     return val
-
-
-# ---------------------------------------------------------------------------
-# Plain FE helpers (same element and numbering as simp88)
-# ---------------------------------------------------------------------------
-
-
-def fe_solve(xphys_flat, nelx, nely, penal, emin, bc, nu=0.3):
-    """Solve K(x)u = f for a fixed design; returns (u, ce, c).
-
-    ce are the *solid* element energies u_e^T K_e^0 u_e.
-    """
-    KE = simp88.element_stiffness(nu)
-    edof = simp88._edof(nelx, nely)
-    iK = np.kron(edof, np.ones((8, 1), dtype=int)).ravel()
-    jK = np.kron(edof, np.ones((1, 8), dtype=int)).ravel()
-    fixed, F = bc(nelx, nely)
-    ndof = F.size
-    free = np.setdiff1d(np.arange(ndof), fixed)
-    E = emin + np.asarray(xphys_flat) ** penal * (1 - emin)
-    sK = (KE.ravel()[None, :] * E[:, None]).ravel()
-    K = sp.coo_matrix((sK, (iK, jK)), shape=(ndof, ndof)).tocsc()
-    K = (K + K.T) / 2
-    u = np.zeros(ndof)
-    u[free] = spla.spsolve(K[free][:, free], F[free])
-    ue = u[edof]
-    ce = np.einsum("ij,jk,ik->i", ue, KE, ue)
-    return u, ce, float(F @ u)
-
-
-def to_flat(x2d):
-    """(nely, nelx) image -> simp88 element order (column-major)."""
-    return np.asarray(x2d).T.ravel()
 
 
 # ---------------------------------------------------------------------------
@@ -106,63 +70,17 @@ def p_star(nu):
 WEAK_NELX, WEAK_NELY = 24, 12
 
 
-def _clamped_left(nelx, nely, load_node, direction=(0.0, -1.0)):
-    def bc(nx, ny):
-        ndof = 2 * (nx + 1) * (ny + 1)
-        fixed = np.arange(2 * (ny + 1))
-        F = np.zeros(ndof)
-        F[2 * load_node] = direction[0]
-        F[2 * load_node + 1] = direction[1]
-        return fixed, F
-    return bc
-
-
-def node_id(ix, iy, nely):
-    """Node at column ix, row iy (row 0 = top), simp88 numbering."""
-    return (nely + 1) * ix + iy
-
-
-def weak_designs():
-    """Three designs on a 24 x 12 clamped plate (rows top->bottom).
-
-    shadow: solid plate with a 2 x 2 void hole; the load sits on the node in
-            the middle of the hole (it touches only void elements).
-    island: a 4 x 4 solid island surrounded by a void moat, loaded at a node
-            on its edge; it is held only by void-level stiffness.
-    hinge:  the same island, joined to the plate only through one shared corner
-            node (a one-node hinge), loaded off the hinge.
-    """
-    nx, ny = WEAK_NELX, WEAK_NELY
-    out = {}
-    x = np.ones((ny, nx))
-    x[5:7, 16:18] = 0.0
-    out["shadow"] = (x, node_id(17, 6, ny), (0.0, -1.0))
-
-    x = np.ones((ny, nx))
-    x[2:10, 12:22] = 0.0          # moat
-    x[4:8, 15:19] = 1.0           # island
-    out["island"] = (x, node_id(19, 6, ny), (0.0, -1.0))
-
-    x = out["island"][0].copy()
-    x[2:4, 14] = 1.0              # a two-element stub from the plate; its corner touches the island
-    out["hinge"] = (x, node_id(19, 4, ny), (0.0, -1.0))
-    return out
-
-
-def weak_sweep(xmins=None):
-    """Compliance and displacement field of each weak design versus x_min."""
-    if xmins is None:
-        xmins = np.logspace(-1, -5, 41)
-    res = {}
-    for name, (x, node, d) in weak_designs().items():
-        bc = _clamped_left(WEAK_NELX, WEAK_NELY, node, d)
-        cs, us = [], []
-        for xm in xmins:
-            u, _, c = fe_solve(to_flat(x), WEAK_NELX, WEAK_NELY, 1.0, xm, bc)
-            cs.append(c)
-            us.append(u)
-        res[name] = dict(x=x, node=node, c=np.array(cs), u=np.array(us))
-    return np.asarray(xmins), res
+def weak_sweep():
+    """Compliance and displacement field of each weak design versus x_min,
+    computed with TopOpt.jl by weak_sweep.jl (julia_out/weak.json): a solid
+    plate with the load inside a 2 x 2 void hole ("shadow"), a 4 x 4 island in a
+    void moat ("island"), and the island joined to the plate by a one-node hinge
+    ("hinge"). Nodes use the 88-line numbering."""
+    import json
+    d = json.loads((Path(__file__).resolve().parent / "julia_out" / "weak.json").read_text())
+    res = {name: dict(x=np.array(r["x"]), node=int(r["node"]), c=np.array(r["c"]), u=np.array(r["u"]))
+           for name, r in d["res"].items()}
+    return np.array(d["xmins"]), res
 
 
 # ---------------------------------------------------------------------------
@@ -215,13 +133,13 @@ def env_curves(pgrid=None):
 def _gray_runs():
     snaps, comps, info = topopt_simp.simp(90, 30, volfrac=0.5, penal=3.0, rmin=1.5, maxit=200,
                                      return_info=True, emin=1e-3)
-    g_fixed = [(it, simp88.grayness(xp)) for it, xp in snaps]
+    g_fixed = [(it, topopt_simp.grayness(xp)) for it, xp in snaps]
     # continuation p = 1 -> 3 for the comparison curve
     g_cont, x, it0 = [], None, 0
     for p in ENV_PS:
         s, cm, x = topopt_simp.simp(90, 30, volfrac=0.5, penal=p, rmin=1.5, maxit=40, x0=x,
                                return_x=True, emin=1e-3)
-        g_cont += [(it0 + it, simp88.grayness(xp)) for it, xp in s]
+        g_cont += [(it0 + it, topopt_simp.grayness(xp)) for it, xp in s]
         it0 += len(cm)
     final = snaps[-1][1]
     return dict(final=final, raw=info["x"].reshape(90, 30).T.copy(), g_fixed=g_fixed,
@@ -278,7 +196,7 @@ if __name__ == "__main__":
               "slope", np.polyfit(np.log10(xm[2:]), np.log10(d["c"][2:]), 1)[0])
     for d in env_designs():
         print("design p", d["p"], "c", round(d["c"], 3), "it", d["it"], "gray",
-              round(simp88.grayness(d["xphys"].reshape(90, 30).T), 3))
+              round(topopt_simp.grayness(d["xphys"].reshape(90, 30).T), 3))
     pg, cur = env_curves()
     C = np.array([c["c"] for c in cur])
     for k_, d in enumerate(cur):
@@ -288,7 +206,7 @@ if __name__ == "__main__":
     tr = projected_penalty_trap()
     for k, d in tr.items():
         print(k, "c", round(d["c"], 2), "it", d["it"], "mean rho_tilde", round(d["xt"].mean(), 3),
-              "gray(rho_tilde)", round(simp88.grayness(d["xt"]), 3),
-              "gray(stiffness field)", round(simp88.grayness(d["stiff"]), 3))
+              "gray(rho_tilde)", round(topopt_simp.grayness(d["xt"]), 3),
+              "gray(stiffness field)", round(topopt_simp.grayness(d["stiff"]), 3))
     g = gray_runs()
     print("gray run: c", round(g["c"], 2), "final grayness", g["g_fixed"][-1], "cont final", g["g_cont"][-1])

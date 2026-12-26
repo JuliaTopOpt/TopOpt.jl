@@ -291,7 +291,6 @@ def density_image(x, scale=8):
 
 
 def continuation_run():
-    import simp88
     import topopt_simp  # noqa: E402
 
     stages = [1.0, 1.5, 2.0, 2.5, 3.0]
@@ -309,7 +308,6 @@ def continuation_run():
 
 class ContinuationSIMP(Scene):
     def construct(self):
-        import simp88
         import topopt_simp  # noqa: E402
 
         self.camera.background_color = BG
@@ -339,7 +337,7 @@ class ContinuationSIMP(Scene):
                 M(f"p = {p:g}", 32, ROSE, weight=BOLD),
                 T(f"iteration {it}", 21, MUTED),
                 T(f"compliance {c:.1f}", 21, MUTED),
-                T(f"grayness {100 * simp88.grayness(xp):.0f}%", 21, MUTED),
+                T(f"grayness {100 * topopt_simp.grayness(xp):.0f}%", 21, MUTED),
             ).arrange(DOWN, aligned_edge=LEFT, buff=0.14).move_to([3.9, 1.15, 0])
 
         im, lab = img(0), label(0)
@@ -375,7 +373,6 @@ class ContinuationSIMP(Scene):
 
 class PenaltyComparison(Scene):
     def construct(self):
-        import simp88
         import topopt_simp  # noqa: E402
 
         self.camera.background_color = BG
@@ -388,7 +385,7 @@ class PenaltyComparison(Scene):
             xp = snaps[-1][1]
             im = density_image(xp).set_width(w).move_to([cx, cy, 0])
             box = Rectangle(width=w, height=w / 3, color=AXIS, stroke_width=1.6).move_to([cx, cy, 0])
-            cap = M(f"<b>p = {p}</b>    grayness {100 * simp88.grayness(xp):.0f}%", 20, INK)
+            cap = M(f"<b>p = {p}</b>    grayness {100 * topopt_simp.grayness(xp):.0f}%", 20, INK)
             cap.next_to(box, DOWN, buff=0.14)
             self.add(im, box, cap)
 
@@ -434,14 +431,13 @@ class StiffnessPerVolume(Scene):
 class Grayness(Scene):
     def construct(self):
         import material_data as md
-        import simp88
         import topopt_simp  # noqa: E402
 
         self.camera.background_color = BG
         g = md.gray_runs()
         xp = g["final"]
         ny, nx = xp.shape
-        gval = simp88.grayness(xp)
+        gval = topopt_simp.grayness(xp)
         self.add(header("Grayness of a computed design",
                         "Cantilever 90×30, p = 3, density filter r<sub>min</sub> = 1.5: cells with 0.1 &lt; ρ̃ &lt; 0.9 tinted orange"))
         lo = np.array([0xF8, 0xFA, 0xFC], float)
@@ -780,7 +776,6 @@ class PenaltySweep(Scene):
 class ProjectedPenaltyTrap(Scene):
     def construct(self):
         import material_data as md
-        import simp88
         import topopt_simp  # noqa: E402
 
         self.camera.background_color = BG
@@ -800,9 +795,9 @@ class ProjectedPenaltyTrap(Scene):
         w = 4.3
         for cx, field, title, sub in [
             (-0.1, t["xt"], "what the volume counts: ρ̃",
-             f"mean {t['xt'].mean():.2f}, grayness {100 * simp88.grayness(t['xt']):.0f}%"),
+             f"mean {t['xt'].mean():.2f}, grayness {100 * topopt_simp.grayness(t['xt']):.0f}%"),
             (4.65, t["stiff"], "what the stiffness sees: Π(ρ̃)<sup>3</sup>",
-             f"grayness {100 * simp88.grayness(t['stiff']):.0f}%"),
+             f"grayness {100 * topopt_simp.grayness(t['stiff']):.0f}%"),
         ]:
             lo = np.array([0xF8, 0xFA, 0xFC], float)
             hi = np.array([0x1E, 0x29, 0x3B], float)
