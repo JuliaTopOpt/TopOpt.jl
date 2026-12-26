@@ -1,5 +1,5 @@
 ---
-title: "Finite-Element Analysis: Formulation and Discretization"
+title: "Finite-Element Analysis"
 ---
 
 Topology optimization is an optimization problem wrapped around a physical

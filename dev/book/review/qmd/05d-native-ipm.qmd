@@ -1,5 +1,5 @@
 ---
-title: "Optimizers: Native Interior-Point Solver"
+title: "A Native Interior-Point Solver"
 ---
 
 This sub-chapter describes `NonconvexInteriorPoint.jl`, which provides the
@@ -332,7 +332,7 @@ identity) instead of forming a dense matrix.
 ### Regularized KKT system, inertia, and globalization
 
 In short: `IPMAlg` solves the same kind of regularized symmetric KKT system as
-Ipopt (see [Optimizers: Interior-Point Methods (Ipopt)](05c-ipopt.qmd)),
+Ipopt (see [Interior-Point Methods (Ipopt)](05c-ipopt.qmd)),
 corrects its inertia when it factors the matrix directly, and uses an exact
 $\ell_1$ penalty merit function with backtracking instead of a filter on the
 default path.

@@ -1,5 +1,5 @@
 ---
-title: "Level-Set Method: Implementation and Scope"
+title: "Implementation and Scope"
 ---
 
 This closing level-set sub-chapter summarizes how both the boundary-evolution

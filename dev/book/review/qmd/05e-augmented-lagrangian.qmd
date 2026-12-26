@@ -1,5 +1,5 @@
 ---
-title: "Optimizers: Augmented Lagrangian and SDP Barriers"
+title: "Augmented Lagrangian and SDP Barriers"
 ---
 
 Augmented Lagrangian methods handle constraints by adding a penalty term and
@@ -626,7 +626,7 @@ positive-semidefinite constraint is handled by a **logarithmic barrier**:
 $-\tau\log\det S(x)$ added to the objective, with $\tau>0$ decreased toward
 zero; $\tau$ plays the role of $\mu$ in the interior-point sub-chapters.
 As shown with eigenvalues in
-[Optimizers: Native Interior-Point Solver](05d-native-ipm.qmd), $-\log\det S$
+[A Native Interior-Point Solver](05d-native-ipm.qmd), $-\log\det S$
 is the scalar log barrier applied to every eigenvalue of $S$. To derive its
 properties directly, let $S\succ0$ (symmetric and strictly positive definite, meaning
 all its eigenvalues are positive, so that $S^{-1}$ and $\log\det S$ are

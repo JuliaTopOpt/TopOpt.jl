@@ -82,7 +82,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-864fc832d49ff735d3040b1a11ae5ad2.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-bc179b47d1fdd70c26a22a9a6b2101e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -251,7 +251,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <blockquote class="blockquote">
-<p><strong>Theory:</strong> <a href="../book/fea-solvers.html">Finite-Element Analysis: Linear Solvers and Solver Interface</a> explains direct, iterative and matrix-free solvers, derives why preconditioners reduce the conjugate-gradient iteration count, and describes the <code>Preconditioners.jl</code> families.</p>
+<p><strong>Theory:</strong> <a href="../book/fea-solvers.html">Linear Solvers and the Solver Interface</a> explains direct, iterative and matrix-free solvers, derives why preconditioners reduce the conjugate-gradient iteration count, and describes the <code>Preconditioners.jl</code> families.</p>
 </blockquote>
 <section id="description" class="level2">
 <h2 class="anchored" data-anchor-id="description">Description</h2>
@@ -331,9 +331,9 @@ CGMatrixFree vs Direct, rel. error: 7.305466958358016e-10</code></pre>
 <span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>residual of the direct solution: 3.851308859665747e-14
-none                          153 iterations, 53.0 ms
-Jacobi (diagonal)             129 iterations, 42.6 ms
-AMG (smoothed aggregation)     48 iterations, 108.4 ms</code></pre>
+none                          153 iterations, 30.1 ms
+Jacobi (diagonal)             129 iterations, 22.8 ms
+AMG (smoothed aggregation)     48 iterations, 76.4 ms</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
 <div>
@@ -436,10 +436,10 @@ xmin    none    Jacobi  AMG
 <span id="cb12-41"><a href="#cb12-41" aria-hidden="true" tabindex="-1"></a><span class="fu">axislegend</span>(ax1; position<span class="op">=:</span>lt, framevisible<span class="op">=</span><span class="cn">false</span>)</span>
 <span id="cb12-42"><a href="#cb12-42" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Direct          1029 DOFs: 0.0033 s, 0.193M entries; 3993 DOFs: 0.05 s, 1.42M entries; 10125 DOFs: 0.19 s, 5.82M entries; 20577 DOFs: 0.57 s, 17.5M entries
-CG + Jacobi     1029 DOFs: 0.0018 s, 0.0617M entries; 3993 DOFs: 0.015 s, 0.268M entries; 10125 DOFs: 0.054 s, 0.716M entries; 20577 DOFs: 0.14 s, 1.5M entries
-CG + AMG        1029 DOFs: 0.0068 s, 0.13M entries; 3993 DOFs: 0.045 s, 0.566M entries; 10125 DOFs: 0.15 s, 1.51M entries; 20577 DOFs: 0.38 s, 3.17M entries
-CG matrix-free  1029 DOFs: 0.0039 s; 3993 DOFs: 0.035 s; 10125 DOFs: 0.13 s; 20577 DOFs: 0.33 s</code></pre>
+<pre><code>Direct          1029 DOFs: 0.0024 s, 0.193M entries; 3993 DOFs: 0.018 s, 1.42M entries; 10125 DOFs: 0.11 s, 5.82M entries; 20577 DOFs: 0.44 s, 17.5M entries
+CG + Jacobi     1029 DOFs: 0.0013 s, 0.0617M entries; 3993 DOFs: 0.0091 s, 0.268M entries; 10125 DOFs: 0.03 s, 0.716M entries; 20577 DOFs: 0.083 s, 1.5M entries
+CG + AMG        1029 DOFs: 0.0051 s, 0.13M entries; 3993 DOFs: 0.032 s, 0.566M entries; 10125 DOFs: 0.12 s, 1.51M entries; 20577 DOFs: 0.3 s, 3.17M entries
+CG matrix-free  1029 DOFs: 0.0031 s; 3993 DOFs: 0.023 s; 10125 DOFs: 0.085 s; 20577 DOFs: 0.29 s</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
 <div id="fig-solver-scaling" class="quarto-float quarto-figure quarto-figure-center anchored">

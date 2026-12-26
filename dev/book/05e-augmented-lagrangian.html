@@ -8,7 +8,7 @@
 
 <meta name="description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 
-<title>15&nbsp; Optimizers: Augmented Lagrangian and SDP Barriers – Topology Optimization with TopOpt.jl</title>
+<title>15&nbsp; Augmented Lagrangian and SDP Barriers – Topology Optimization with TopOpt.jl</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -194,13 +194,13 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="styles.css">
-<meta property="og:title" content="15&nbsp; Optimizers: Augmented Lagrangian and SDP Barriers – Topology Optimization with TopOpt.jl">
+<meta property="og:title" content="15&nbsp; Augmented Lagrangian and SDP Barriers – Topology Optimization with TopOpt.jl">
 <meta property="og:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta property="og:image" content="https://topopt.dev/stable/book/preview.png">
 <meta property="og:site_name" content="Topology Optimization with TopOpt.jl">
 <meta property="og:image:height" content="630">
 <meta property="og:image:width" content="1200">
-<meta name="twitter:title" content="15&nbsp; Optimizers: Augmented Lagrangian and SDP Barriers – Topology Optimization with TopOpt.jl">
+<meta name="twitter:title" content="15&nbsp; Augmented Lagrangian and SDP Barriers – Topology Optimization with TopOpt.jl">
 <meta name="twitter:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta name="twitter:image" content="https://topopt.dev/stable/book/preview.png">
 <meta name="twitter:image-height" content="630">
@@ -258,7 +258,7 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05e-augmented-lagrangian.html"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05e-augmented-lagrangian.html"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Augmented Lagrangian and SDP Barriers</span></a></li></ol></nav>
         <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -294,19 +294,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./fea.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Formulation and Discretization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./fea-solvers.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Linear Solvers and Solver Interface</span></span></a>
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Linear Solvers and the Solver Interface</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./fea-verification.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Physics Variants and Verification</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -370,37 +370,37 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimization Problems and Optimality Conditions</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Gradient Methods, SQP, and MMA</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Interior-Point Methods (Ipopt)</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">A Native Interior-Point Solver</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Augmented Lagrangian and SDP Barriers</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Other Algorithms and a Practical Guide</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -423,31 +423,31 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level Sets and the Structural Model</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Boundary Evolution</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">The Nodal Level-Set Map</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Connections, Limits, and Special Cases</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Implementation and Scope</span></span></a>
   </div>
 </li>
       </ul>
@@ -464,19 +464,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping and Capsules</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-mmc.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Moving Morphable Components and Voids</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-compare.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Densities, Level Sets and Features Compared</span></span></a>
   </div>
 </li>
       </ul>
@@ -629,9 +629,9 @@ window.Quarto = {
 <!-- main -->
 <main class="content" id="quarto-document-content">
 
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05e-augmented-lagrangian.html"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></a></li></ol></nav>
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05e-augmented-lagrangian.html"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Augmented Lagrangian and SDP Barriers</span></a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></h1>
+<h1 class="title"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Augmented Lagrangian and SDP Barriers</span></h1>
 </div>
 
 
@@ -1000,7 +1000,7 @@ Figure&nbsp;15.6: The PHR term <span class="math inline">\(\psi(g;\lambda,r)\)</
 </section>
 <section id="semidefinite-barrier-methods" class="level2" data-number="15.2">
 <h2 data-number="15.2" class="anchored" data-anchor-id="semidefinite-barrier-methods"><span class="header-section-number">15.2</span> Semidefinite barrier methods</h2>
-<p>Buckling constraints are matrix inequalities <span class="math inline">\(S(x)\succeq0\)</span> (positive semidefinite). Why not simply constrain the smallest eigenvalue, <span class="math inline">\(\lambda_{\min}(S(x))\ge0\)</span>? Because <span class="math inline">\(\lambda_{\min}\)</span> is not differentiable where two eigenvalues coincide, and optimized structures tend to drive several buckling modes to the same critical load (see <a href="./08-buckling.html">Buckling Constraints</a>). The matrix inequality avoids this: <span class="math inline">\(-\log\det S\)</span> depends smoothly on <span class="math inline">\(x\)</span> for as long as <span class="math inline">\(S\succ0\)</span>, whatever the multiplicities. A typical example is the stability matrix <span class="math inline">\(S(x)=K(x)+cK_\sigma(u(x),x)\)</span>, where <span class="math inline">\(K(x)\)</span> is the elastic stiffness matrix, <span class="math inline">\(u(x)\)</span> the displacement, <span class="math inline">\(K_\sigma\)</span> the geometric (stress) stiffness matrix introduced in <a href="./fea-verification.html">FEA: Physics Variants and Verification</a>, and <span class="math inline">\(c&gt;0\)</span> the load-scale factor (this <span class="math inline">\(c\)</span> is the load factor, not the AL penalty parameter above). A positive-semidefinite constraint is handled by a <strong>logarithmic barrier</strong>: <span class="math inline">\(-\tau\log\det S(x)\)</span> added to the objective, with <span class="math inline">\(\tau&gt;0\)</span> decreased toward zero; <span class="math inline">\(\tau\)</span> plays the role of <span class="math inline">\(\mu\)</span> in the interior-point sub-chapters. As shown with eigenvalues in <a href="./05d-native-ipm.html">Optimizers: Native Interior-Point Solver</a>, <span class="math inline">\(-\log\det S\)</span> is the scalar log barrier applied to every eigenvalue of <span class="math inline">\(S\)</span>. To derive its properties directly, let <span class="math inline">\(S\succ0\)</span> (symmetric and strictly positive definite, meaning all its eigenvalues are positive, so that <span class="math inline">\(S^{-1}\)</span> and <span class="math inline">\(\log\det S\)</span> are defined) and consider a symmetric perturbation <span class="math inline">\(S+tH\)</span>. Since <span class="math inline">\(\det(S+tH)=\det S\det(I+tS^{-1/2}HS^{-1/2})\)</span>, the derivative of <span class="math inline">\(\log\det S\)</span> is <span class="math inline">\(\frac{d}{dt}\log\det(S+tH)|_{t=0}=\operatorname{tr}(S^{-1}H)\)</span>; with respect to the matrix argument this means the gradient of <span class="math inline">\(\log\det S\)</span> is <span class="math inline">\(S^{-1}\)</span> (in the Frobenius inner product <span class="math inline">\(\langle A,B\rangle_F=\operatorname{tr}(A^{\mathsf T}B)\)</span>, the sum of entrywise products). Hence the gradient of <span class="math inline">\(-\tau\log\det S\)</span> is <span class="math inline">\(-\tau S^{-1}\)</span>, and its second directional derivative is <span class="math inline">\(\tau\operatorname{tr}(S^{-1}HS^{-1}H)\)</span>, which is positive for nonzero symmetric <span class="math inline">\(H\)</span> because <span class="math inline">\(S\succ0\)</span>. Thus <span class="math inline">\(-\log\det S\)</span> is convex in the matrix argument <span class="math inline">\(S\)</span> and its matrix Hessian is positive definite on symmetric perturbations; as a function of design variables it is not necessarily convex because <span class="math inline">\(S(x)\)</span> may be nonlinear. The barrier value, gradient, and Hessian-vector products require factorizations of <span class="math inline">\(S\)</span> and traces/products involving <span class="math inline">\(S^{-1}\)</span> and derivatives of <span class="math inline">\(S\)</span>, while design-space Newton/Hessian-vector products still require derivatives of <span class="math inline">\(S(x)\)</span> (not merely <span class="math inline">\(S\)</span> and <span class="math inline">\(S^{-1}\)</span>). As an eigenvalue of <span class="math inline">\(S\)</span> approaches zero, <span class="math inline">\(-\log\det S=-\sum_i\log\lambda_i(S)\to+\infty\)</span>, so the barrier keeps the iterate strictly positive definite; as <span class="math inline">\(\tau\to0\)</span>, barrier minimizers approach the boundary and converge to a feasible point under standard barrier theory. If <span class="math inline">\(S\)</span> is scaled by a factor <span class="math inline">\(\alpha&gt;0\)</span>, the barrier shifts by <span class="math inline">\(-\tau n\log\alpha\)</span>, where <span class="math inline">\(n\)</span> is the dimension of the matrix <span class="math inline">\(S\)</span>. That shift is constant in the design variables and therefore does not change the theoretical central path or minimizer for fixed <span class="math inline">\(\tau\)</span>; scaling <span class="math inline">\(S\)</span> to have eigenvalues of order one is important for matrix-factorization conditioning and solver scaling/tolerances. Because the barrier is defined only for <span class="math inline">\(S\succ0\)</span>, the initial matrix (or a relaxed/slacked formulation) must be strictly positive definite. Log-determinant barriers are self-concordant, so the polynomial-complexity results for convex conic programming apply <span class="citation" data-cites="NesterovNemirovskii1994">(<a href="references.html#ref-NesterovNemirovskii1994" role="doc-biblioref">Nesterov and Nemirovskii 1994</a>)</span>.</p>
+<p>Buckling constraints are matrix inequalities <span class="math inline">\(S(x)\succeq0\)</span> (positive semidefinite). Why not simply constrain the smallest eigenvalue, <span class="math inline">\(\lambda_{\min}(S(x))\ge0\)</span>? Because <span class="math inline">\(\lambda_{\min}\)</span> is not differentiable where two eigenvalues coincide, and optimized structures tend to drive several buckling modes to the same critical load (see <a href="./08-buckling.html">Buckling Constraints</a>). The matrix inequality avoids this: <span class="math inline">\(-\log\det S\)</span> depends smoothly on <span class="math inline">\(x\)</span> for as long as <span class="math inline">\(S\succ0\)</span>, whatever the multiplicities. A typical example is the stability matrix <span class="math inline">\(S(x)=K(x)+cK_\sigma(u(x),x)\)</span>, where <span class="math inline">\(K(x)\)</span> is the elastic stiffness matrix, <span class="math inline">\(u(x)\)</span> the displacement, <span class="math inline">\(K_\sigma\)</span> the geometric (stress) stiffness matrix introduced in <a href="./fea-verification.html">FEA: Physics Variants and Verification</a>, and <span class="math inline">\(c&gt;0\)</span> the load-scale factor (this <span class="math inline">\(c\)</span> is the load factor, not the AL penalty parameter above). A positive-semidefinite constraint is handled by a <strong>logarithmic barrier</strong>: <span class="math inline">\(-\tau\log\det S(x)\)</span> added to the objective, with <span class="math inline">\(\tau&gt;0\)</span> decreased toward zero; <span class="math inline">\(\tau\)</span> plays the role of <span class="math inline">\(\mu\)</span> in the interior-point sub-chapters. As shown with eigenvalues in <a href="./05d-native-ipm.html">A Native Interior-Point Solver</a>, <span class="math inline">\(-\log\det S\)</span> is the scalar log barrier applied to every eigenvalue of <span class="math inline">\(S\)</span>. To derive its properties directly, let <span class="math inline">\(S\succ0\)</span> (symmetric and strictly positive definite, meaning all its eigenvalues are positive, so that <span class="math inline">\(S^{-1}\)</span> and <span class="math inline">\(\log\det S\)</span> are defined) and consider a symmetric perturbation <span class="math inline">\(S+tH\)</span>. Since <span class="math inline">\(\det(S+tH)=\det S\det(I+tS^{-1/2}HS^{-1/2})\)</span>, the derivative of <span class="math inline">\(\log\det S\)</span> is <span class="math inline">\(\frac{d}{dt}\log\det(S+tH)|_{t=0}=\operatorname{tr}(S^{-1}H)\)</span>; with respect to the matrix argument this means the gradient of <span class="math inline">\(\log\det S\)</span> is <span class="math inline">\(S^{-1}\)</span> (in the Frobenius inner product <span class="math inline">\(\langle A,B\rangle_F=\operatorname{tr}(A^{\mathsf T}B)\)</span>, the sum of entrywise products). Hence the gradient of <span class="math inline">\(-\tau\log\det S\)</span> is <span class="math inline">\(-\tau S^{-1}\)</span>, and its second directional derivative is <span class="math inline">\(\tau\operatorname{tr}(S^{-1}HS^{-1}H)\)</span>, which is positive for nonzero symmetric <span class="math inline">\(H\)</span> because <span class="math inline">\(S\succ0\)</span>. Thus <span class="math inline">\(-\log\det S\)</span> is convex in the matrix argument <span class="math inline">\(S\)</span> and its matrix Hessian is positive definite on symmetric perturbations; as a function of design variables it is not necessarily convex because <span class="math inline">\(S(x)\)</span> may be nonlinear. The barrier value, gradient, and Hessian-vector products require factorizations of <span class="math inline">\(S\)</span> and traces/products involving <span class="math inline">\(S^{-1}\)</span> and derivatives of <span class="math inline">\(S\)</span>, while design-space Newton/Hessian-vector products still require derivatives of <span class="math inline">\(S(x)\)</span> (not merely <span class="math inline">\(S\)</span> and <span class="math inline">\(S^{-1}\)</span>). As an eigenvalue of <span class="math inline">\(S\)</span> approaches zero, <span class="math inline">\(-\log\det S=-\sum_i\log\lambda_i(S)\to+\infty\)</span>, so the barrier keeps the iterate strictly positive definite; as <span class="math inline">\(\tau\to0\)</span>, barrier minimizers approach the boundary and converge to a feasible point under standard barrier theory. If <span class="math inline">\(S\)</span> is scaled by a factor <span class="math inline">\(\alpha&gt;0\)</span>, the barrier shifts by <span class="math inline">\(-\tau n\log\alpha\)</span>, where <span class="math inline">\(n\)</span> is the dimension of the matrix <span class="math inline">\(S\)</span>. That shift is constant in the design variables and therefore does not change the theoretical central path or minimizer for fixed <span class="math inline">\(\tau\)</span>; scaling <span class="math inline">\(S\)</span> to have eigenvalues of order one is important for matrix-factorization conditioning and solver scaling/tolerances. Because the barrier is defined only for <span class="math inline">\(S\succ0\)</span>, the initial matrix (or a relaxed/slacked formulation) must be strictly positive definite. Log-determinant barriers are self-concordant, so the polynomial-complexity results for convex conic programming apply <span class="citation" data-cites="NesterovNemirovskii1994">(<a href="references.html#ref-NesterovNemirovskii1994" role="doc-biblioref">Nesterov and Nemirovskii 1994</a>)</span>.</p>
 <div id="fig-auglag-sdp-logdet" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-auglag-sdp-logdet-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -1265,7 +1265,7 @@ Walker, Homer F., and Peng Ni. 2011. <span>“Anderson Acceleration for Fixed-Po
   });
 })();
 </script>
-<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="true" hidden="">Hide contents</button>
+<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="false" hidden="">Show contents</button>
 <script>
 (function () {
   function initTocToggle() {
@@ -1282,6 +1282,15 @@ Walker, Homer F., and Peng Ni. 2011. <span>“Anderson Acceleration for Fixed-Po
       document.body.appendChild(btn);
     }
     btn.hidden = false;
+
+    // Hidden by default; the reader's last choice is remembered across pages.
+    var KEY = "topopt-book-toc";
+    function remember(open) {
+      try { localStorage.setItem(KEY, open ? "shown" : "hidden"); } catch (e) {}
+    }
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    if (saved !== "shown") document.body.classList.add("toc-hidden");
 
     var mq = window.matchMedia("(max-width: 1320px)");
     function isNarrow() {
@@ -1308,6 +1317,7 @@ Walker, Homer F., and Peng Ni. 2011. <span>“Anderson Acceleration for Fixed-Po
         document.body.classList.remove("toc-force-open");
       }
       update();
+      if (!isNarrow()) remember(isOpen());
     });
 
     function onMediaChange() {
@@ -2887,13 +2897,13 @@ Walker, Homer F., and Peng Ni. 2011. <span>“Anderson Acceleration for Fixed-Po
   </script>
 <nav class="page-navigation">
   <div class="nav-page nav-page-previous">
-      <a href="./05d-native-ipm.html" class="pagination-link" aria-label="Optimizers: Native Interior-Point Solver">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span>
+      <a href="./05d-native-ipm.html" class="pagination-link" aria-label="A Native Interior-Point Solver">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">A Native Interior-Point Solver</span></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="./05f-algorithms-practice.html" class="pagination-link" aria-label="Optimizers: Other Algorithms and Practical Guide">
-        <span class="nav-page-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span> <i class="bi bi-arrow-right-short"></i>
+      <a href="./05f-algorithms-practice.html" class="pagination-link" aria-label="Other Algorithms and a Practical Guide">
+        <span class="nav-page-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Other Algorithms and a Practical Guide</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

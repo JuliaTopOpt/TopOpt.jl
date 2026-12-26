@@ -8,7 +8,7 @@
 
 <meta name="description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 
-<title>11&nbsp; Optimizers: Problems and Optimality – Topology Optimization with TopOpt.jl</title>
+<title>11&nbsp; Optimization Problems and Optimality Conditions – Topology Optimization with TopOpt.jl</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -194,13 +194,13 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="styles.css">
-<meta property="og:title" content="11&nbsp; Optimizers: Problems and Optimality – Topology Optimization with TopOpt.jl">
+<meta property="og:title" content="11&nbsp; Optimization Problems and Optimality Conditions – Topology Optimization with TopOpt.jl">
 <meta property="og:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta property="og:image" content="https://topopt.dev/stable/book/preview.png">
 <meta property="og:site_name" content="Topology Optimization with TopOpt.jl">
 <meta property="og:image:height" content="630">
 <meta property="og:image:width" content="1200">
-<meta name="twitter:title" content="11&nbsp; Optimizers: Problems and Optimality – Topology Optimization with TopOpt.jl">
+<meta name="twitter:title" content="11&nbsp; Optimization Problems and Optimality Conditions – Topology Optimization with TopOpt.jl">
 <meta name="twitter:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta name="twitter:image" content="https://topopt.dev/stable/book/preview.png">
 <meta name="twitter:image-height" content="630">
@@ -258,7 +258,7 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05-optimizers.html"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05-optimizers.html"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimization Problems and Optimality Conditions</span></a></li></ol></nav>
         <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -294,19 +294,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./fea.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Formulation and Discretization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./fea-solvers.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Linear Solvers and Solver Interface</span></span></a>
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Linear Solvers and the Solver Interface</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./fea-verification.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Physics Variants and Verification</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -370,37 +370,37 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimization Problems and Optimality Conditions</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Gradient Methods, SQP, and MMA</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Interior-Point Methods (Ipopt)</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">A Native Interior-Point Solver</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Augmented Lagrangian and SDP Barriers</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Other Algorithms and a Practical Guide</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -423,31 +423,31 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level Sets and the Structural Model</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Boundary Evolution</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">The Nodal Level-Set Map</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Connections, Limits, and Special Cases</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Implementation and Scope</span></span></a>
   </div>
 </li>
       </ul>
@@ -464,19 +464,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping and Capsules</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-mmc.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Moving Morphable Components and Voids</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-compare.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Densities, Level Sets and Features Compared</span></span></a>
   </div>
 </li>
       </ul>
@@ -633,9 +633,9 @@ window.Quarto = {
 <!-- main -->
 <main class="content" id="quarto-document-content">
 
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05-optimizers.html"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></a></li></ol></nav>
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05-optimizers.html"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimization Problems and Optimality Conditions</span></a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></h1>
+<h1 class="title"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimization Problems and Optimality Conditions</span></h1>
 </div>
 
 
@@ -702,7 +702,7 @@ window.Quarto = {
 <p>For the two design paradigms introduced in <a href="./01-problem.html">The Standard Problem</a>, the optimizer families are:</p>
 <ol type="1">
 <li><strong>Density/NLP optimizers</strong> — <code>MMA87</code>/<code>MMA02</code> (original and globally convergent variants of MMA; here “globally convergent” means that, under standard assumptions, the iterates converge to a KKT point from <em>any</em> starting design; a KKT point is usually but not always a local minimum, and it is never guaranteed to be the global optimum), <code>IpoptAlg</code> (interior-point solver), <code>AugLagAlg</code> (augmented Lagrangian), and related methods optimize continuous element densities (or nodal level-set values) in a Nonconvex.jl model.</li>
-<li><strong>Level-set boundary evolution</strong> — the Hamilton–Jacobi drivers in <code>TopOpt.LevelSet</code> and <code>TopOpt.OpenLSTO</code> do not call a generic NLP solver on element densities. They compute a normal boundary velocity from shape sensitivities and advance the signed-distance field, with velocity extension, reinitialization, and optional hole nucleation (steps explained in <a href="./12b-boundary-evolution.html">Level-Set Method: Boundary Evolution</a>).</li>
+<li><strong>Level-set boundary evolution</strong> — the Hamilton–Jacobi drivers in <code>TopOpt.LevelSet</code> and <code>TopOpt.OpenLSTO</code> do not call a generic NLP solver on element densities. They compute a normal boundary velocity from shape sensitivities and advance the signed-distance field, with velocity extension, reinitialization, and optional hole nucleation (steps explained in <a href="./12b-boundary-evolution.html">Boundary Evolution</a>).</li>
 <li><strong>Evolutionary methods</strong> — <code>BESO</code> and <code>GESO</code> (bi-directional evolutionary structural optimization and genetic evolutionary structural optimization, respectively; see the evolutionary-methods section) update binary element topologies (solid/void element layouts) directly.</li>
 <li><strong>Sequential binary methods</strong> — <code>TOBSAlg</code>/<code>GTOBSAlg</code> (topology optimization of binary structures and its generalized variant) solve a sequence of binary linear programs (linear optimization problems with each variable fixed at 0 or 1). Mixed-integer truss models (some variables are restricted to integer values) can be solved by branch-and-bound (a search tree over integer variables) with Juniper (the NonconvexJuniper mixed-integer branch-and-bound solver), which uses Ipopt for the continuous relaxations; because Ipopt is a local solver, the result is a binary-feasible incumbent, not a certified global optimum, when the relaxations are nonconvex.</li>
 </ol>
@@ -1438,7 +1438,7 @@ Wright, Stephen J. 1997. <em>Primal-Dual Interior-Point Methods</em>. SIAM.
   });
 })();
 </script>
-<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="true" hidden="">Hide contents</button>
+<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="false" hidden="">Show contents</button>
 <script>
 (function () {
   function initTocToggle() {
@@ -1455,6 +1455,15 @@ Wright, Stephen J. 1997. <em>Primal-Dual Interior-Point Methods</em>. SIAM.
       document.body.appendChild(btn);
     }
     btn.hidden = false;
+
+    // Hidden by default; the reader's last choice is remembered across pages.
+    var KEY = "topopt-book-toc";
+    function remember(open) {
+      try { localStorage.setItem(KEY, open ? "shown" : "hidden"); } catch (e) {}
+    }
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    if (saved !== "shown") document.body.classList.add("toc-hidden");
 
     var mq = window.matchMedia("(max-width: 1320px)");
     function isNarrow() {
@@ -1481,6 +1490,7 @@ Wright, Stephen J. 1997. <em>Primal-Dual Interior-Point Methods</em>. SIAM.
         document.body.classList.remove("toc-force-open");
       }
       update();
+      if (!isNarrow()) remember(isOpen());
     });
 
     function onMediaChange() {
@@ -3065,8 +3075,8 @@ Wright, Stephen J. 1997. <em>Primal-Dual Interior-Point Methods</em>. SIAM.
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="./05b-gradient-sqp-mma.html" class="pagination-link" aria-label="Optimizers: Gradient, SQP, and MMA">
-        <span class="nav-page-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span> <i class="bi bi-arrow-right-short"></i>
+      <a href="./05b-gradient-sqp-mma.html" class="pagination-link" aria-label="Gradient Methods, SQP, and MMA">
+        <span class="nav-page-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Gradient Methods, SQP, and MMA</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

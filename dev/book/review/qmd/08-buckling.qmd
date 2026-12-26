@@ -629,8 +629,8 @@ or when a reduced-order model is available: the log-determinant barrier
 treats all modes simultaneously and requires no *a priori* mode count. In
 TopOpt.jl the buckling tutorial uses `SDPBarrierAlg` from
 `NonconvexSemidefinite.jl` with `IpoptAlg` as the sub-solver, as described in
-[Optimizers: Augmented Lagrangian and SDP Barriers](05e-augmented-lagrangian.qmd). The `NonconvexInteriorPoint` package discussed in
-[Optimizers: Native Interior-Point Solver](05d-native-ipm.qmd) provides a native interior-point alternative
+[Augmented Lagrangian and SDP Barriers](05e-augmented-lagrangian.qmd). The `NonconvexInteriorPoint` package discussed in
+[A Native Interior-Point Solver](05d-native-ipm.qmd) provides a native interior-point alternative
 with per-constraint PSD barrier oracles and matrix-free or trace-estimated
 log-determinant evaluation for large sparse SDPs; `SDPBarrierAlg` remains
 the barrier meta-algorithm with a general NLP sub-solver. The SDP barrier's

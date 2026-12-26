@@ -8,7 +8,7 @@
 
 <meta name="description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 
-<title>12&nbsp; Optimizers: Gradient, SQP, and MMA – Topology Optimization with TopOpt.jl</title>
+<title>12&nbsp; Gradient Methods, SQP, and MMA – Topology Optimization with TopOpt.jl</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -194,13 +194,13 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="styles.css">
-<meta property="og:title" content="12&nbsp; Optimizers: Gradient, SQP, and MMA – Topology Optimization with TopOpt.jl">
+<meta property="og:title" content="12&nbsp; Gradient Methods, SQP, and MMA – Topology Optimization with TopOpt.jl">
 <meta property="og:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta property="og:image" content="https://topopt.dev/stable/book/preview.png">
 <meta property="og:site_name" content="Topology Optimization with TopOpt.jl">
 <meta property="og:image:height" content="630">
 <meta property="og:image:width" content="1200">
-<meta name="twitter:title" content="12&nbsp; Optimizers: Gradient, SQP, and MMA – Topology Optimization with TopOpt.jl">
+<meta name="twitter:title" content="12&nbsp; Gradient Methods, SQP, and MMA – Topology Optimization with TopOpt.jl">
 <meta name="twitter:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta name="twitter:image" content="https://topopt.dev/stable/book/preview.png">
 <meta name="twitter:image-height" content="630">
@@ -258,7 +258,7 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05b-gradient-sqp-mma.html"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05b-gradient-sqp-mma.html"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Gradient Methods, SQP, and MMA</span></a></li></ol></nav>
         <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -294,19 +294,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./fea.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Formulation and Discretization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./fea-solvers.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Linear Solvers and Solver Interface</span></span></a>
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Linear Solvers and the Solver Interface</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./fea-verification.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Physics Variants and Verification</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -370,37 +370,37 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimization Problems and Optimality Conditions</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Gradient Methods, SQP, and MMA</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Interior-Point Methods (Ipopt)</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">A Native Interior-Point Solver</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Augmented Lagrangian and SDP Barriers</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Other Algorithms and a Practical Guide</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -423,31 +423,31 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level Sets and the Structural Model</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Boundary Evolution</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">The Nodal Level-Set Map</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Connections, Limits, and Special Cases</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Implementation and Scope</span></span></a>
   </div>
 </li>
       </ul>
@@ -464,19 +464,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping and Capsules</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-mmc.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Moving Morphable Components and Voids</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-compare.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Densities, Level Sets and Features Compared</span></span></a>
   </div>
 </li>
       </ul>
@@ -631,9 +631,9 @@ window.Quarto = {
 <!-- main -->
 <main class="content" id="quarto-document-content">
 
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05b-gradient-sqp-mma.html"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></a></li></ol></nav>
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05b-gradient-sqp-mma.html"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Gradient Methods, SQP, and MMA</span></a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></h1>
+<h1 class="title"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Gradient Methods, SQP, and MMA</span></h1>
 </div>
 
 
@@ -650,7 +650,7 @@ window.Quarto = {
 </header>
 
 
-<p>This sub-chapter covers the local methods (methods that improve the current design step by step and can stop at a nearby local optimum) used when gradients are available: gradient, Newton, and quasi-Newton steps (Newton uses the curvature of the objective; quasi-Newton builds an approximation to that curvature), sequential quadratic programming (SQP; solving a sequence of quadratic models of a constrained problem), and convex separable approximations with moving asymptotes (MMA; replacing the objective and constraints by simpler convex functions that split into one-variable terms and whose denominators are controlled by movable boundaries called asymptotes). It uses <span class="math inline">\(x\)</span> for the design vector, <span class="math inline">\(J\)</span> for the objective, and the constraint notation from <a href="./05-optimizers.html">Optimizers: Problems and Optimality</a>.</p>
+<p>This sub-chapter covers the local methods (methods that improve the current design step by step and can stop at a nearby local optimum) used when gradients are available: gradient, Newton, and quasi-Newton steps (Newton uses the curvature of the objective; quasi-Newton builds an approximation to that curvature), sequential quadratic programming (SQP; solving a sequence of quadratic models of a constrained problem), and convex separable approximations with moving asymptotes (MMA; replacing the objective and constraints by simpler convex functions that split into one-variable terms and whose denominators are controlled by movable boundaries called asymptotes). It uses <span class="math inline">\(x\)</span> for the design vector, <span class="math inline">\(J\)</span> for the objective, and the constraint notation from <a href="./05-optimizers.html">Optimization Problems and Optimality Conditions</a>.</p>
 <section id="gradient-newton-and-quasi-newton-methods" class="level2" data-number="12.1">
 <h2 data-number="12.1" class="anchored" data-anchor-id="gradient-newton-and-quasi-newton-methods"><span class="header-section-number">12.1</span> Gradient, Newton, and quasi-Newton methods</h2>
 <p>Most large topology optimization problems are solved by first-order methods (which use only gradients) or quasi-Newton methods because forming the dense Hessian <span class="math inline">\(H\)</span> (the matrix of second derivatives, with one row and column per variable) is infeasible for <span class="math inline">\(10^5\)</span>–<span class="math inline">\(10^7\)</span> variables. The basic building blocks are nevertheless easy to derive from a local quadratic model. For a smooth unconstrained <span class="math inline">\(f\)</span> at <span class="math inline">\(x\)</span> with gradient <span class="math inline">\(g=\nabla f(x)\)</span> and Hessian <span class="math inline">\(H=\nabla^2 f(x)\)</span>, <span class="math inline">\(f(x+d)\approx f(x)+g^{\mathsf T}d+\frac12 d^{\mathsf T}Hd\)</span>. Setting the gradient of the quadratic model to zero gives the <strong>Newton step</strong> <span class="math inline">\(Hd=-g,\qquad d_{\text{N}}=-H^{-1}g\)</span>. Near a strict local minimum with positive-definite <span class="math inline">\(H\)</span> (all its eigenvalues are positive), Newton’s method with a full step converges quadratically (the error is roughly squared each iteration) <span class="citation" data-cites="NocedalWright2006">(<a href="references.html#ref-NocedalWright2006" role="doc-biblioref">Nocedal and Wright 2006</a>)</span>. Far from a minimum <span class="math inline">\(H\)</span> may be indefinite (having both positive and negative curvature directions) and the Newton step need not be a descent direction (a direction in which <span class="math inline">\(f\)</span> initially decreases); a <strong>damped Newton</strong> method adds a line search or trust region (a constrained region around the iterate in which the local model is trusted) and accepts a step only when it decreases <span class="math inline">\(f\)</span>. A backtracking line search tries <span class="math inline">\(x+\alpha d\)</span> with <span class="math inline">\(\alpha=1,\frac12,\frac14,\dots\)</span> until the Armijo condition <span class="math inline">\(f(x+\alpha d)\le f(x)+c_1\alpha g^{\mathsf T}d, \qquad 0&lt;c_1&lt;\tfrac12\)</span>, holds for a descent direction <span class="math inline">\(g^{\mathsf T}d&lt;0\)</span>. The right-hand side is the straight-line prediction <span class="math inline">\(f(x)+\alpha g^{\mathsf T}d\)</span> with its slope reduced by the factor <span class="math inline">\(c_1\)</span>: the condition asks the step to achieve at least a fraction <span class="math inline">\(c_1\)</span> of the decrease that the tangent line promises. A tiny value such as <span class="math inline">\(c_1=10^{-4}\)</span> (the common default) only rejects steps that make essentially no progress or increase <span class="math inline">\(f\)</span>; a value close to one would reject almost every step of a curved function, because a convex function always lies above its tangent. <a href="#fig-line-search-wolfe" class="quarto-xref">Figure&nbsp;<span>12.1</span></a> shows these tests on one line of the Rosenbrock function. The <strong>Wolfe conditions</strong> add a curvature test <span class="math inline">\(\nabla f(x+\alpha d)^{\mathsf T}d\ge c_2\,g^{\mathsf T}d\)</span> with <span class="math inline">\(c_1&lt;c_2&lt;1\)</span>, which rules out steps so short that <span class="math inline">\(f\)</span> is still falling steeply. The strong Wolfe version bounds <span class="math inline">\(|\nabla f(x+\alpha d)^{\mathsf T}d|\)</span> instead <span class="citation" data-cites="NocedalWright2006">(<a href="references.html#ref-NocedalWright2006" role="doc-biblioref">Nocedal and Wright 2006</a>, Ch. 3)</span>.</p>
@@ -722,7 +722,7 @@ for i = k-m, ..., k-2, k-1          # oldest to newest
     b = rho_i * y_i' r
     r = r + (a_i - b) * s_i
 return r                             # r = C_k g_k; step direction d = -r</code></pre>
-<p>Each loop touches every stored vector once, so a step costs about <span class="math inline">\(4mn\)</span> multiply-adds; with <span class="math inline">\(m=10\)</span> and <span class="math inline">\(n=10^6\)</span> design variables this is a few tens of megaflops and 160 MB of storage, compared with <span class="math inline">\(8\,\)</span>TB for a dense <span class="math inline">\(n\times n\)</span> matrix. A quasi-Newton method can also use SR1 (symmetric rank one) updates, which do not enforce positive definiteness and can approximate indefinite Hessians better in some settings; Ipopt (the interior-point solver of <a href="./05c-ipopt.html">Optimizers: Interior-Point Methods (Ipopt)</a>) can use exact Hessian, L-BFGS, or (in general quasi-Newton implementations) other approximations <span class="citation" data-cites="NocedalWright2006">(<a href="references.html#ref-NocedalWright2006" role="doc-biblioref">Nocedal and Wright 2006</a>)</span>. In the augmented Lagrangian inner solver (<a href="./05e-augmented-lagrangian.html">Optimizers: Augmented Lagrangian and SDP Barriers</a>), L-BFGS is used to avoid a dense Hessian; for the compliance FEA system the same quadratic model underlies the conjugate-gradient method derived in <a href="./fea-solvers.html">Finite-Element Analysis: Linear Solvers and Solver Interface</a>.</p>
+<p>Each loop touches every stored vector once, so a step costs about <span class="math inline">\(4mn\)</span> multiply-adds; with <span class="math inline">\(m=10\)</span> and <span class="math inline">\(n=10^6\)</span> design variables this is a few tens of megaflops and 160 MB of storage, compared with <span class="math inline">\(8\,\)</span>TB for a dense <span class="math inline">\(n\times n\)</span> matrix. A quasi-Newton method can also use SR1 (symmetric rank one) updates, which do not enforce positive definiteness and can approximate indefinite Hessians better in some settings; Ipopt (the interior-point solver of <a href="./05c-ipopt.html">Interior-Point Methods (Ipopt)</a>) can use exact Hessian, L-BFGS, or (in general quasi-Newton implementations) other approximations <span class="citation" data-cites="NocedalWright2006">(<a href="references.html#ref-NocedalWright2006" role="doc-biblioref">Nocedal and Wright 2006</a>)</span>. In the augmented Lagrangian inner solver (<a href="./05e-augmented-lagrangian.html">Augmented Lagrangian and SDP Barriers</a>), L-BFGS is used to avoid a dense Hessian; for the compliance FEA system the same quadratic model underlies the conjugate-gradient method derived in <a href="./fea-solvers.html">Linear Solvers and the Solver Interface</a>.</p>
 </section>
 <section id="trust-region" class="level2" data-number="12.2">
 <h2 data-number="12.2" class="anchored" data-anchor-id="trust-region"><span class="header-section-number">12.2</span> Trust-region methods and Newton–CG</h2>
@@ -809,7 +809,7 @@ Table&nbsp;12.1: Line-search and trust-region globalization.
 <tr class="odd">
 <td>Used in this book by</td>
 <td>Ipopt, the native IPM, L-BFGS inner solvers</td>
-<td>the augmented-Lagrangian inner solver’s Newton mode (<code>linesearch=:trustregion</code>, see <a href="./05e-augmented-lagrangian.html">Optimizers: Augmented Lagrangian and SDP Barriers</a>)</td>
+<td>the augmented-Lagrangian inner solver’s Newton mode (<code>linesearch=:trustregion</code>, see <a href="./05e-augmented-lagrangian.html">Augmented Lagrangian and SDP Barriers</a>)</td>
 </tr>
 </tbody>
 </table>
@@ -1016,7 +1016,7 @@ Figure&nbsp;12.12: <strong>MMA in two dimensions</strong> (computed animation wi
 \widetilde f'(x)=0\iff\frac{2-x}{x}=\sqrt{\frac{p}{q}}=3\iff x=0.5 .
 \]</span></p>
 <p>The model now has an interior minimizer, <span class="math inline">\(x=0.5\)</span>, with model value <span class="math inline">\(\widetilde f(0.5)=-1.5+1.5+0.5=0.5\)</span>. The true value <span class="math inline">\(f(0.5)=0.25\)</span> lies below the model value, so this model is conservative at the trial point and MMA02 would accept the step without raising <span class="math inline">\(\rho_{\mathrm{MMA}}\)</span>. The lift has turned a step to the move limit into a step that respects the curvature of <span class="math inline">\(f\)</span>.</p>
-<p>Both variants share <code>MMAOptions</code>; the <code>Tolerance</code> object referenced below is the Nonconvex.jl container of convergence thresholds: <code>kkt</code> bounds the KKT residual (how far the optimality conditions are from holding), <code>f</code> bounds the objective-change threshold, and <code>infeas</code> bounds constraint violation (see Stopping criteria in <a href="./05f-algorithms-practice.html">Optimizers: Other Algorithms and Practical Guide</a>):</p>
+<p>Both variants share <code>MMAOptions</code>; the <code>Tolerance</code> object referenced below is the Nonconvex.jl container of convergence thresholds: <code>kkt</code> bounds the KKT residual (how far the optimality conditions are from holding), <code>f</code> bounds the objective-change threshold, and <code>infeas</code> bounds constraint violation (see Stopping criteria in <a href="./05f-algorithms-practice.html">Other Algorithms and a Practical Guide</a>):</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>options <span class="op">=</span> <span class="fu">MMAOptions</span>(;</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    maxiter<span class="op">=</span><span class="fl">1000</span>,            <span class="co"># total inner iterations (all outer iterations together)</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    outer_maxiter<span class="op">=</span><span class="fl">10</span><span class="op">^</span><span class="fl">8</span>,      <span class="co"># outer iterations (default: effectively unlimited)</span></span>
@@ -1082,7 +1082,7 @@ Figure&nbsp;12.14: <strong>Same problem, different update rules</strong> (comput
 </section>
 <section id="mma-and-optimality-criteria" class="level3" data-number="12.4.6">
 <h3 data-number="12.4.6" class="anchored" data-anchor-id="mma-and-optimality-criteria"><span class="header-section-number">12.4.6</span> MMA and optimality criteria</h3>
-<p>Consider compliance with one volume constraint, <span class="math inline">\(\rho_{\mathrm{MMA}}=0\)</span>, and the general formulation with independent asymptotes, in which <span class="math inline">\(q_{ij}=(x_j^k-L_j)^2(-\partial f_i/\partial x_j)_+\)</span> and <span class="math inline">\(p_{ij}=(U_j-x_j^k)^2(\partial f_i/\partial x_j)_+\)</span>. Choosing <span class="math inline">\(L_j=0\)</span> and <span class="math inline">\(U_j\to\infty\)</span> turns MMA into a reciprocal-variable linearization: since <span class="math inline">\(\partial c/\partial x_j&lt;0\)</span>, only the term <span class="math inline">\(q_{0j}/x_j\)</span> survives in the objective model, the linear volume constraint stays linear, and the subproblem has the closed-form solution <span class="math inline">\(x_j=x_j^k\sqrt{-\partial c/\partial x_j\,/\,(\lambda\,\partial V/\partial x_j)}\)</span> (up to move limits), which is the optimality-criteria update with damping exponent <span class="math inline">\(\tfrac12\)</span> derived in <a href="./05-optimizers.html#optimality-criteria-the-kkt-conditions-as-an-update-rule">Optimizers: Problems and Optimality</a>. OC is thus a special case of convex separable approximation; MMA keeps the same cheap per-variable update while also handling several constraints, constraints with gradients of either sign, and adaptive curvature through the asymptotes. This is why MMA replaced OC as the default once problems moved beyond single-constraint compliance.</p>
+<p>Consider compliance with one volume constraint, <span class="math inline">\(\rho_{\mathrm{MMA}}=0\)</span>, and the general formulation with independent asymptotes, in which <span class="math inline">\(q_{ij}=(x_j^k-L_j)^2(-\partial f_i/\partial x_j)_+\)</span> and <span class="math inline">\(p_{ij}=(U_j-x_j^k)^2(\partial f_i/\partial x_j)_+\)</span>. Choosing <span class="math inline">\(L_j=0\)</span> and <span class="math inline">\(U_j\to\infty\)</span> turns MMA into a reciprocal-variable linearization: since <span class="math inline">\(\partial c/\partial x_j&lt;0\)</span>, only the term <span class="math inline">\(q_{0j}/x_j\)</span> survives in the objective model, the linear volume constraint stays linear, and the subproblem has the closed-form solution <span class="math inline">\(x_j=x_j^k\sqrt{-\partial c/\partial x_j\,/\,(\lambda\,\partial V/\partial x_j)}\)</span> (up to move limits), which is the optimality-criteria update with damping exponent <span class="math inline">\(\tfrac12\)</span> derived in <a href="./05-optimizers.html#optimality-criteria-the-kkt-conditions-as-an-update-rule">Optimization Problems and Optimality Conditions</a>. OC is thus a special case of convex separable approximation; MMA keeps the same cheap per-variable update while also handling several constraints, constraints with gradients of either sign, and adaptive curvature through the asymptotes. This is why MMA replaced OC as the default once problems moved beyond single-constraint compliance.</p>
 <p>The multiplier <span class="math inline">\(\lambda\)</span> in the OC update is found by bisection (<a href="#fig-oc-bisection" class="quarto-xref">Figure&nbsp;<span>12.15</span></a>). The volume after the update decreases monotonically in <span class="math inline">\(\lambda\)</span>, and each trial costs only a closed-form update, without a new finite-element solve.</p>
 <div id="fig-oc-bisection" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
@@ -1339,7 +1339,7 @@ Toint, Philippe L. 1981. <span>“Towards an Efficient Sparsity Exploiting <span
   });
 })();
 </script>
-<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="true" hidden="">Hide contents</button>
+<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="false" hidden="">Show contents</button>
 <script>
 (function () {
   function initTocToggle() {
@@ -1356,6 +1356,15 @@ Toint, Philippe L. 1981. <span>“Towards an Efficient Sparsity Exploiting <span
       document.body.appendChild(btn);
     }
     btn.hidden = false;
+
+    // Hidden by default; the reader's last choice is remembered across pages.
+    var KEY = "topopt-book-toc";
+    function remember(open) {
+      try { localStorage.setItem(KEY, open ? "shown" : "hidden"); } catch (e) {}
+    }
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    if (saved !== "shown") document.body.classList.add("toc-hidden");
 
     var mq = window.matchMedia("(max-width: 1320px)");
     function isNarrow() {
@@ -1382,6 +1391,7 @@ Toint, Philippe L. 1981. <span>“Towards an Efficient Sparsity Exploiting <span
         document.body.classList.remove("toc-force-open");
       }
       update();
+      if (!isNarrow()) remember(isOpen());
     });
 
     function onMediaChange() {
@@ -2961,13 +2971,13 @@ Toint, Philippe L. 1981. <span>“Towards an Efficient Sparsity Exploiting <span
   </script>
 <nav class="page-navigation">
   <div class="nav-page nav-page-previous">
-      <a href="./05-optimizers.html" class="pagination-link" aria-label="Optimizers: Problems and Optimality">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span>
+      <a href="./05-optimizers.html" class="pagination-link" aria-label="Optimization Problems and Optimality Conditions">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimization Problems and Optimality Conditions</span></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="./05c-ipopt.html" class="pagination-link" aria-label="Optimizers: Interior-Point Methods (Ipopt)">
-        <span class="nav-page-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span> <i class="bi bi-arrow-right-short"></i>
+      <a href="./05c-ipopt.html" class="pagination-link" aria-label="Interior-Point Methods (Ipopt)">
+        <span class="nav-page-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Interior-Point Methods (Ipopt)</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

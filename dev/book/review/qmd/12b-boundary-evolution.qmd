@@ -1,5 +1,5 @@
 ---
-title: "Level-Set Method: Boundary Evolution"
+title: "Boundary Evolution"
 ---
 
 This sub-chapter develops the boundary-evolution (Hamilton–Jacobi) level-set
@@ -14,7 +14,7 @@ boundary velocities into the grid, and nucleating (inserting) new holes. Here
 comes from, which keeps the update stable. The chapter uses $\phi$ for the
 level-set field, $V_n$ for the normal boundary velocity, $\alpha_e$ for element
 area fractions, and the structural sensitivity symbols from
-[Level-Set Method: Foundations and Structural Model](12-levelset.qmd).
+[Level Sets and the Structural Model](12-levelset.qmd).
 
 One iteration of the method is the following loop; each box is one section of
 this chapter.
@@ -496,7 +496,7 @@ general bounds are permitted; with only a linear objective, linear
 constraints, and bounds this is a linear program, and the formulation of
 @Jauregui2026 notes that it can be solved with MMA (a gradient-based optimizer
 for structural problems), Ipopt (the interior-point solver described in
-[Optimizers: Interior-Point Methods (Ipopt)](05c-ipopt.qmd)), the simplex
+[Interior-Point Methods (Ipopt)](05c-ipopt.qmd)), the simplex
 method for linear programs, or other numerical optimizers. The
 resulting normal velocities are then extended to the grid and used in
 Hamilton–Jacobi transport.

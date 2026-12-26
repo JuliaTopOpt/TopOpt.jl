@@ -1,5 +1,5 @@
 ---
-title: "Feature Mapping: Foundations and Capsules"
+title: "Feature Mapping and Capsules"
 ---
 
 Density-based topology optimization gives every element its own design

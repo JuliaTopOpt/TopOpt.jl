@@ -8,7 +8,7 @@
 
 <meta name="description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 
-<title>19&nbsp; Level-Set Method: Boundary Evolution – Topology Optimization with TopOpt.jl</title>
+<title>19&nbsp; Boundary Evolution – Topology Optimization with TopOpt.jl</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -194,13 +194,13 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="styles.css">
-<meta property="og:title" content="19&nbsp; Level-Set Method: Boundary Evolution – Topology Optimization with TopOpt.jl">
+<meta property="og:title" content="19&nbsp; Boundary Evolution – Topology Optimization with TopOpt.jl">
 <meta property="og:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta property="og:image" content="https://topopt.dev/stable/book/preview.png">
 <meta property="og:site_name" content="Topology Optimization with TopOpt.jl">
 <meta property="og:image:height" content="630">
 <meta property="og:image:width" content="1200">
-<meta name="twitter:title" content="19&nbsp; Level-Set Method: Boundary Evolution – Topology Optimization with TopOpt.jl">
+<meta name="twitter:title" content="19&nbsp; Boundary Evolution – Topology Optimization with TopOpt.jl">
 <meta name="twitter:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta name="twitter:image" content="https://topopt.dev/stable/book/preview.png">
 <meta name="twitter:image-height" content="630">
@@ -258,7 +258,7 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./12-levelset.html">The Level-Set Method</a></li><li class="breadcrumb-item"><a href="./12b-boundary-evolution.html"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./12-levelset.html">The Level-Set Method</a></li><li class="breadcrumb-item"><a href="./12b-boundary-evolution.html"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Boundary Evolution</span></a></li></ol></nav>
         <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -294,19 +294,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./fea.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Formulation and Discretization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./fea-solvers.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Linear Solvers and Solver Interface</span></span></a>
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Linear Solvers and the Solver Interface</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./fea-verification.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Physics Variants and Verification</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -370,37 +370,37 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimization Problems and Optimality Conditions</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Gradient Methods, SQP, and MMA</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Interior-Point Methods (Ipopt)</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">A Native Interior-Point Solver</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Augmented Lagrangian and SDP Barriers</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Other Algorithms and a Practical Guide</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -423,31 +423,31 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level Sets and the Structural Model</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Boundary Evolution</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">The Nodal Level-Set Map</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Connections, Limits, and Special Cases</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Implementation and Scope</span></span></a>
   </div>
 </li>
       </ul>
@@ -464,19 +464,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping and Capsules</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-mmc.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Moving Morphable Components and Voids</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-compare.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Densities, Level Sets and Features Compared</span></span></a>
   </div>
 </li>
       </ul>
@@ -629,9 +629,9 @@ window.Quarto = {
 <!-- main -->
 <main class="content" id="quarto-document-content">
 
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./12-levelset.html">The Level-Set Method</a></li><li class="breadcrumb-item"><a href="./12b-boundary-evolution.html"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></a></li></ol></nav>
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./12-levelset.html">The Level-Set Method</a></li><li class="breadcrumb-item"><a href="./12b-boundary-evolution.html"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Boundary Evolution</span></a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></h1>
+<h1 class="title"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Boundary Evolution</span></h1>
 </div>
 
 
@@ -648,7 +648,7 @@ window.Quarto = {
 </header>
 
 
-<p>This sub-chapter develops the boundary-evolution (Hamilton–Jacobi) level-set method: initializing the level-set field as a signed distance, extracting boundary geometry with marching squares, converting element sensitivities to boundary motion (sensitivity mapping), optimizing the boundary velocity, advancing <span class="math inline">\(\phi\)</span> with an upwind weighted essentially non-oscillatory (WENO) scheme, restoring the signed-distance property by fast-marching reinitialization (advancing distances outward from the interface), extending boundary velocities into the grid, and nucleating (inserting) new holes. Here <em>upwind</em> means using grid information from the direction the boundary motion comes from, which keeps the update stable. The chapter uses <span class="math inline">\(\phi\)</span> for the level-set field, <span class="math inline">\(V_n\)</span> for the normal boundary velocity, <span class="math inline">\(\alpha_e\)</span> for element area fractions, and the structural sensitivity symbols from <a href="./12-levelset.html">Level-Set Method: Foundations and Structural Model</a>.</p>
+<p>This sub-chapter develops the boundary-evolution (Hamilton–Jacobi) level-set method: initializing the level-set field as a signed distance, extracting boundary geometry with marching squares, converting element sensitivities to boundary motion (sensitivity mapping), optimizing the boundary velocity, advancing <span class="math inline">\(\phi\)</span> with an upwind weighted essentially non-oscillatory (WENO) scheme, restoring the signed-distance property by fast-marching reinitialization (advancing distances outward from the interface), extending boundary velocities into the grid, and nucleating (inserting) new holes. Here <em>upwind</em> means using grid information from the direction the boundary motion comes from, which keeps the update stable. The chapter uses <span class="math inline">\(\phi\)</span> for the level-set field, <span class="math inline">\(V_n\)</span> for the normal boundary velocity, <span class="math inline">\(\alpha_e\)</span> for element area fractions, and the structural sensitivity symbols from <a href="./12-levelset.html">Level Sets and the Structural Model</a>.</p>
 <p>One iteration of the method is the following loop; each box is one section of this chapter.</p>
 <p><img src="figures/12b-boundary-evolution/iteration_loop.png" class="img-fluid" alt="One boundary-evolution iteration: signed distance on the grid, marching squares, FEA and adjoint, sensitivity mapping, velocity subproblem, optional hole nucleation, velocity extension, WENO transport, reinitialization, then repeat."></p>
 <div class="callout callout-style-default callout-note callout-titled">
@@ -897,7 +897,7 @@ g_m(\Omega)+\sum_i L_i\,g_{m,i}\,\delta_i \le 0,
 &amp; \ell_i \le \delta_i \le u_i .
 \end{aligned}
 \]</span></p>
-<p>The box bounds encode the Courant–Friedrichs–Lewy (CFL) step limit <span class="citation" data-cites="CourantFriedrichsLewy1928">(<a href="references.html#ref-CourantFriedrichsLewy1928" role="doc-biblioref">Courant et al. 1928</a>)</span> (a stability bound on how far the boundary can move in one step) and, where needed, the distance to the design-domain boundary. Multiple constraints and general bounds are permitted; with only a linear objective, linear constraints, and bounds this is a linear program, and the formulation of <span class="citation" data-cites="Jauregui2026">Jauregui (<a href="references.html#ref-Jauregui2026" role="doc-biblioref">2026</a>)</span> notes that it can be solved with MMA (a gradient-based optimizer for structural problems), Ipopt (the interior-point solver described in <a href="./05c-ipopt.html">Optimizers: Interior-Point Methods (Ipopt)</a>), the simplex method for linear programs, or other numerical optimizers. The resulting normal velocities are then extended to the grid and used in Hamilton–Jacobi transport.</p>
+<p>The box bounds encode the Courant–Friedrichs–Lewy (CFL) step limit <span class="citation" data-cites="CourantFriedrichsLewy1928">(<a href="references.html#ref-CourantFriedrichsLewy1928" role="doc-biblioref">Courant et al. 1928</a>)</span> (a stability bound on how far the boundary can move in one step) and, where needed, the distance to the design-domain boundary. Multiple constraints and general bounds are permitted; with only a linear objective, linear constraints, and bounds this is a linear program, and the formulation of <span class="citation" data-cites="Jauregui2026">Jauregui (<a href="references.html#ref-Jauregui2026" role="doc-biblioref">2026</a>)</span> notes that it can be solved with MMA (a gradient-based optimizer for structural problems), Ipopt (the interior-point solver described in <a href="./05c-ipopt.html">Interior-Point Methods (Ipopt)</a>), the simplex method for linear programs, or other numerical optimizers. The resulting normal velocities are then extended to the grid and used in Hamilton–Jacobi transport.</p>
 <p>The shared boundary drivers do not solve this general subproblem for either sensitivity mapping. They implement a particular specialization for a single volume target. Let <span class="math inline">\(s_{J,i}\)</span> be the objective sensitivity in the driver’s descending sign convention (positive <span class="math inline">\(s_{J,i}\)</span> increases the objective) and let the volume sensitivity be <span class="math inline">\(s_{V,i}=-1\)</span> for the least-squares mapping or the locally perturbed value from the previous subsection for the local-perturbation mapping. The specialization uses the regularized linearized velocity law <span class="math inline">\(z_i = \lambda_f\,s_{1,i} + \lambda_g\,s_{2,i}, \qquad v_i = -\min(z_i,\,d_{\mathrm{dom},i})\)</span>, where <span class="math inline">\(s_{1,i}\)</span> is the normalized objective sensitivity, <span class="math inline">\(s_{2,i}=s_{V,i}\)</span> (<span class="math inline">\(-1\)</span> for the weighted least-squares mapping and the clamped local-perturbation value for the local-perturbation mapping), <span class="math inline">\(\lambda_g\)</span> is the move limit (<code>lambda_g = moveLimit</code> for compliance and <code>reduced_move_limit</code> for the L-beam stress problem), and <span class="math inline">\(d_{\mathrm{dom},i}\)</span> is the signed distance from the point to the domain boundary. This pointwise form treats one scalar volume multiplier and applies the clamps directly; it is a particular specialization of the general linearized subproblem above, not the general subproblem itself. The corresponding L-beam stress implementation replaces the domain clamp by box bounds:</p>
 <p><span class="math display">\[
 z_i = \operatorname{clamp}(\lambda_g s_{2,i}+\lambda_f s_{1,i},
@@ -1352,7 +1352,7 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
   });
 })();
 </script>
-<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="true" hidden="">Hide contents</button>
+<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="false" hidden="">Show contents</button>
 <script>
 (function () {
   function initTocToggle() {
@@ -1369,6 +1369,15 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
       document.body.appendChild(btn);
     }
     btn.hidden = false;
+
+    // Hidden by default; the reader's last choice is remembered across pages.
+    var KEY = "topopt-book-toc";
+    function remember(open) {
+      try { localStorage.setItem(KEY, open ? "shown" : "hidden"); } catch (e) {}
+    }
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    if (saved !== "shown") document.body.classList.add("toc-hidden");
 
     var mq = window.matchMedia("(max-width: 1320px)");
     function isNarrow() {
@@ -1395,6 +1404,7 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
         document.body.classList.remove("toc-force-open");
       }
       update();
+      if (!isNarrow()) remember(isOpen());
     });
 
     function onMediaChange() {
@@ -2974,13 +2984,13 @@ Sokolowski, Jan, and Antoni Zochowski. 1999. <span>“On the Topological Derivat
   </script>
 <nav class="page-navigation">
   <div class="nav-page nav-page-previous">
-      <a href="./12-levelset.html" class="pagination-link" aria-label="Level-Set Method: Foundations and Structural Model">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span>
+      <a href="./12-levelset.html" class="pagination-link" aria-label="Level Sets and the Structural Model">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level Sets and the Structural Model</span></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="./12c-nodal-map.html" class="pagination-link" aria-label="Level-Set Method: Nodal Parameterization">
-        <span class="nav-page-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span> <i class="bi bi-arrow-right-short"></i>
+      <a href="./12c-nodal-map.html" class="pagination-link" aria-label="The Nodal Level-Set Map">
+        <span class="nav-page-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">The Nodal Level-Set Map</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

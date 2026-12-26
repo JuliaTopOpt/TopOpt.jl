@@ -1,11 +1,11 @@
 ---
-title: "Feature Mapping: Densities, Level Sets and Features Compared"
+title: "Densities, Level Sets and Features Compared"
 ---
 
 TopOpt.jl has three families of design representation: element densities
 ([The Standard Problem](01-problem.qmd)), level sets
 ([The Level-Set Method](12-levelset.qmd)) and geometric features
-([Feature Mapping: Foundations and Capsules](feature-mapping.qmd) and
+([Feature Mapping and Capsules](feature-mapping.qmd) and
 [Moving Morphable Components and Voids](feature-mapping-mmc.qmd)). They all
 produce an element density field for the same finite-element model, so they
 can be compared on one problem with one solver. This chapter does that and
@@ -59,7 +59,7 @@ clamped, a unit downward load at the middle of the right edge, and at most
 - **element densities:** SIMP with $p=3$, a density filter of radius 2, MMA
   from the uniform design 0.4 ([Filters and Projections](03-filters.qmd));
 - **level set:** the boundary-evolution driver `LevelSet.compliance_minimization`
-  from 14 seed holes of radius 3 ([Level-Set Method: Boundary Evolution](12b-boundary-evolution.qmd));
+  from 14 seed holes of radius 3 ([Boundary Evolution](12b-boundary-evolution.qmd));
 - **capsules:** `CapsuleDensityMap` with three capsules, starting from a
   bottom chord, a top chord and a diagonal, as in the
   [feature-mapping tutorial](../tutorials/feature_mapping.html);
@@ -103,7 +103,7 @@ velocity field; feature mapping restricts it to the shapes its primitives
 can form and moves the parameters with an optimizer. Both convert the
 function to element densities with a smoothed step, and both get their
 sensitivities only from a band around the boundary
-([Level-Set Method: Nodal Parameterization](12c-nodal-map.qmd) treats the level-set version).
+([The Nodal Level-Set Map](12c-nodal-map.qmd) treats the level-set version).
 
 **The density method is feature mapping with one feature per element.**
 An element density is a feature that is a single square with an amount of

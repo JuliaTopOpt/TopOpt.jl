@@ -128,7 +128,7 @@ element volumes the greedy choice is optimal, up to rounding at the cut line:
 swapping any chosen element for an unchosen one with a worse ratio can only
 raise the objective.
 This is exactly BESO's thresholding rule (see
-[Optimizers: Other Algorithms and Practical Guide](05f-algorithms-practice.qmd)),
+[Other Algorithms and a Practical Guide](05f-algorithms-practice.qmd)),
 and both are the binary versions of the optimality-criteria comparison of
 sensitivity per unit volume with a volume price. The MILP solver becomes
 essential once there are several constraints, because then no single sort
