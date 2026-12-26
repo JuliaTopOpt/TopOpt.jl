@@ -790,8 +790,9 @@ class FilterFrequency(Scene):
         self.add(M(f"Away from the edges the output equals the filtered smooth part\nto {err:.0e}: the checkerboard "
                    "(amplitude 0.2) is removed\nexactly, and the smooth wave survives slightly flattened.",
                    15, MUTED).move_to([2.75, -1.45, 0]))
-        self.add(M("In 1D the weights (¼, ½, ¼) multiply e<sup>ikx</sup> by cos²(kh/2),\nwhich is 0 at the checkerboard "
-                   "frequency kh = π.", 16, INK).move_to([2.75, -2.85, 0]))
+        self.add(VGroup(M(r"In 1D the weights $(\frac14, \frac12, \frac14)$ multiply $e^{ikx}$ by $\cos^2(kh/2)$,", 16, INK),
+                        M(r"which is 0 at the checkerboard frequency $kh = \pi$.", 16, INK))
+                 .arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([2.75, -2.85, 0]))
 
 
 class GradientGate(Scene):

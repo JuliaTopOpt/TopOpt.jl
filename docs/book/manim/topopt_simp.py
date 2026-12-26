@@ -67,15 +67,17 @@ def _run(job, script="topopt_simp.jl"):
     CACHE.mkdir(exist_ok=True)
     out = CACHE / f"{key}.json"
     if not out.exists():
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir=CACHE) as tmp:  # not /tmp: the results can be large
             jf = Path(tmp) / "job.json"
             jf.write_text(blob.decode())
             cmd = shlex.split(os.environ.get("JULIA_CMD", "julia")) + [
                 "--startup-file=no", f"--project={os.environ.get('TOPOPT_PROJECT', REPO)}",
                 str(HERE / script), str(jf), str(Path(tmp) / "res.json")]
             subprocess.run(cmd, check=True)
-            part = out.with_suffix(".part")  # write next to the target, then rename: never a half-written cache file
-            part.write_text((Path(tmp) / "res.json").read_text())
+            res = (Path(tmp) / "res.json").read_text()
+            json.loads(res)  # refuse to cache a truncated result (e.g. from a full disk)
+            part = out.with_suffix(f".{os.getpid()}.part")  # write next to the target, then rename
+            part.write_text(res)
             os.replace(part, out)
     return json.loads(out.read_text())
 
