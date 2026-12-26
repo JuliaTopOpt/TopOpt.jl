@@ -42,6 +42,14 @@
       "htmlPath": "fea-verification.html"
     },
     {
+      "id": "fea-dynamics",
+      "title": "fea dynamics",
+      "qmdPath": "docs/book/fea-dynamics.qmd",
+      "qmdUrl": "qmd/fea-dynamics.qmd",
+      "ipynbUrl": "preview/fea-dynamics.ipynb",
+      "htmlPath": "fea-dynamics.html"
+    },
+    {
       "id": "01-problem",
       "title": "01 problem",
       "qmdPath": "docs/book/01-problem.qmd",

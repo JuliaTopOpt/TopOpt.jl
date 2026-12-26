@@ -139,9 +139,89 @@ small-strain moduli.
 
 ![Hyperelastic models in uniaxial strain $F=\operatorname{diag}(\lambda,1,1)$, computed with TopOpt.jl's `first_piola_stress`, with the same small-strain moduli ($E=1$, $\nu=0.3$). All four curves are tangent at $\lambda=1$. St. Venant–Kirchhoff stiffens in tension and softens in compression, with a peak of $-0.26$ at $\lambda=0.58$. Neo-Hookean and Mooney–Rivlin stay close to linear elasticity in moderate tension and stiffen sharply in compression. The takeaway: at strains of a few percent the model hardly matters; beyond that, choose it for the strain range expected, and avoid St. Venant–Kirchhoff when elements may be strongly compressed.](figures/nonlinear-mechanics/nl_material_models.png){#fig-nl-material-models}
 
+### The weak form on the reference body {#sec-nl-weak-form}
+
+The test-function argument of the [Finite-Element Analysis](fea.qmd#sec-weak-form)
+chapter carries over unchanged; only the body on which it is made needs a
+decision. Equilibrium holds on the *deformed* body $\Omega$, but $\Omega$
+depends on the unknown displacement, so an integral over it moves while we
+solve. The **total Lagrangian** formulation therefore writes equilibrium on
+the fixed reference body $\Omega_0$, using the first Piola–Kirchhoff stress
+(force per unit reference area):
+
+$$
+-\nabla_X\!\cdot P\bigl(F(u)\bigr)=b_0\ \text{ in }\Omega_0,\qquad
+u=\bar u\ \text{ on }\Gamma_D,\qquad
+P\,N=\bar t_0\ \text{ on }\Gamma_N ,
+$$
+
+where $b_0$ and $\bar t_0$ are the body force and traction per unit
+reference volume and area, and $N$ is the outward normal of $\Omega_0$. The
+four steps are the same as in the linear case (@fig-nl-weak-form):
+
+1. The residual $r=-\nabla_X\!\cdot P-b_0$ is zero at every point, so
+   $\int_{\Omega_0}r\cdot v\,d\Omega_0=0$ for every test field $v$. Nothing
+   about $v$ is assumed; the identity is inherited from equilibrium.
+2. The divergence theorem moves the derivative onto $v$:
+   $\int_{\Omega_0}P:\nabla_Xv\,d\Omega_0-\int_{\partial\Omega_0}(PN)\cdot v\,dA_0$.
+3. On $\Gamma_N$ the traction is known and becomes a load. On $\Gamma_D$ it
+   is the unknown reaction, so $v=0$ there.
+4. Every integral must be finite, so $v\in H^1$.
+
+The result is the principle of virtual work on the reference body: find $u$
+with $u=\bar u$ on $\Gamma_D$ such that
+
+$$
+G(u;v)=\int_{\Omega_0}P\bigl(F(u)\bigr):\nabla_Xv\,d\Omega_0
+-\int_{\Omega_0}b_0\cdot v\,d\Omega_0-\int_{\Gamma_N}\bar t_0\cdot v\,dA_0=0
+\qquad\text{for every } v \text{ with } v=0 \text{ on }\Gamma_D .
+$$
+
+The converse holds as before: $v=\varphi\,r$ recovers equilibrium inside, and
+test fields that are free on $\Gamma_N$ recover the traction condition. The
+same statement can be written on the deformed body with the Cauchy stress and
+$\nabla_xv$ (the *updated Lagrangian* form); it is the same equation after a
+change of variables, $P:\nabla_Xv\,d\Omega_0=\sigma:\nabla_xv\,d\Omega$.
+
+Two properties of $G$ decide everything that follows.
+
+- **$G$ is nonlinear in $u$ but linear in $v$.** The nonlinearity sits in
+  $P(F(u))$; the test function enters linearly, exactly as in the linear
+  case. So the Galerkin argument of the FEA chapter applies without change:
+  testing with each basis function $N_i$ of a free node tests with every
+  field of the mesh, and gives one equation per free DOF,
+  $R_i(u)=G(u_h;N_i)=0$. These equations form the residual vector $R(u)$ of
+  the next section.
+- **Linearizing $G$ in $u$ gives the tangent.** Newton's method needs the
+  change of $G$ when $u$ changes by $\Delta u$, with $v$ held fixed. With
+  $\Delta F=\nabla_X\Delta u$ and the material tangent
+  $\mathbb A=\partial P/\partial F$,
+
+  $$
+  DG(u;v)[\Delta u]=\int_{\Omega_0}\nabla_Xv:\mathbb A:\nabla_X\Delta u\,d\Omega_0 .
+  $$
+
+  The test function stays where it was, and the increment $\Delta u$ plays
+  the part the trial function played in the linear problem. Testing with
+  $N_i$ and expanding $\Delta u=\sum_jN_j\,\Delta u_j$ gives the tangent
+  matrix $K_{T,ij}=\int\nabla_XN_i:\mathbb A:\nabla_XN_j\,d\Omega_0$. Written
+  with $S$ and $E$, $\mathbb A$ splits into a *material* part and a
+  *geometric* part proportional to the current stress, the two parts
+  described below.
+
+For a linear material and small displacements, $P\approx\sigma=C:\varepsilon$,
+$\nabla_X\approx\nabla_x$, $G$ becomes $a(u,v)-\ell(v)$, and $K_T$ becomes
+$K$: the linear weak form is the first term of this one.
+
+::: {#fig-nl-weak-form}
+![](figures/nonlinear-mechanics/nl_weak_form.png){fig-alt="Left: the reference body with a test field v drawn on it, zero on the support. Middle: the deformed body. Right: two boxes stating that the virtual-work equation G(u;v)=0 is nonlinear in u but linear in v, and that its directional derivative in u gives the tangent stiffness."}
+
+**The weak form of a nonlinear problem.** The test field $v$ (purple) lives on the reference body $\Omega_0$ and vanishes on the support $\Gamma_D$ for the same reason as in linear elasticity: the reaction there is unknown. The stress $P(F(u))$ depends nonlinearly on the deformation, but $v$ enters linearly, so testing with the basis functions still gives one equation per free DOF, $R_i(u)=G(u_h;N_i)=0$. Differentiating $G$ in the direction $\Delta u$, with $v$ fixed, gives the tangent stiffness that Newton's method solves with.
+:::
+
 ### The residual, the tangent, and Newton's method
 
-Virtual work on the reference body gives the discrete equilibrium equation
+Testing the virtual-work equation of @sec-nl-weak-form with the basis functions gives the discrete equilibrium equation
 
 $$
 R(u)=\underbrace{\sum_e \int_{\Omega_{0,e}} P(F)\,:\,\nabla_X N\,d\Omega_0}_{f_{\text{int}}(u)}-\lambda f_{\text{ext}}=0 ,

@@ -8,7 +8,7 @@
 
 <meta name="description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 
-<title>14&nbsp; Optimizers: Augmented Lagrangian and SDP Barriers – Topology Optimization with TopOpt.jl</title>
+<title>15&nbsp; Optimizers: Augmented Lagrangian and SDP Barriers – Topology Optimization with TopOpt.jl</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -103,7 +103,7 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-847a3a158921879617e88753e9c54843.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script src="site_libs/quarto-contrib/videojs/video.min.js"></script>
 <link href="site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
@@ -194,13 +194,13 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="styles.css">
-<meta property="og:title" content="14&nbsp; Optimizers: Augmented Lagrangian and SDP Barriers – Topology Optimization with TopOpt.jl">
+<meta property="og:title" content="15&nbsp; Optimizers: Augmented Lagrangian and SDP Barriers – Topology Optimization with TopOpt.jl">
 <meta property="og:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta property="og:image" content="https://topopt.dev/stable/book/preview.png">
 <meta property="og:site_name" content="Topology Optimization with TopOpt.jl">
 <meta property="og:image:height" content="630">
 <meta property="og:image:width" content="1200">
-<meta name="twitter:title" content="14&nbsp; Optimizers: Augmented Lagrangian and SDP Barriers – Topology Optimization with TopOpt.jl">
+<meta name="twitter:title" content="15&nbsp; Optimizers: Augmented Lagrangian and SDP Barriers – Topology Optimization with TopOpt.jl">
 <meta name="twitter:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta name="twitter:image" content="https://topopt.dev/stable/book/preview.png">
 <meta name="twitter:image-height" content="630">
@@ -258,7 +258,7 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05e-augmented-lagrangian.html"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05e-augmented-lagrangian.html"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></a></li></ol></nav>
         <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -309,6 +309,12 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-dynamics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Time-Dependent Problems</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -323,19 +329,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./02-material.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
   </div>
 </li>
       </ul>
@@ -352,55 +358,55 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./ad.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Automatic Differentiation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Automatic Differentiation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
   </div>
 </li>
       </ul>
@@ -417,31 +423,31 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
   </div>
 </li>
       </ul>
@@ -458,19 +464,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-mmc.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-compare.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
   </div>
 </li>
       </ul>
@@ -487,61 +493,61 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./07b-stress-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./nonlinear-mechanics.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</span></span></a>
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./manufacturability.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Manufacturability Constraints, Symmetry, and Design Diagnostics</span></span></a>
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Manufacturability Constraints, Symmetry, and Design Diagnostics</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./eigenfrequency.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Eigenfrequency Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Eigenfrequency Optimization</span></span></a>
   </div>
 </li>
       </ul>
@@ -558,37 +564,37 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+ <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./history.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Homogenization and the Evolution of Topology Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Homogenization and the Evolution of Topology Optimization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./notation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./glossary.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+ <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./references.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">References</span></span></a>
+ <span class="menu-text"><span class="chapter-number">41</span>&nbsp; <span class="chapter-title">References</span></span></a>
   </div>
 </li>
       </ul>
@@ -603,19 +609,19 @@ window.Quarto = {
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#augmented-lagrangian-methods" id="toc-augmented-lagrangian-methods" class="nav-link active" data-scroll-target="#augmented-lagrangian-methods"><span class="header-section-number">14.1</span> Augmented Lagrangian methods</a>
+  <li><a href="#augmented-lagrangian-methods" id="toc-augmented-lagrangian-methods" class="nav-link active" data-scroll-target="#augmented-lagrangian-methods"><span class="header-section-number">15.1</span> Augmented Lagrangian methods</a>
   <ul class="collapse">
-  <li><a href="#from-penalty-to-the-augmented-lagrangian" id="toc-from-penalty-to-the-augmented-lagrangian" class="nav-link" data-scroll-target="#from-penalty-to-the-augmented-lagrangian"><span class="header-section-number">14.1.1</span> From penalty to the augmented Lagrangian</a></li>
-  <li><a href="#rockafellars-penalty-for-inequalities" id="toc-rockafellars-penalty-for-inequalities" class="nav-link" data-scroll-target="#rockafellars-penalty-for-inequalities"><span class="header-section-number">14.1.2</span> Rockafellar’s penalty for inequalities</a></li>
-  <li><a href="#the-augmented-lagrangian-method" id="toc-the-augmented-lagrangian-method" class="nav-link" data-scroll-target="#the-augmented-lagrangian-method"><span class="header-section-number">14.1.3</span> The augmented Lagrangian method</a></li>
-  <li><a href="#convergence-and-convergence-assumptions" id="toc-convergence-and-convergence-assumptions" class="nav-link" data-scroll-target="#convergence-and-convergence-assumptions"><span class="header-section-number">14.1.4</span> Convergence and convergence assumptions</a></li>
-  <li><a href="#first-order-versus-second-order-variants" id="toc-first-order-versus-second-order-variants" class="nav-link" data-scroll-target="#first-order-versus-second-order-variants"><span class="header-section-number">14.1.5</span> First-order versus second-order variants</a></li>
-  <li><a href="#nonconvexauglaglab-auglagalg" id="toc-nonconvexauglaglab-auglagalg" class="nav-link" data-scroll-target="#nonconvexauglaglab-auglagalg"><span class="header-section-number">14.1.6</span> NonconvexAugLagLab: <code>AugLagAlg</code></a></li>
-  <li><a href="#percivalalg-and-the-augmented-lagrangian-family" id="toc-percivalalg-and-the-augmented-lagrangian-family" class="nav-link" data-scroll-target="#percivalalg-and-the-augmented-lagrangian-family"><span class="header-section-number">14.1.7</span> <code>PercivalAlg</code> and the augmented-Lagrangian family</a></li>
+  <li><a href="#from-penalty-to-the-augmented-lagrangian" id="toc-from-penalty-to-the-augmented-lagrangian" class="nav-link" data-scroll-target="#from-penalty-to-the-augmented-lagrangian"><span class="header-section-number">15.1.1</span> From penalty to the augmented Lagrangian</a></li>
+  <li><a href="#rockafellars-penalty-for-inequalities" id="toc-rockafellars-penalty-for-inequalities" class="nav-link" data-scroll-target="#rockafellars-penalty-for-inequalities"><span class="header-section-number">15.1.2</span> Rockafellar’s penalty for inequalities</a></li>
+  <li><a href="#the-augmented-lagrangian-method" id="toc-the-augmented-lagrangian-method" class="nav-link" data-scroll-target="#the-augmented-lagrangian-method"><span class="header-section-number">15.1.3</span> The augmented Lagrangian method</a></li>
+  <li><a href="#convergence-and-convergence-assumptions" id="toc-convergence-and-convergence-assumptions" class="nav-link" data-scroll-target="#convergence-and-convergence-assumptions"><span class="header-section-number">15.1.4</span> Convergence and convergence assumptions</a></li>
+  <li><a href="#first-order-versus-second-order-variants" id="toc-first-order-versus-second-order-variants" class="nav-link" data-scroll-target="#first-order-versus-second-order-variants"><span class="header-section-number">15.1.5</span> First-order versus second-order variants</a></li>
+  <li><a href="#nonconvexauglaglab-auglagalg" id="toc-nonconvexauglaglab-auglagalg" class="nav-link" data-scroll-target="#nonconvexauglaglab-auglagalg"><span class="header-section-number">15.1.6</span> NonconvexAugLagLab: <code>AugLagAlg</code></a></li>
+  <li><a href="#percivalalg-and-the-augmented-lagrangian-family" id="toc-percivalalg-and-the-augmented-lagrangian-family" class="nav-link" data-scroll-target="#percivalalg-and-the-augmented-lagrangian-family"><span class="header-section-number">15.1.7</span> <code>PercivalAlg</code> and the augmented-Lagrangian family</a></li>
   </ul></li>
-  <li><a href="#semidefinite-barrier-methods" id="toc-semidefinite-barrier-methods" class="nav-link" data-scroll-target="#semidefinite-barrier-methods"><span class="header-section-number">14.2</span> Semidefinite barrier methods</a></li>
-  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">14.3</span> Notation</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">14.4</span> Exercises</a></li>
+  <li><a href="#semidefinite-barrier-methods" id="toc-semidefinite-barrier-methods" class="nav-link" data-scroll-target="#semidefinite-barrier-methods"><span class="header-section-number">15.2</span> Semidefinite barrier methods</a></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">15.3</span> Notation</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">15.4</span> Exercises</a></li>
   <li><a href="#software-versions" id="toc-software-versions" class="nav-link" data-scroll-target="#software-versions">Software versions</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/05e-augmented-lagrangian.qmd" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></nav>
@@ -623,9 +629,9 @@ window.Quarto = {
 <!-- main -->
 <main class="content" id="quarto-document-content">
 
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05e-augmented-lagrangian.html"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></a></li></ol></nav>
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05e-augmented-lagrangian.html"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></h1>
+<h1 class="title"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></h1>
 </div>
 
 
@@ -698,19 +704,19 @@ window.Quarto = {
 <p>This sub-chapter is a deep dive on augmented Lagrangian and semidefinite barrier methods. On a first pass, read the idea of the shifted-target augmented Lagrangian and the SDP barrier overview; return here before using the augmented-Lagrangian solver or the buckling stability constraint.</p>
 </div>
 </div>
-<section id="augmented-lagrangian-methods" class="level2" data-number="14.1">
-<h2 data-number="14.1" class="anchored" data-anchor-id="augmented-lagrangian-methods"><span class="header-section-number">14.1</span> Augmented Lagrangian methods</h2>
+<section id="augmented-lagrangian-methods" class="level2" data-number="15.1">
+<h2 data-number="15.1" class="anchored" data-anchor-id="augmented-lagrangian-methods"><span class="header-section-number">15.1</span> Augmented Lagrangian methods</h2>
 <p>The <strong>augmented Lagrangian (AL)</strong> family <span class="citation" data-cites="Hestenes1969 Powell1969 Bertsekas1996">(<a href="references.html#ref-Hestenes1969" role="doc-biblioref">Hestenes 1969</a>; <a href="references.html#ref-Powell1969" role="doc-biblioref">Powell 1969</a>; <a href="references.html#ref-Bertsekas1996" role="doc-biblioref">Bertsekas 1996</a>)</span> is another major option. Its idea fits in one sentence: a quadratic penalty alone must be made infinitely stiff to enforce a constraint exactly, but a quadratic penalty aimed at a <em>shifted target</em> can enforce it exactly with a moderate stiffness, and the multiplier is the shift. It is particularly relevant in TopOpt.jl for constraints that are vectors or groups, such as one local stress constraint per element or one compliance constraint per load scenario, and it works well when the constraint Jacobian is available through matrix-free adjoint or vector-Jacobian products.</p>
-<section id="from-penalty-to-the-augmented-lagrangian" class="level3" data-number="14.1.1">
-<h3 data-number="14.1.1" class="anchored" data-anchor-id="from-penalty-to-the-augmented-lagrangian"><span class="header-section-number">14.1.1</span> From penalty to the augmented Lagrangian</h3>
-<p>Consider the general problem with inequalities <span class="math inline">\(g_i(x)\le0\)</span>, equalities <span class="math inline">\(h_j(x)=0\)</span>, and bounds <span class="math inline">\(l\le x\le u\)</span>, with <span class="math inline">\(E\)</span> equality and <span class="math inline">\(I\)</span> inequality constraints. A pure quadratic penalty <span class="math inline">\(P_r(x)=J(x)+\frac{r}{2}\sum_{j=1}^E h_j(x)^2\)</span> makes violations expensive and drives iterates toward feasibility as <span class="math inline">\(r\to\infty\)</span>. At finite <span class="math inline">\(r\)</span>, however, the minimizer generally violates <span class="math inline">\(h_j=0\)</span> slightly, and the implied multiplier estimate scales like <span class="math inline">\(r h_j(x)\)</span>; accurate multipliers and small violation require very large <span class="math inline">\(r\)</span>. Large <span class="math inline">\(r\)</span> makes the Hessian ill-conditioned, so the inner problem—the minimization over <span class="math inline">\(x\)</span> for fixed multipliers—becomes hard to solve. For example, for <span class="math inline">\(\min\tfrac12(x_1^2+x_2^2)\)</span> subject to <span class="math inline">\(h=x_1+x_2-1=0\)</span>, the penalty Hessian is <span class="math inline">\(I+r\,\mathbf 1\mathbf 1^{\mathsf T}\)</span>, with eigenvalues <span class="math inline">\(1\)</span> and <span class="math inline">\(1+2r\)</span>: the condition number <span class="math inline">\(1+2r\)</span> is 21 for <span class="math inline">\(r=10\)</span> and 2001 for <span class="math inline">\(r=1000\)</span>. The level sets become a long narrow valley along the constraint, which is exactly the situation in which gradient-type inner solvers zigzag (compare <a href="05b-gradient-sqp-mma.html#fig-gd-vs-newton" class="quarto-xref">Figure&nbsp;<span>11.2</span></a>). An AL method keeps <span class="math inline">\(r\)</span> moderate and lets the multiplier do the work (<a href="#fig-penalty-conditioning" class="quarto-xref">Figure&nbsp;<span>14.1</span></a>).</p>
+<section id="from-penalty-to-the-augmented-lagrangian" class="level3" data-number="15.1.1">
+<h3 data-number="15.1.1" class="anchored" data-anchor-id="from-penalty-to-the-augmented-lagrangian"><span class="header-section-number">15.1.1</span> From penalty to the augmented Lagrangian</h3>
+<p>Consider the general problem with inequalities <span class="math inline">\(g_i(x)\le0\)</span>, equalities <span class="math inline">\(h_j(x)=0\)</span>, and bounds <span class="math inline">\(l\le x\le u\)</span>, with <span class="math inline">\(E\)</span> equality and <span class="math inline">\(I\)</span> inequality constraints. A pure quadratic penalty <span class="math inline">\(P_r(x)=J(x)+\frac{r}{2}\sum_{j=1}^E h_j(x)^2\)</span> makes violations expensive and drives iterates toward feasibility as <span class="math inline">\(r\to\infty\)</span>. At finite <span class="math inline">\(r\)</span>, however, the minimizer generally violates <span class="math inline">\(h_j=0\)</span> slightly, and the implied multiplier estimate scales like <span class="math inline">\(r h_j(x)\)</span>; accurate multipliers and small violation require very large <span class="math inline">\(r\)</span>. Large <span class="math inline">\(r\)</span> makes the Hessian ill-conditioned, so the inner problem—the minimization over <span class="math inline">\(x\)</span> for fixed multipliers—becomes hard to solve. For example, for <span class="math inline">\(\min\tfrac12(x_1^2+x_2^2)\)</span> subject to <span class="math inline">\(h=x_1+x_2-1=0\)</span>, the penalty Hessian is <span class="math inline">\(I+r\,\mathbf 1\mathbf 1^{\mathsf T}\)</span>, with eigenvalues <span class="math inline">\(1\)</span> and <span class="math inline">\(1+2r\)</span>: the condition number <span class="math inline">\(1+2r\)</span> is 21 for <span class="math inline">\(r=10\)</span> and 2001 for <span class="math inline">\(r=1000\)</span>. The level sets become a long narrow valley along the constraint, which is exactly the situation in which gradient-type inner solvers zigzag (compare <a href="05b-gradient-sqp-mma.html#fig-gd-vs-newton" class="quarto-xref">Figure&nbsp;<span>12.2</span></a>). An AL method keeps <span class="math inline">\(r\)</span> moderate and lets the multiplier do the work (<a href="#fig-penalty-conditioning" class="quarto-xref">Figure&nbsp;<span>15.1</span></a>).</p>
 <div id="fig-penalty-conditioning" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-penalty-conditioning-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/05e-augmented-lagrangian/penalty_conditioning.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-penalty-conditioning-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;14.1: <strong>Penalty versus augmented Lagrangian near <span class="math inline">\(x^*\)</span></strong> (computed). The two-variable problem of <a href="05-optimizers.html#fig-optimizer-zoo" class="quarto-xref">Figure&nbsp;<span>10.1</span></a>, <span class="math inline">\(\min(x_1-1.8)^2+2(x_2-1.6)^2\)</span> subject to <span class="math inline">\(g=x_1^2+x_2^2-2\le0\)</span>, with <span class="math inline">\(x^*=(0.9149,1.0784)\)</span> (white ring) and <span class="math inline">\(\lambda^*=0.9674\)</span>. Shading is <span class="math inline">\(\log_{10}\)</span> of the merit function minus its minimum (light is low); the red dot is the merit minimizer <span class="math inline">\(x_r\)</span>. For the quadratic penalty <span class="math inline">\(f+\frac r2[g]_+^2\)</span> the violation is <span class="math inline">\(g(x_r)=0.65\)</span>, <span class="math inline">\(0.091\)</span> and <span class="math inline">\(9.7\times10^{-4}\)</span> for <span class="math inline">\(r=1\)</span>, 10 and 1000, while the condition number of the Hessian at <span class="math inline">\(x_r\)</span> grows from 4 to 19 to 1679 and the valley along the boundary becomes a thin ridge. The PHR augmented Lagrangian with <span class="math inline">\(r=2\)</span> and <span class="math inline">\(\lambda=\lambda^*\)</span> has its minimizer at <span class="math inline">\(x^*\)</span> (<span class="math inline">\(g=-7\times10^{-7}\)</span>) with condition number 4. Takeaway: the multiplier, not a large <span class="math inline">\(r\)</span>, is what makes the constraint exact, so the inner problem stays well conditioned.
+Figure&nbsp;15.1: <strong>Penalty versus augmented Lagrangian near <span class="math inline">\(x^*\)</span></strong> (computed). The two-variable problem of <a href="05-optimizers.html#fig-optimizer-zoo" class="quarto-xref">Figure&nbsp;<span>11.1</span></a>, <span class="math inline">\(\min(x_1-1.8)^2+2(x_2-1.6)^2\)</span> subject to <span class="math inline">\(g=x_1^2+x_2^2-2\le0\)</span>, with <span class="math inline">\(x^*=(0.9149,1.0784)\)</span> (white ring) and <span class="math inline">\(\lambda^*=0.9674\)</span>. Shading is <span class="math inline">\(\log_{10}\)</span> of the merit function minus its minimum (light is low); the red dot is the merit minimizer <span class="math inline">\(x_r\)</span>. For the quadratic penalty <span class="math inline">\(f+\frac r2[g]_+^2\)</span> the violation is <span class="math inline">\(g(x_r)=0.65\)</span>, <span class="math inline">\(0.091\)</span> and <span class="math inline">\(9.7\times10^{-4}\)</span> for <span class="math inline">\(r=1\)</span>, 10 and 1000, while the condition number of the Hessian at <span class="math inline">\(x_r\)</span> grows from 4 to 19 to 1679 and the valley along the boundary becomes a thin ridge. The PHR augmented Lagrangian with <span class="math inline">\(r=2\)</span> and <span class="math inline">\(\lambda=\lambda^*\)</span> has its minimizer at <span class="math inline">\(x^*\)</span> (<span class="math inline">\(g=-7\times10^{-7}\)</span>) with condition number 4. Takeaway: the multiplier, not a large <span class="math inline">\(r\)</span>, is what makes the constraint exact, so the inner problem stays well conditioned.
 </figcaption>
 </figure>
 </div>
@@ -725,7 +731,7 @@ Figure&nbsp;14.1: <strong>Penalty versus augmented Lagrangian near <span class="
 -\frac{1}{2r}\sum_{j=1}^E\mu_j^2 .
 \end{aligned}
 \]</span></p>
-<p>For fixed <span class="math inline">\(\mu\)</span>, minimizing <span class="math inline">\(\mathcal L_r\)</span> is a quadratic penalty on the shifted constraint <span class="math inline">\(h_j+\mu_j/r\)</span>; the last term does not depend on <span class="math inline">\(x\)</span>. Read geometrically, the penalty no longer pulls <span class="math inline">\(h_j\)</span> toward <span class="math inline">\(0\)</span> but toward the shifted target <span class="math inline">\(h_j=-\mu_j/r\)</span>. Because the objective pulls the minimizer away from whatever the penalty aims at, aiming <em>past</em> the constraint by just the right amount makes the penalized minimizer land exactly on <span class="math inline">\(h_j=0\)</span>. The multiplier update below adjusts the aim until this happens (<a href="#fig-auglag-shifted-target" class="quarto-xref">Figure&nbsp;<span>14.3</span></a>). The inner stationarity condition is <span class="math inline">\(\nabla J(x)+\sum_{j=1}^E\left(\mu_j+r h_j(x)\right)\nabla h_j(x)=0\)</span>. If we set <span class="math inline">\(\mu_j^{\text{new}}=\mu_j+r h_j(x)\)</span>, this becomes the KKT stationarity condition with the improved multiplier, while the shifted penalty drives <span class="math inline">\(h_j\)</span> to zero. At a fixed point with <span class="math inline">\(h_j(x)=0\)</span>, <span class="math inline">\(\mu^{\text{new}}=\mu\)</span> gives the true Lagrange multiplier under regularity (a constraint qualification, as defined in the optimality chapter). This gives an alternating view: minimize in <span class="math inline">\(x\)</span> for fixed multipliers, then take a dual step on the multipliers.</p>
+<p>For fixed <span class="math inline">\(\mu\)</span>, minimizing <span class="math inline">\(\mathcal L_r\)</span> is a quadratic penalty on the shifted constraint <span class="math inline">\(h_j+\mu_j/r\)</span>; the last term does not depend on <span class="math inline">\(x\)</span>. Read geometrically, the penalty no longer pulls <span class="math inline">\(h_j\)</span> toward <span class="math inline">\(0\)</span> but toward the shifted target <span class="math inline">\(h_j=-\mu_j/r\)</span>. Because the objective pulls the minimizer away from whatever the penalty aims at, aiming <em>past</em> the constraint by just the right amount makes the penalized minimizer land exactly on <span class="math inline">\(h_j=0\)</span>. The multiplier update below adjusts the aim until this happens (<a href="#fig-auglag-shifted-target" class="quarto-xref">Figure&nbsp;<span>15.3</span></a>). The inner stationarity condition is <span class="math inline">\(\nabla J(x)+\sum_{j=1}^E\left(\mu_j+r h_j(x)\right)\nabla h_j(x)=0\)</span>. If we set <span class="math inline">\(\mu_j^{\text{new}}=\mu_j+r h_j(x)\)</span>, this becomes the KKT stationarity condition with the improved multiplier, while the shifted penalty drives <span class="math inline">\(h_j\)</span> to zero. At a fixed point with <span class="math inline">\(h_j(x)=0\)</span>, <span class="math inline">\(\mu^{\text{new}}=\mu\)</span> gives the true Lagrange multiplier under regularity (a constraint qualification, as defined in the optimality chapter). This gives an alternating view: minimize in <span class="math inline">\(x\)</span> for fixed multipliers, then take a dual step on the multipliers.</p>
 <p>The dual view makes the update precise. Define the smoothed dual function <span class="math inline">\(d_r(\mu)=\min_{l\le x\le u}\mathcal L_r(x,\mu)\)</span>. For fixed <span class="math inline">\(x\)</span>, <span class="math inline">\(\mathcal L_r\)</span> is affine in <span class="math inline">\(\mu\)</span>, so <span class="math inline">\(d_r\)</span> is concave as a pointwise infimum of affine functions <span class="citation" data-cites="Bertsekas1996">(<a href="references.html#ref-Bertsekas1996" role="doc-biblioref">Bertsekas 1996</a>)</span>. If <span class="math inline">\(x(\mu)\)</span> is the unique minimizer, the envelope theorem gives <span class="math inline">\(\nabla_\mu d_r(\mu)=h(x(\mu))\)</span>. A gradient-ascent step with step length <span class="math inline">\(r\)</span> is therefore <span class="math inline">\(\mu\leftarrow\mu+r h(x(\mu))\)</span>, exactly the multiplier update. The quadratic term makes the dual continuously differentiable and lets practical convergence occur at moderate finite penalty parameters.</p>
 <p>On the example <span class="math inline">\(\min\tfrac12(x-2)^2\)</span> subject to <span class="math inline">\(h=x-1=0\)</span> with <span class="math inline">\(r=1\)</span>, the inner minimizer is <span class="math inline">\(x=(2+r-\mu)/(1+r)=(3-\mu)/2\)</span>. Starting from <span class="math inline">\(\mu_0=0\)</span>:</p>
 <table class="caption-top table">
@@ -764,14 +770,14 @@ Figure&nbsp;14.1: <strong>Penalty versus augmented Lagrangian near <span class="
 </tr>
 </tbody>
 </table>
-<p>The violation halves at every outer iteration at fixed <span class="math inline">\(r=1\)</span>; in general the factor is <span class="math inline">\(1/(1+r)\)</span> here, so a larger (but still moderate) <span class="math inline">\(r\)</span> converges in fewer outer iterations. A pure penalty with the same <span class="math inline">\(r=1\)</span> stays at <span class="math inline">\(x=1.5\)</span> forever, and needs <span class="math inline">\(r=10^6\)</span> to reach a violation of <span class="math inline">\(10^{-6}\)</span>. <a href="#fig-auglag-iterates" class="quarto-xref">Figure&nbsp;<span>14.2</span></a> animates the same comparison with <span class="math inline">\(r=3\)</span> for the augmented Lagrangian.</p>
+<p>The violation halves at every outer iteration at fixed <span class="math inline">\(r=1\)</span>; in general the factor is <span class="math inline">\(1/(1+r)\)</span> here, so a larger (but still moderate) <span class="math inline">\(r\)</span> converges in fewer outer iterations. A pure penalty with the same <span class="math inline">\(r=1\)</span> stays at <span class="math inline">\(x=1.5\)</span> forever, and needs <span class="math inline">\(r=10^6\)</span> to reach a violation of <span class="math inline">\(10^{-6}\)</span>. <a href="#fig-auglag-iterates" class="quarto-xref">Figure&nbsp;<span>15.2</span></a> animates the same comparison with <span class="math inline">\(r=3\)</span> for the augmented Lagrangian.</p>
 <div id="fig-auglag-iterates" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-auglag-iterates-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/05e-augmented-lagrangian/auglag_iterates.mp4"></video></div>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-auglag-iterates-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;14.2: <strong>Penalty versus augmented Lagrangian, one outer iteration per step</strong> (computed animation). The problem is <span class="math inline">\(\min\tfrac12(x-2)^2\)</span> subject to <span class="math inline">\(h=x-1=0\)</span>. Left: the quadratic penalty <span class="math inline">\(\tfrac12(x-2)^2+\tfrac r2h^2\)</span> with <span class="math inline">\(r=1,2,4,\dots,256\)</span>; its minimizer <span class="math inline">\(x=(2+r)/(1+r)\)</span> creeps toward 1 while the bowl narrows. Middle: the augmented Lagrangian at fixed <span class="math inline">\(r=3\)</span>; each multiplier update <span class="math inline">\(\mu\leftarrow\mu+rh\)</span> shifts the bowl, which keeps its width, until its minimizer sits on <span class="math inline">\(x=1\)</span>. Right: the violation <span class="math inline">\(|h(x_k)|\)</span> on a log scale. After eight outer iterations the penalty reaches <span class="math inline">\(|h|=3.9\times10^{-3}\)</span> with inner curvature 257, and the augmented Lagrangian reaches <span class="math inline">\(3.8\times10^{-6}\)</span> with curvature 4. Takeaway: the multiplier update moves the target instead of steepening the bowl, so accuracy improves geometrically at a fixed, well-conditioned <span class="math inline">\(r\)</span>.
+Figure&nbsp;15.2: <strong>Penalty versus augmented Lagrangian, one outer iteration per step</strong> (computed animation). The problem is <span class="math inline">\(\min\tfrac12(x-2)^2\)</span> subject to <span class="math inline">\(h=x-1=0\)</span>. Left: the quadratic penalty <span class="math inline">\(\tfrac12(x-2)^2+\tfrac r2h^2\)</span> with <span class="math inline">\(r=1,2,4,\dots,256\)</span>; its minimizer <span class="math inline">\(x=(2+r)/(1+r)\)</span> creeps toward 1 while the bowl narrows. Middle: the augmented Lagrangian at fixed <span class="math inline">\(r=3\)</span>; each multiplier update <span class="math inline">\(\mu\leftarrow\mu+rh\)</span> shifts the bowl, which keeps its width, until its minimizer sits on <span class="math inline">\(x=1\)</span>. Right: the violation <span class="math inline">\(|h(x_k)|\)</span> on a log scale. After eight outer iterations the penalty reaches <span class="math inline">\(|h|=3.9\times10^{-3}\)</span> with inner curvature 257, and the augmented Lagrangian reaches <span class="math inline">\(3.8\times10^{-6}\)</span> with curvature 4. Takeaway: the multiplier update moves the target instead of steepening the bowl, so accuracy improves geometrically at a fixed, well-conditioned <span class="math inline">\(r\)</span>.
 </figcaption>
 </figure>
 </div>
@@ -781,7 +787,7 @@ Figure&nbsp;14.2: <strong>Penalty versus augmented Lagrangian, one outer iterati
 <img src="figures/05e-augmented-lagrangian/shifted_target.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-auglag-shifted-target-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;14.3: Augmented Lagrangian as a shifted penalty on <span class="math inline">\(\min\tfrac12(x-2)^2\)</span> subject to <span class="math inline">\(x=1\)</span>, <span class="math inline">\(r=1\)</span> (computed). Left: the inner objective <span class="math inline">\(\mathcal L_r(x,\mu_k)\)</span> for the first outer iterations; each multiplier update shifts the penalty target and moves the minimizer (dots) toward the constraint <span class="math inline">\(x=1\)</span>. Right: violation versus outer iteration for the augmented Lagrangian at fixed <span class="math inline">\(r=1\)</span> and <span class="math inline">\(r=10\)</span>, and for a pure penalty with <span class="math inline">\(r=10^k\)</span>; the augmented Lagrangian with a fixed, moderate <span class="math inline">\(r=10\)</span> is as fast as the pure penalty, which must drive <span class="math inline">\(r\)</span> (and the condition number) to <span class="math inline">\(10^6\)</span>.
+Figure&nbsp;15.3: Augmented Lagrangian as a shifted penalty on <span class="math inline">\(\min\tfrac12(x-2)^2\)</span> subject to <span class="math inline">\(x=1\)</span>, <span class="math inline">\(r=1\)</span> (computed). Left: the inner objective <span class="math inline">\(\mathcal L_r(x,\mu_k)\)</span> for the first outer iterations; each multiplier update shifts the penalty target and moves the minimizer (dots) toward the constraint <span class="math inline">\(x=1\)</span>. Right: violation versus outer iteration for the augmented Lagrangian at fixed <span class="math inline">\(r=1\)</span> and <span class="math inline">\(r=10\)</span>, and for a pure penalty with <span class="math inline">\(r=10^k\)</span>; the augmented Lagrangian with a fixed, moderate <span class="math inline">\(r=10\)</span> is as fast as the pure penalty, which must drive <span class="math inline">\(r\)</span> (and the condition number) to <span class="math inline">\(10^6\)</span>.
 </figcaption>
 </figure>
 </div>
@@ -791,13 +797,13 @@ Figure&nbsp;14.3: Augmented Lagrangian as a shifted penalty on <span class="math
 <img src="figures/05e-augmented-lagrangian/penalty_vs_auglag.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-auglag-dual-view-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;14.4: Dual view on the convex example <span class="math inline">\(\min_x\tfrac12(x-2)^2\)</span> subject to <span class="math inline">\(x=1\)</span> (illustrative). Left: smoothed dual <span class="math inline">\(d_r(\mu)\)</span> for <span class="math inline">\(r=1,3,10\)</span>, all maximized at <span class="math inline">\(\mu^*=1\)</span>. Right: pure-penalty violation <span class="math inline">\(h(x_r)=1/(1+r)\)</span> vanishes only as <span class="math inline">\(r\to\infty\)</span>, while the multiplier update (<span class="math inline">\(\mu=1\)</span>) is exactly feasible for every finite <span class="math inline">\(r\)</span>.
+Figure&nbsp;15.4: Dual view on the convex example <span class="math inline">\(\min_x\tfrac12(x-2)^2\)</span> subject to <span class="math inline">\(x=1\)</span> (illustrative). Left: smoothed dual <span class="math inline">\(d_r(\mu)\)</span> for <span class="math inline">\(r=1,3,10\)</span>, all maximized at <span class="math inline">\(\mu^*=1\)</span>. Right: pure-penalty violation <span class="math inline">\(h(x_r)=1/(1+r)\)</span> vanishes only as <span class="math inline">\(r\to\infty\)</span>, while the multiplier update (<span class="math inline">\(\mu=1\)</span>) is exactly feasible for every finite <span class="math inline">\(r\)</span>.
 </figcaption>
 </figure>
 </div>
 </section>
-<section id="rockafellars-penalty-for-inequalities" class="level3" data-number="14.1.2">
-<h3 data-number="14.1.2" class="anchored" data-anchor-id="rockafellars-penalty-for-inequalities"><span class="header-section-number">14.1.2</span> Rockafellar’s penalty for inequalities</h3>
+<section id="rockafellars-penalty-for-inequalities" class="level3" data-number="15.1.2">
+<h3 data-number="15.1.2" class="anchored" data-anchor-id="rockafellars-penalty-for-inequalities"><span class="header-section-number">15.1.2</span> Rockafellar’s penalty for inequalities</h3>
 <p>Inequality constraints need care; a naive penalty on the positive part, <span class="math inline">\(\frac{r}{2}\max(g_i(x),0)^2\)</span>, is not the standard construction, which first introduces a slack variable and then eliminates it. For <span class="math inline">\(g_i(x)\le0\)</span>, introduce a slack variable <span class="math inline">\(s_i\ge0\)</span> and replace the inequality by the equality <span class="math inline">\(g_i(x)+s_i=0\)</span> with multiplier <span class="math inline">\(\lambda_i\ge0\)</span>. The equality augmented Lagrangian term is <span class="math inline">\(\lambda_i(g_i(x)+s_i)+\frac{r}{2}(g_i(x)+s_i)^2\)</span>. For fixed <span class="math inline">\(x\)</span>, let <span class="math inline">\(t=g_i(x)+s_i\)</span>; minimizing over <span class="math inline">\(s_i\ge0\)</span> is minimizing the convex quadratic <span class="math inline">\(\lambda_i t+\frac{r}{2}t^2\)</span> over <span class="math inline">\(t\ge g_i(x)\)</span>. Its unconstrained minimizer is <span class="math inline">\(t=-\lambda_i/r\le0\)</span>, so</p>
 <p><span class="math display">\[
 t^*(g_i)=
@@ -814,25 +820,25 @@ g_i(x), &amp; \lambda_i+r g_i(x)\ge0,\\
 <img src="figures/05e-augmented-lagrangian/rockafellar_penalty.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-auglag-rockafellar-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;14.5: Rockafellar/PHR penalty versus the naive positive-part penalty for <span class="math inline">\(\lambda=0.8\)</span>, <span class="math inline">\(r=2\)</span> (computed from the formula). Left: the PHR term is flat at <span class="math inline">\(-\lambda^2/(2r)=-0.16\)</span> for <span class="math inline">\(\lambda+rg\le0\)</span> and joins the active branch smoothly at the switch <span class="math inline">\(g=-\lambda/r=-0.4\)</span> (dot). Right: the projected multiplier update <span class="math inline">\(\lambda^+=\max(0,\lambda+rg)\)</span>; its slope jump at the switch makes <span class="math inline">\(\psi\)</span> <span class="math inline">\(C^1\)</span> but not <span class="math inline">\(C^2\)</span>. Takeaway: below the switch the constraint exerts no force and the multiplier resets to zero; above it, both grow linearly with <span class="math inline">\(g\)</span>.
+Figure&nbsp;15.5: Rockafellar/PHR penalty versus the naive positive-part penalty for <span class="math inline">\(\lambda=0.8\)</span>, <span class="math inline">\(r=2\)</span> (computed from the formula). Left: the PHR term is flat at <span class="math inline">\(-\lambda^2/(2r)=-0.16\)</span> for <span class="math inline">\(\lambda+rg\le0\)</span> and joins the active branch smoothly at the switch <span class="math inline">\(g=-\lambda/r=-0.4\)</span> (dot). Right: the projected multiplier update <span class="math inline">\(\lambda^+=\max(0,\lambda+rg)\)</span>; its slope jump at the switch makes <span class="math inline">\(\psi\)</span> <span class="math inline">\(C^1\)</span> but not <span class="math inline">\(C^2\)</span>. Takeaway: below the switch the constraint exerts no force and the multiplier resets to zero; above it, both grow linearly with <span class="math inline">\(g\)</span>.
 </figcaption>
 </figure>
 </div>
-<p><a href="#fig-auglag-phr-family" class="quarto-xref">Figure&nbsp;<span>14.6</span></a> shows how the switch moves. A larger multiplier moves it further into the feasible side and lowers the floor; a larger <span class="math inline">\(r\)</span> moves it back toward <span class="math inline">\(g=0\)</span>.</p>
+<p><a href="#fig-auglag-phr-family" class="quarto-xref">Figure&nbsp;<span>15.6</span></a> shows how the switch moves. A larger multiplier moves it further into the feasible side and lowers the floor; a larger <span class="math inline">\(r\)</span> moves it back toward <span class="math inline">\(g=0\)</span>.</p>
 <div id="fig-auglag-phr-family" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-auglag-phr-family-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/05e-augmented-lagrangian/phr_family.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-auglag-phr-family-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;14.6: The PHR term <span class="math inline">\(\psi(g;\lambda,r)\)</span> for several parameter values (computed; a static stand-in for a slider). Left: <span class="math inline">\(r=2\)</span> and <span class="math inline">\(\lambda=0,0.4,0.8,1.2\)</span>; the switch <span class="math inline">\(g=-\lambda/r\)</span> moves from 0 to <span class="math inline">\(-0.6\)</span> and the floor <span class="math inline">\(-\lambda^2/(2r)\)</span> drops from 0 to <span class="math inline">\(-0.36\)</span>. With <span class="math inline">\(\lambda=0\)</span> the term is the naive positive-part penalty. Right: <span class="math inline">\(\lambda=0.8\)</span> and <span class="math inline">\(r=1,2,4\)</span>; the switch moves from <span class="math inline">\(-0.8\)</span> to <span class="math inline">\(-0.2\)</span> as <span class="math inline">\(r\)</span> grows. Takeaway: a positive multiplier makes the constraint push back before it is reached, over a band of width <span class="math inline">\(\lambda/r\)</span> on the feasible side, and this is how the method remembers an active constraint.
+Figure&nbsp;15.6: The PHR term <span class="math inline">\(\psi(g;\lambda,r)\)</span> for several parameter values (computed; a static stand-in for a slider). Left: <span class="math inline">\(r=2\)</span> and <span class="math inline">\(\lambda=0,0.4,0.8,1.2\)</span>; the switch <span class="math inline">\(g=-\lambda/r\)</span> moves from 0 to <span class="math inline">\(-0.6\)</span> and the floor <span class="math inline">\(-\lambda^2/(2r)\)</span> drops from 0 to <span class="math inline">\(-0.36\)</span>. With <span class="math inline">\(\lambda=0\)</span> the term is the naive positive-part penalty. Right: <span class="math inline">\(\lambda=0.8\)</span> and <span class="math inline">\(r=1,2,4\)</span>; the switch moves from <span class="math inline">\(-0.8\)</span> to <span class="math inline">\(-0.2\)</span> as <span class="math inline">\(r\)</span> grows. Takeaway: a positive multiplier makes the constraint push back before it is reached, over a band of width <span class="math inline">\(\lambda/r\)</span> on the feasible side, and this is how the method remembers an active constraint.
 </figcaption>
 </figure>
 </div>
 <p>The multiplier update follows from the equality update on the slack: at the minimizing slack, <span class="math inline">\(g_i+s_i=t^*(g_i)=\max(g_i,-\lambda_i/r)\)</span>, so <span class="math inline">\(\lambda_i\leftarrow\lambda_i+r(g_i+s_i)\)</span> becomes <span class="math inline">\(\lambda_i^+=\max(0,\lambda_i+r g_i(x))\)</span>. Define the projected multiplier set <span class="math inline">\(Y=\mathbb R^E\times\mathbb R_+^I =\{(\mu,\lambda):\mu\in\mathbb R^E,\ \lambda_i\ge0\}\)</span>, where <span class="math inline">\(\mathbb R_+^I\)</span> is the set of componentwise nonnegative vectors. Let <span class="math inline">\(G(x)=(h_1(x),\dots,h_E(x),g_1(x),\dots,g_I(x))\)</span> be the combined constraint vector, and let <span class="math inline">\(\operatorname{proj}_Y\)</span> be componentwise projection onto <span class="math inline">\(Y\)</span>: equality components are unchanged and inequality components are replaced by positive parts. Then <span class="math inline">\((\mu_{k+1},\lambda_{k+1}) =\operatorname{proj}_Y\!\left((\mu_k,\lambda_k)+r_k\,G(x_k)\right)\)</span>, i.e.&nbsp;<span class="math inline">\(\mu_{k+1}=\mu_k+r_k h(x_k)\)</span> and <span class="math inline">\(\lambda_{i,k+1}=\max(0,\lambda_{i,k}+r_k g_i(x_k))\)</span>. For inequalities, <span class="math inline">\(G(x_k)\)</span> contains <span class="math inline">\(g_i(x_k)\)</span> itself, not <span class="math inline">\(\max(g_i(x_k),0)\)</span>; the projection after adding <span class="math inline">\(r_k g_i\)</span> produces the positive part. Here and below, a subscript <span class="math inline">\(k\)</span> on <span class="math inline">\(r\)</span>, <span class="math inline">\(x\)</span>, <span class="math inline">\(\mu\)</span>, or <span class="math inline">\(\lambda\)</span> denotes the outer iteration, while <span class="math inline">\(j\)</span> and <span class="math inline">\(i\)</span> index individual equality and inequality constraints.</p>
 </section>
-<section id="the-augmented-lagrangian-method" class="level3" data-number="14.1.3">
-<h3 data-number="14.1.3" class="anchored" data-anchor-id="the-augmented-lagrangian-method"><span class="header-section-number">14.1.3</span> The augmented Lagrangian method</h3>
+<section id="the-augmented-lagrangian-method" class="level3" data-number="15.1.3">
+<h3 data-number="15.1.3" class="anchored" data-anchor-id="the-augmented-lagrangian-method"><span class="header-section-number">15.1.3</span> The augmented Lagrangian method</h3>
 <p>Combining equality and inequality terms,</p>
 <p><span class="math display">\[
 \begin{aligned}
@@ -868,17 +874,17 @@ Figure&nbsp;14.6: The PHR term <span class="math inline">\(\psi(g;\lambda,r)\)</
 \]</span></p>
 <p>If the inner minimization keeps the box bounds <span class="math inline">\(l\le x\le u\)</span> explicitly, no bound derivative is needed; if bounds are also penalized, append the Rockafellar terms with multipliers <span class="math inline">\(z_{l,r},z_{u,r}\ge0\)</span> for bound coordinate <span class="math inline">\(r\)</span>. In a matrix-free implementation, form the vector <span class="math inline">\(w\)</span> with components <span class="math inline">\([\lambda_i+r g_i(x)]_+\)</span> and compute one transpose Jacobian-vector product (an adjoint Jacobian product) <span class="math inline">\(A_g(x)^{\mathsf T}w=\sum_{i=1}^I w_i\nabla g_i(x)\)</span> instead of assembling the full Jacobian matrix <span class="math inline">\(A_g(x)\)</span>, whose <span class="math inline">\(i\)</span>-th row is <span class="math inline">\(\nabla g_i(x)^{\mathsf T}\)</span> (one row per inequality and one column per design variable). The term “constraint block” is sometimes used informally for such a group of constraints with a shared matrix-free operator; in standard optimization terminology a block constraint usually refers to decomposability across variable blocks, which is a different notion. To avoid confusion we refer to these as constraint groups with efficient adjoint actions.</p>
 </section>
-<section id="convergence-and-convergence-assumptions" class="level3" data-number="14.1.4">
-<h3 data-number="14.1.4" class="anchored" data-anchor-id="convergence-and-convergence-assumptions"><span class="header-section-number">14.1.4</span> Convergence and convergence assumptions</h3>
+<section id="convergence-and-convergence-assumptions" class="level3" data-number="15.1.4">
+<h3 data-number="15.1.4" class="anchored" data-anchor-id="convergence-and-convergence-assumptions"><span class="header-section-number">15.1.4</span> Convergence and convergence assumptions</h3>
 <p>Assume that the original problem has an isolated compact (closed and bounded) set of local minima <span class="math inline">\(X^*\)</span>, that the penalties form a sequence <span class="math inline">\(0&lt;r_k&lt;r_{k+1}\)</span> with <span class="math inline">\(r_k\to\infty\)</span>, and that the multipliers remain in a bounded sequence <span class="math inline">\(\{(\mu_k,\lambda_k)\}\)</span>. Then there is a subsequence of inner iterates <span class="math inline">\(\{x_k\}\)</span> converging to some <span class="math inline">\(x^*\in X^*\)</span>, where each <span class="math inline">\(x_k\)</span> is a local minimizer of the corresponding AL subproblem (or an approximate minimizer with sufficiently accurate inner tolerance) <span class="citation" data-cites="Bertsekas1996">(<a href="references.html#ref-Bertsekas1996" role="doc-biblioref">Bertsekas 1996</a>)</span>. If additionally each <span class="math inline">\(x_k\)</span> is a global minimizer of its subproblem and the feasible set is compact (for example finite <span class="math inline">\(l,u\)</span>), every limit point is a global minimizer of the original problem. If a limit point satisfies a constraint qualification, the projected multiplier sequence converges to multipliers <span class="math inline">\((\mu^*,\lambda^*)\)</span> such that <span class="math inline">\((x^*,\mu^*,\lambda^*)\)</span> satisfies the first-order KKT conditions. These are the standard Bertsekas results; the projection handles the inequality multiplier sign.</p>
 <p>Important subtleties: if the original problem is infeasible, the quadratic term dominates as <span class="math inline">\(r\to\infty\)</span>, inner iterates violate the constraints increasingly, and limit points remain infeasible and do not satisfy the original constraints; robust implementations therefore include explicit termination statuses and infeasibility diagnostics. The inner problem is nonconvex, so convergence is to a local minimum only when the inner solve finds a local minimum (or an appropriately accurate stationary point). If the original feasible set is unbounded and the objective is not coercive (does not grow without bound as <span class="math inline">\(\|x\|\to\infty\)</span>), an AL subproblem can be unbounded below even when the original optimum is finite; explicit box bounds eliminate this issue. Global optimality requires global inner solves and a compact feasible set.</p>
 </section>
-<section id="first-order-versus-second-order-variants" class="level3" data-number="14.1.5">
-<h3 data-number="14.1.5" class="anchored" data-anchor-id="first-order-versus-second-order-variants"><span class="header-section-number">14.1.5</span> First-order versus second-order variants</h3>
+<section id="first-order-versus-second-order-variants" class="level3" data-number="15.1.5">
+<h3 data-number="15.1.5" class="anchored" data-anchor-id="first-order-versus-second-order-variants"><span class="header-section-number">15.1.5</span> First-order versus second-order variants</h3>
 <p>The inner minimization can use a first-order method with the gradient above and only function values plus adjoint Jacobian actions. A quasi-Newton method such as L-BFGS is often used when the Hessian is too large to form. Second-order variants use Newton–conjugate-gradient (Newton-CG) or other matrix-free methods and need Hessian-vector products of the Lagrangian (products of its Hessian with a vector, computed without forming the Hessian). That Hessian includes the weighted sum of constraint Hessians <span class="math inline">\(\sum w_i\nabla^2 g_i\)</span> plus <span class="math inline">\(A^{\mathsf T}A\)</span>-type penalty curvature, where <span class="math inline">\(A\)</span> is the constraint Jacobian and the weights <span class="math inline">\(w_i\)</span> are the current multiplier estimates; they still do not form the full Jacobian or Hessian. Both variants require only matrix-vector products; the second-order variant additionally uses Hessian-vector products of the Lagrangian, which can substantially improve inner convergence. The main numerical difficulty is conditioning as the penalty grows: the Hessian of <span class="math inline">\(\mathcal L_r\)</span> contains terms proportional to <span class="math inline">\(r\)</span>, so its condition number can grow like <span class="math inline">\(r\)</span> along constraint directions. Rockafellar’s inequality penalty also has a discontinuous Hessian at the switching surface in general; strict complementarity makes it smooth near the optimum, but trial iterates can cross the surface, so formulations with explicit slack variables or smooth approximations may be preferable. Practical remedies include scaling each constraint group so its gradients have comparable magnitude near the initial design, a decreasing tolerance schedule for inner solves, warm-starting each inner solve, adaptive penalty updates, and careful tuning of the initial penalty and growth rate. The price is an outer loop of inner nonlinear solves with penalty management, whereas an interior-point method follows a barrier-parameter sequence without an outer quadratic-penalty parameter.</p>
 </section>
-<section id="nonconvexauglaglab-auglagalg" class="level3" data-number="14.1.6">
-<h3 data-number="14.1.6" class="anchored" data-anchor-id="nonconvexauglaglab-auglagalg"><span class="header-section-number">14.1.6</span> NonconvexAugLagLab: <code>AugLagAlg</code></h3>
+<section id="nonconvexauglaglab-auglagalg" class="level3" data-number="15.1.6">
+<h3 data-number="15.1.6" class="anchored" data-anchor-id="nonconvexauglaglab-auglagalg"><span class="header-section-number">15.1.6</span> NonconvexAugLagLab: <code>AugLagAlg</code></h3>
 <p><code>NonconvexAugLagLab.jl</code> is a companion Nonconvex optimizer package used explicitly in the stress, stochastic, and simultaneous tutorials (it is a dependency of the tutorials environment, not a core TopOpt.jl dependency). Its <code>AugLagAlg</code> and <code>AugLagOptions</code> implement a practical augmented Lagrangian meta-algorithm (an outer algorithm that repeatedly calls a separate inner optimization routine on a subproblem) with pluggable inner sub-solvers.</p>
 <p>In short, the practical solver adds four things to the textbook method of the previous sections: an adaptive penalty that can also decrease once the iterates are feasible, automatic scaling of each constraint group, safeguards (multiplier clamping, a filter for step acceptance, explicit failure statuses), and a choice of inner solver. The details are collapsed below; the recommended starting configuration for topology optimization stress problems is the one used in the <a href="../tutorials/local_stress.html">local stress tutorial</a>:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">TopOpt</span>, <span class="bu">NonconvexAugLagLab</span></span>
@@ -944,8 +950,8 @@ Figure&nbsp;14.6: The PHR term <span class="math inline">\(\psi(g;\lambda,r)\)</
 </div>
 <p>Augmented Lagrangian methods are not a magic replacement for a good formulation. Their performance depends on initial penalty, penalty growth and decrease rates, inner tolerance, and constraint scaling. The inner subproblem becomes ill-conditioned as penalty grows, so an inexact inner solve is normal; the outer loop should reduce violation without driving the penalty so high that the inner solver stalls. Starting near feasibility and warm-starting continuation are often more important than fine-tuning the penalty multiplier.</p>
 </section>
-<section id="percivalalg-and-the-augmented-lagrangian-family" class="level3" data-number="14.1.7">
-<h3 data-number="14.1.7" class="anchored" data-anchor-id="percivalalg-and-the-augmented-lagrangian-family"><span class="header-section-number">14.1.7</span> <code>PercivalAlg</code> and the augmented-Lagrangian family</h3>
+<section id="percivalalg-and-the-augmented-lagrangian-family" class="level3" data-number="15.1.7">
+<h3 data-number="15.1.7" class="anchored" data-anchor-id="percivalalg-and-the-augmented-lagrangian-family"><span class="header-section-number">15.1.7</span> <code>PercivalAlg</code> and the augmented-Lagrangian family</h3>
 <p>TopOpt.jl also re-exports <code>NonconvexPercival.jl</code>, which provides <code>PercivalAlg</code> and <code>PercivalOptions</code> as an augmented-Lagrangian-style solver for Nonconvex.jl models. <code>PercivalAlg</code> is the canonical name; <code>AugLag</code> and <code>AugLagOptions</code> are aliases kept by the package (of <code>NonconvexPercival</code>, distinct from <code>NonconvexAugLagLab</code>’s <code>AugLagAlg</code> and <code>AugLagOptions</code> despite the overlapping option name). Its options include <code>first_order=true</code> (use an L-BFGS Hessian approximation rather than exact second derivatives), a limited-memory parameter <code>memory=5</code>, and a selectable automatic differentiation (AD) backend (default <code>:zygote</code>, the Zygote.jl reverse-mode package described in <a href="./04-sensitivities.html">Sensitivities</a>). It is useful as a compact alternative when a model has general constraints and one wants an AL solver with a small dependency footprint. The same caution about constraint scaling and penalty growth applies.</p>
 <p>The two packages are easy to confuse because both define a type called <code>AugLagOptions</code>:</p>
 <table class="caption-top table">
@@ -992,8 +998,8 @@ Figure&nbsp;14.6: The PHR term <span class="math inline">\(\psi(g;\lambda,r)\)</
 <p>This book recommends <code>NonconvexAugLagLab</code> for stress-constrained topology optimization and qualifies the options type with the package name, as in the code above, to avoid the clash.</p>
 </section>
 </section>
-<section id="semidefinite-barrier-methods" class="level2" data-number="14.2">
-<h2 data-number="14.2" class="anchored" data-anchor-id="semidefinite-barrier-methods"><span class="header-section-number">14.2</span> Semidefinite barrier methods</h2>
+<section id="semidefinite-barrier-methods" class="level2" data-number="15.2">
+<h2 data-number="15.2" class="anchored" data-anchor-id="semidefinite-barrier-methods"><span class="header-section-number">15.2</span> Semidefinite barrier methods</h2>
 <p>Buckling constraints are matrix inequalities <span class="math inline">\(S(x)\succeq0\)</span> (positive semidefinite). Why not simply constrain the smallest eigenvalue, <span class="math inline">\(\lambda_{\min}(S(x))\ge0\)</span>? Because <span class="math inline">\(\lambda_{\min}\)</span> is not differentiable where two eigenvalues coincide, and optimized structures tend to drive several buckling modes to the same critical load (see <a href="./08-buckling.html">Buckling Constraints</a>). The matrix inequality avoids this: <span class="math inline">\(-\log\det S\)</span> depends smoothly on <span class="math inline">\(x\)</span> for as long as <span class="math inline">\(S\succ0\)</span>, whatever the multiplicities. A typical example is the stability matrix <span class="math inline">\(S(x)=K(x)+cK_\sigma(u(x),x)\)</span>, where <span class="math inline">\(K(x)\)</span> is the elastic stiffness matrix, <span class="math inline">\(u(x)\)</span> the displacement, <span class="math inline">\(K_\sigma\)</span> the geometric (stress) stiffness matrix introduced in <a href="./fea-verification.html">FEA: Physics Variants and Verification</a>, and <span class="math inline">\(c&gt;0\)</span> the load-scale factor (this <span class="math inline">\(c\)</span> is the load factor, not the AL penalty parameter above). A positive-semidefinite constraint is handled by a <strong>logarithmic barrier</strong>: <span class="math inline">\(-\tau\log\det S(x)\)</span> added to the objective, with <span class="math inline">\(\tau&gt;0\)</span> decreased toward zero; <span class="math inline">\(\tau\)</span> plays the role of <span class="math inline">\(\mu\)</span> in the interior-point sub-chapters. As shown with eigenvalues in <a href="./05d-native-ipm.html">Optimizers: Native Interior-Point Solver</a>, <span class="math inline">\(-\log\det S\)</span> is the scalar log barrier applied to every eigenvalue of <span class="math inline">\(S\)</span>. To derive its properties directly, let <span class="math inline">\(S\succ0\)</span> (symmetric and strictly positive definite, meaning all its eigenvalues are positive, so that <span class="math inline">\(S^{-1}\)</span> and <span class="math inline">\(\log\det S\)</span> are defined) and consider a symmetric perturbation <span class="math inline">\(S+tH\)</span>. Since <span class="math inline">\(\det(S+tH)=\det S\det(I+tS^{-1/2}HS^{-1/2})\)</span>, the derivative of <span class="math inline">\(\log\det S\)</span> is <span class="math inline">\(\frac{d}{dt}\log\det(S+tH)|_{t=0}=\operatorname{tr}(S^{-1}H)\)</span>; with respect to the matrix argument this means the gradient of <span class="math inline">\(\log\det S\)</span> is <span class="math inline">\(S^{-1}\)</span> (in the Frobenius inner product <span class="math inline">\(\langle A,B\rangle_F=\operatorname{tr}(A^{\mathsf T}B)\)</span>, the sum of entrywise products). Hence the gradient of <span class="math inline">\(-\tau\log\det S\)</span> is <span class="math inline">\(-\tau S^{-1}\)</span>, and its second directional derivative is <span class="math inline">\(\tau\operatorname{tr}(S^{-1}HS^{-1}H)\)</span>, which is positive for nonzero symmetric <span class="math inline">\(H\)</span> because <span class="math inline">\(S\succ0\)</span>. Thus <span class="math inline">\(-\log\det S\)</span> is convex in the matrix argument <span class="math inline">\(S\)</span> and its matrix Hessian is positive definite on symmetric perturbations; as a function of design variables it is not necessarily convex because <span class="math inline">\(S(x)\)</span> may be nonlinear. The barrier value, gradient, and Hessian-vector products require factorizations of <span class="math inline">\(S\)</span> and traces/products involving <span class="math inline">\(S^{-1}\)</span> and derivatives of <span class="math inline">\(S\)</span>, while design-space Newton/Hessian-vector products still require derivatives of <span class="math inline">\(S(x)\)</span> (not merely <span class="math inline">\(S\)</span> and <span class="math inline">\(S^{-1}\)</span>). As an eigenvalue of <span class="math inline">\(S\)</span> approaches zero, <span class="math inline">\(-\log\det S=-\sum_i\log\lambda_i(S)\to+\infty\)</span>, so the barrier keeps the iterate strictly positive definite; as <span class="math inline">\(\tau\to0\)</span>, barrier minimizers approach the boundary and converge to a feasible point under standard barrier theory. If <span class="math inline">\(S\)</span> is scaled by a factor <span class="math inline">\(\alpha&gt;0\)</span>, the barrier shifts by <span class="math inline">\(-\tau n\log\alpha\)</span>, where <span class="math inline">\(n\)</span> is the dimension of the matrix <span class="math inline">\(S\)</span>. That shift is constant in the design variables and therefore does not change the theoretical central path or minimizer for fixed <span class="math inline">\(\tau\)</span>; scaling <span class="math inline">\(S\)</span> to have eigenvalues of order one is important for matrix-factorization conditioning and solver scaling/tolerances. Because the barrier is defined only for <span class="math inline">\(S\succ0\)</span>, the initial matrix (or a relaxed/slacked formulation) must be strictly positive definite. Log-determinant barriers are self-concordant, so the polynomial-complexity results for convex conic programming apply <span class="citation" data-cites="NesterovNemirovskii1994">(<a href="references.html#ref-NesterovNemirovskii1994" role="doc-biblioref">Nesterov and Nemirovskii 1994</a>)</span>.</p>
 <div id="fig-auglag-sdp-logdet" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
@@ -1001,7 +1007,7 @@ Figure&nbsp;14.6: The PHR term <span class="math inline">\(\psi(g;\lambda,r)\)</
 <img src="figures/05e-augmented-lagrangian/sdp_logdet_barrier.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-auglag-sdp-logdet-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;14.7: Log-det barrier for <span class="math inline">\(S(x)\succeq0\)</span> (illustrative). Left: barrier along <span class="math inline">\(S(x)=\operatorname{diag}(x,2x)\)</span> for <span class="math inline">\(\tau=0.5,0.2,0.05\)</span>, diverging as <span class="math inline">\(x\downarrow0\)</span>. Right: level sets of <span class="math inline">\(-\log\det S\)</span> in the eigenvalue plane; the barrier grows toward the PSD boundary <span class="math inline">\(\lambda_i=0\)</span> and keeps the iterate strictly positive definite.
+Figure&nbsp;15.7: Log-det barrier for <span class="math inline">\(S(x)\succeq0\)</span> (illustrative). Left: barrier along <span class="math inline">\(S(x)=\operatorname{diag}(x,2x)\)</span> for <span class="math inline">\(\tau=0.5,0.2,0.05\)</span>, diverging as <span class="math inline">\(x\downarrow0\)</span>. Right: level sets of <span class="math inline">\(-\log\det S\)</span> in the eigenvalue plane; the barrier grows toward the PSD boundary <span class="math inline">\(\lambda_i=0\)</span> and keeps the iterate strictly positive definite.
 </figcaption>
 </figure>
 </div>
@@ -1012,10 +1018,10 @@ Figure&nbsp;14.7: Log-det barrier for <span class="math inline">\(S(x)\succeq0\)
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    keep_all<span class="op">=</span><span class="cn">true</span>,</span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The <a href="./08-buckling.html">Buckling Constraints</a> chapter later derives the stability matrix and its sensitivity; from the optimizer’s point of view, the key point is that the SDP barrier is a meta-algorithm and must be paired with a sub-solver and a carefully scaled matrix constraint. A poorly scaled stiffness/geometric-stiffness matrix makes the log-determinant barrier badly conditioned; scaling the stability matrix or the constraint before optimization is advisable.</p>
-<p>What a run looks like: each barrier stage solves a smooth problem with Ipopt and, as long as the subproblem solve succeeds, returns a design whose smallest eigenvalue <span class="math inline">\(\lambda_{\min}(S)\)</span> is strictly positive. As <span class="math inline">\(\tau\)</span> decreases from stage to stage, the barrier’s push away from the boundary weakens, <span class="math inline">\(\lambda_{\min}\)</span> shrinks toward zero (the design uses its stability margin), and the objective improves. With <code>keep_all=true</code> you can plot <span class="math inline">\(\lambda_{\min}\)</span> and the objective of each stage’s result to see this; if <span class="math inline">\(\lambda_{\min}\)</span> is still large at the last stage, the buckling constraint is inactive and more stages will not change the design. <a href="08-buckling.html#fig-buckling-sdp-run" class="quarto-xref">Figure&nbsp;<span>27.12</span></a> in <a href="./08-buckling.html">Buckling Constraints</a> shows such a plot for the tutorial truss. It also shows a pitfall: with a barrier coefficient of <span class="math inline">\(10^{-11}\)</span> and below, the Ipopt subproblems for <span class="math inline">\(c=5\)</span> return a slightly infeasible design (<span class="math inline">\(\lambda_{\min}(S)&lt;0\)</span>). <code>SDPBarrierAlg</code> returns the stage with the smallest objective among all stages and does not check <span class="math inline">\(\lambda_{\min}\)</span> itself, so check the returned design, or stop after fewer stages.</p>
+<p>What a run looks like: each barrier stage solves a smooth problem with Ipopt and, as long as the subproblem solve succeeds, returns a design whose smallest eigenvalue <span class="math inline">\(\lambda_{\min}(S)\)</span> is strictly positive. As <span class="math inline">\(\tau\)</span> decreases from stage to stage, the barrier’s push away from the boundary weakens, <span class="math inline">\(\lambda_{\min}\)</span> shrinks toward zero (the design uses its stability margin), and the objective improves. With <code>keep_all=true</code> you can plot <span class="math inline">\(\lambda_{\min}\)</span> and the objective of each stage’s result to see this; if <span class="math inline">\(\lambda_{\min}\)</span> is still large at the last stage, the buckling constraint is inactive and more stages will not change the design. <a href="08-buckling.html#fig-buckling-sdp-run" class="quarto-xref">Figure&nbsp;<span>28.12</span></a> in <a href="./08-buckling.html">Buckling Constraints</a> shows such a plot for the tutorial truss. It also shows a pitfall: with a barrier coefficient of <span class="math inline">\(10^{-11}\)</span> and below, the Ipopt subproblems for <span class="math inline">\(c=5\)</span> return a slightly infeasible design (<span class="math inline">\(\lambda_{\min}(S)&lt;0\)</span>). <code>SDPBarrierAlg</code> returns the stage with the smallest objective among all stages and does not check <span class="math inline">\(\lambda_{\min}\)</span> itself, so check the returned design, or stop after fewer stages.</p>
 </section>
-<section id="notation" class="level2" data-number="14.3">
-<h2 data-number="14.3" class="anchored" data-anchor-id="notation"><span class="header-section-number">14.3</span> Notation</h2>
+<section id="notation" class="level2" data-number="15.3">
+<h2 data-number="15.3" class="anchored" data-anchor-id="notation"><span class="header-section-number">15.3</span> Notation</h2>
 <p>Symbols that other chapters use differently are listed on the book-wide <a href="./notation.html">Notation</a> page.</p>
 <table class="caption-top table">
 <colgroup>
@@ -1086,8 +1092,8 @@ Figure&nbsp;14.7: Log-det barrier for <span class="math inline">\(S(x)\succeq0\)
 </div>
 </div>
 </section>
-<section id="exercises" class="level2" data-number="14.4">
-<h2 data-number="14.4" class="anchored" data-anchor-id="exercises"><span class="header-section-number">14.4</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="15.4">
+<h2 data-number="15.4" class="anchored" data-anchor-id="exercises"><span class="header-section-number">15.4</span> Exercises</h2>
 <ol type="1">
 <li><strong>PHR from slacks.</strong> Starting from <span class="math inline">\(\lambda(g+s)+\frac r2(g+s)^2\)</span>, minimize over <span class="math inline">\(s\ge0\)</span> and derive <span class="math inline">\(\psi(g;\lambda,r)=\frac1{2r}([\lambda+rg]_+^2-\lambda^2)\)</span>. Sketch <span class="math inline">\(\psi\)</span> for <span class="math inline">\(\lambda=0\)</span> and <span class="math inline">\(\lambda=1\)</span> with <span class="math inline">\(r=1\)</span>.</li>
 <li><strong>AL by hand.</strong> For <span class="math inline">\(\min\tfrac12(x-2)^2\)</span> subject to <span class="math inline">\(x=1\)</span>, show that the inner minimizer is <span class="math inline">\(x=(2+r-\mu)/(1+r)\)</span> and that the violation after the multiplier update is multiplied by <span class="math inline">\(1/(1+r)\)</span>. How many outer iterations reduce the violation below <span class="math inline">\(10^{-6}\)</span> for <span class="math inline">\(r=1\)</span> and <span class="math inline">\(r=10\)</span>?</li>
@@ -2882,12 +2888,12 @@ Walker, Homer F., and Peng Ni. 2011. <span>“Anderson Acceleration for Fixed-Po
 <nav class="page-navigation">
   <div class="nav-page nav-page-previous">
       <a href="./05d-native-ipm.html" class="pagination-link" aria-label="Optimizers: Native Interior-Point Solver">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span>
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
       <a href="./05f-algorithms-practice.html" class="pagination-link" aria-label="Optimizers: Other Algorithms and Practical Guide">
-        <span class="nav-page-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span> <i class="bi bi-arrow-right-short"></i>
+        <span class="nav-page-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

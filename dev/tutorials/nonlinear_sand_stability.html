@@ -411,8 +411,8 @@ assembled full tangent matches solver = 1.1425495133384694e-16</code></pre>
 <span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"tangent adjoint state error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(g_u, du) <span class="op">-</span> fd_u) <span class="op">/</span> <span class="fu">abs</span>(fd_u))</span>
 <span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"tangent adjoint design error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(g_x, dx) <span class="op">-</span> fd_x) <span class="op">/</span> <span class="fu">abs</span>(fd_x))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>tangent adjoint state error = 5.290475471022497e-10
-tangent adjoint design error = 2.3109679314378915e-10</code></pre>
+<pre><code>tangent adjoint state error = 5.394504797378045e-10
+tangent adjoint design error = 5.264998592550385e-10</code></pre>
 </div>
 </div>
 <p>The residual block has its own reverse rule. Check it in the same directional way at a slightly perturbed state, where the residual is nonzero and the relative error is meaningful (at an exact equilibrium the residual vanishes and a centered difference of its squared norm is dominated by roundoff):</p>
@@ -426,8 +426,8 @@ tangent adjoint design error = 2.3109679314378915e-10</code></pre>
 <span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"residual adjoint state error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(gu_r, du) <span class="op">-</span> fd_ur) <span class="op">/</span> <span class="fu">abs</span>(fd_ur))</span>
 <span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"residual adjoint design error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(gx_r, dx) <span class="op">-</span> fd_xr) <span class="op">/</span> <span class="fu">abs</span>(fd_xr))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>residual adjoint state error = 4.200254720722485e-11
-residual adjoint design error = 1.8094026345126205e-10</code></pre>
+<pre><code>residual adjoint state error = 4.385189162820482e-11
+residual adjoint design error = 1.1602723493309939e-10</code></pre>
 </div>
 </div>
 </section>
@@ -520,7 +520,7 @@ K_T is positive definite = true</code></pre>
 <span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>fd_matrix <span class="op">=</span> (<span class="fu">matrix_objective</span>(uf, x <span class="op">.+</span> h <span class="op">.*</span> dx) <span class="op">-</span> <span class="fu">matrix_objective</span>(uf, x <span class="op">.-</span> h <span class="op">.*</span> dx)) <span class="op">/</span> (<span class="fl">2</span>h)</span>
 <span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"tangent matrix design gradient error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(g_matrix, dx) <span class="op">-</span> fd_matrix) <span class="op">/</span> <span class="fu">abs</span>(fd_matrix))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>tangent matrix design gradient error = 7.958574209254916e-11</code></pre>
+<pre><code>tangent matrix design gradient error = 2.0563101157430337e-10</code></pre>
 </div>
 </div>
 <p>To enforce a nonlinear tangent-stability constraint in an optimization, pass <code>TangentStabilityFun(solver; margin=..., equilibrium=true)</code> (NAND) or <code>TangentStabilityFun(solver; margin=..., equilibrium=false)</code> together with the SAND state (SAND) to <code>add_sd_constraint!</code> and solve with <code>SDPBarrierAlg</code> from <code>NonconvexSemidefinite</code>, following the same semidefinite-programming workflow as the <a href="buckling.html">buckling tutorial</a>. Because <code>TangentStabilityFun</code> returns a dense matrix and evaluates eigenvalues, it is intended for moderate free-DOF counts; for larger models the book discusses compressed and low-rank alternatives.</p>

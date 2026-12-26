@@ -8,7 +8,7 @@
 
 <meta name="description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 
-<title>13&nbsp; Optimizers: Native Interior-Point Solver – Topology Optimization with TopOpt.jl</title>
+<title>14&nbsp; Optimizers: Native Interior-Point Solver – Topology Optimization with TopOpt.jl</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -103,7 +103,7 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-847a3a158921879617e88753e9c54843.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -192,13 +192,13 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="styles.css">
-<meta property="og:title" content="13&nbsp; Optimizers: Native Interior-Point Solver – Topology Optimization with TopOpt.jl">
+<meta property="og:title" content="14&nbsp; Optimizers: Native Interior-Point Solver – Topology Optimization with TopOpt.jl">
 <meta property="og:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta property="og:image" content="https://topopt.dev/stable/book/preview.png">
 <meta property="og:site_name" content="Topology Optimization with TopOpt.jl">
 <meta property="og:image:height" content="630">
 <meta property="og:image:width" content="1200">
-<meta name="twitter:title" content="13&nbsp; Optimizers: Native Interior-Point Solver – Topology Optimization with TopOpt.jl">
+<meta name="twitter:title" content="14&nbsp; Optimizers: Native Interior-Point Solver – Topology Optimization with TopOpt.jl">
 <meta name="twitter:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta name="twitter:image" content="https://topopt.dev/stable/book/preview.png">
 <meta name="twitter:image-height" content="630">
@@ -256,7 +256,7 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05d-native-ipm.html"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05d-native-ipm.html"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></a></li></ol></nav>
         <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -307,6 +307,12 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-dynamics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Time-Dependent Problems</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -321,19 +327,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./02-material.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
   </div>
 </li>
       </ul>
@@ -350,55 +356,55 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./ad.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Automatic Differentiation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Automatic Differentiation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
   </div>
 </li>
       </ul>
@@ -415,31 +421,31 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
   </div>
 </li>
       </ul>
@@ -456,19 +462,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-mmc.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-compare.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
   </div>
 </li>
       </ul>
@@ -485,61 +491,61 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./07b-stress-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./nonlinear-mechanics.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</span></span></a>
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./manufacturability.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Manufacturability Constraints, Symmetry, and Design Diagnostics</span></span></a>
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Manufacturability Constraints, Symmetry, and Design Diagnostics</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./eigenfrequency.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Eigenfrequency Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Eigenfrequency Optimization</span></span></a>
   </div>
 </li>
       </ul>
@@ -556,37 +562,37 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+ <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./history.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Homogenization and the Evolution of Topology Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Homogenization and the Evolution of Topology Optimization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./notation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./glossary.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+ <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./references.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">References</span></span></a>
+ <span class="menu-text"><span class="chapter-number">41</span>&nbsp; <span class="chapter-title">References</span></span></a>
   </div>
 </li>
       </ul>
@@ -601,16 +607,16 @@ window.Quarto = {
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#nonconvexinteriorpoint-native-ipmalg-interior-point-solver" id="toc-nonconvexinteriorpoint-native-ipmalg-interior-point-solver" class="nav-link active" data-scroll-target="#nonconvexinteriorpoint-native-ipmalg-interior-point-solver"><span class="header-section-number">13.1</span> NonconvexInteriorPoint: native <code>IPMAlg</code> interior-point solver</a>
+  <li><a href="#nonconvexinteriorpoint-native-ipmalg-interior-point-solver" id="toc-nonconvexinteriorpoint-native-ipmalg-interior-point-solver" class="nav-link active" data-scroll-target="#nonconvexinteriorpoint-native-ipmalg-interior-point-solver"><span class="header-section-number">14.1</span> NonconvexInteriorPoint: native <code>IPMAlg</code> interior-point solver</a>
   <ul class="collapse">
-  <li><a href="#primal-barrier-formulation" id="toc-primal-barrier-formulation" class="nav-link" data-scroll-target="#primal-barrier-formulation"><span class="header-section-number">13.1.1</span> Primal barrier formulation</a></li>
-  <li><a href="#barrier-choices-and-semidefinite-constraints" id="toc-barrier-choices-and-semidefinite-constraints" class="nav-link" data-scroll-target="#barrier-choices-and-semidefinite-constraints"><span class="header-section-number">13.1.2</span> Barrier choices and semidefinite constraints</a></li>
-  <li><a href="#regularized-kkt-system-inertia-and-globalization" id="toc-regularized-kkt-system-inertia-and-globalization" class="nav-link" data-scroll-target="#regularized-kkt-system-inertia-and-globalization"><span class="header-section-number">13.1.3</span> Regularized KKT system, inertia, and globalization</a></li>
-  <li><a href="#matrix-free-and-trace-estimated-log-determinant-barriers" id="toc-matrix-free-and-trace-estimated-log-determinant-barriers" class="nav-link" data-scroll-target="#matrix-free-and-trace-estimated-log-determinant-barriers"><span class="header-section-number">13.1.4</span> Matrix-free and trace-estimated log-determinant barriers</a></li>
-  <li><a href="#options-and-comparison-with-ipopt" id="toc-options-and-comparison-with-ipopt" class="nav-link" data-scroll-target="#options-and-comparison-with-ipopt"><span class="header-section-number">13.1.5</span> Options and comparison with Ipopt</a></li>
+  <li><a href="#primal-barrier-formulation" id="toc-primal-barrier-formulation" class="nav-link" data-scroll-target="#primal-barrier-formulation"><span class="header-section-number">14.1.1</span> Primal barrier formulation</a></li>
+  <li><a href="#barrier-choices-and-semidefinite-constraints" id="toc-barrier-choices-and-semidefinite-constraints" class="nav-link" data-scroll-target="#barrier-choices-and-semidefinite-constraints"><span class="header-section-number">14.1.2</span> Barrier choices and semidefinite constraints</a></li>
+  <li><a href="#regularized-kkt-system-inertia-and-globalization" id="toc-regularized-kkt-system-inertia-and-globalization" class="nav-link" data-scroll-target="#regularized-kkt-system-inertia-and-globalization"><span class="header-section-number">14.1.3</span> Regularized KKT system, inertia, and globalization</a></li>
+  <li><a href="#matrix-free-and-trace-estimated-log-determinant-barriers" id="toc-matrix-free-and-trace-estimated-log-determinant-barriers" class="nav-link" data-scroll-target="#matrix-free-and-trace-estimated-log-determinant-barriers"><span class="header-section-number">14.1.4</span> Matrix-free and trace-estimated log-determinant barriers</a></li>
+  <li><a href="#options-and-comparison-with-ipopt" id="toc-options-and-comparison-with-ipopt" class="nav-link" data-scroll-target="#options-and-comparison-with-ipopt"><span class="header-section-number">14.1.5</span> Options and comparison with Ipopt</a></li>
   </ul></li>
-  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">13.2</span> Notation</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">13.3</span> Exercises</a></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">14.2</span> Notation</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">14.3</span> Exercises</a></li>
   <li><a href="#software-versions" id="toc-software-versions" class="nav-link" data-scroll-target="#software-versions">Software versions</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/05d-native-ipm.qmd" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></nav>
@@ -618,9 +624,9 @@ window.Quarto = {
 <!-- main -->
 <main class="content" id="quarto-document-content">
 
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05d-native-ipm.html"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></a></li></ol></nav>
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-sensitivities.html">Derivatives and Optimizers</a></li><li class="breadcrumb-item"><a href="./05d-native-ipm.html"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></h1>
+<h1 class="title"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></h1>
 </div>
 
 
@@ -651,8 +657,8 @@ window.Quarto = {
 <p>This sub-chapter is a deep dive on the native interior-point solver in the Nonconvex ecosystem. On a first pass, read “What to take from this sub-chapter” below and skip the collapsed package and implementation details; return here when using <code>IPMAlg</code> or matrix-free semidefinite barriers.</p>
 </div>
 </div>
-<section id="nonconvexinteriorpoint-native-ipmalg-interior-point-solver" class="level2" data-number="13.1">
-<h2 data-number="13.1" class="anchored" data-anchor-id="nonconvexinteriorpoint-native-ipmalg-interior-point-solver"><span class="header-section-number">13.1</span> NonconvexInteriorPoint: native <code>IPMAlg</code> interior-point solver</h2>
+<section id="nonconvexinteriorpoint-native-ipmalg-interior-point-solver" class="level2" data-number="14.1">
+<h2 data-number="14.1" class="anchored" data-anchor-id="nonconvexinteriorpoint-native-ipmalg-interior-point-solver"><span class="header-section-number">14.1</span> NonconvexInteriorPoint: native <code>IPMAlg</code> interior-point solver</h2>
 <p><code>NonconvexInteriorPoint.jl</code> is a companion package in the JuliaNonconvex ecosystem that provides <code>IPMAlg</code>, a native primal-barrier interior-point method for smooth, generally nonconvex nonlinear programs expressed through the <code>NonconvexCore</code> model interface (Nonconvex.jl’s core model layer). It follows the design of established interior-point solvers in the Ipopt–MadNLP–Uno family <span class="citation" data-cites="WachterBiegler2006 Shin2024MadNLP VanaretMontoison2026">(<a href="references.html#ref-WachterBiegler2006" role="doc-biblioref">Wächter and Biegler 2006</a>; <a href="references.html#ref-Shin2024MadNLP" role="doc-biblioref">Shin et al. 2024</a>; <a href="references.html#ref-VanaretMontoison2026" role="doc-biblioref">Vanaret and Montoison 2026</a>)</span>, with two distinguishing features: inequalities and set constraints have adjoint-only barrier gradients (their gradients with respect to <span class="math inline">\(x\)</span> are computed through reverse-mode adjoint products with the constraint derivative, without forming the full Jacobian matrix), and semidefinite (PSD) barriers—barrier functions that keep a matrix-valued constraint positive semidefinite—can be evaluated matrix-free (using only matrix-vector products and linear solves, without forming the matrix) or with randomized log-determinant estimators (estimating <span class="math inline">\(\log\det X\)</span> with random probes) when the barrier oracle supports them (an oracle is the object supplying barrier values, gradients, and Hessian-vector products, where a Hessian-vector product applies the Hessian to a vector without forming the Hessian). <code>NonconvexInteriorPoint</code> is an external package rather than a built-in TopOpt.jl dependency; it is described here because it is the ecosystem solver for problems where Ipopt’s slacked formulation (the version with explicit nonnegative slack variables) is inconvenient, where the Jacobians of many inequalities are expensive to form, or where PSD constraints such as buckling stability matrices should avoid dense formation.</p>
 <p><strong>What to take from this sub-chapter.</strong> Three ideas carry over to any interior-point method and are the conceptual core:</p>
 <ol type="1">
@@ -684,16 +690,16 @@ window.Quarto = {
 </div>
 </div>
 </div>
-<section id="primal-barrier-formulation" class="level3" data-number="13.1.1">
-<h3 data-number="13.1.1" class="anchored" data-anchor-id="primal-barrier-formulation"><span class="header-section-number">13.1.1</span> Primal barrier formulation</h3>
-<p>The difference between the two formulations is easiest to see on one inequality, <span class="math inline">\(c(x)=x^2-1\le0\)</span> (that is, <span class="math inline">\(-1\le x\le1\)</span>), from the starting point <span class="math inline">\(x=1.5\)</span>, which violates it. A <strong>primal barrier</strong> needs <span class="math inline">\(-\log(-c(x))=-\log(1-x^2)\)</span>, which is undefined at <span class="math inline">\(x=1.5\)</span>: the method must first restore strict feasibility and then keeps every iterate strictly inside <span class="math inline">\((-1,1)\)</span>. A <strong>slacked</strong> method writes <span class="math inline">\(c(x)+s=0\)</span> with <span class="math inline">\(s&gt;0\)</span> and puts the barrier on <span class="math inline">\(s\)</span> alone. It can start at <span class="math inline">\(x=1.5\)</span>, <span class="math inline">\(s=0.1\)</span> with residual <span class="math inline">\(c(x)+s=1.35\ne0\)</span>; the barrier keeps <span class="math inline">\(s\)</span> positive while Newton’s method drives the residual to zero, so <span class="math inline">\(x\)</span> may be infeasible during the run and becomes feasible only in the limit. The primal barrier gives feasible intermediate designs (useful if the run is stopped early) and needs no extra variables; the slacked form is more forgiving of infeasible starts and handles constraints whose barrier would otherwise be undefined. <a href="#fig-native-primal-slacked-run" class="quarto-xref">Figure&nbsp;<span>13.1</span></a> runs both formulations on a two-variable problem from an infeasible start.</p>
+<section id="primal-barrier-formulation" class="level3" data-number="14.1.1">
+<h3 data-number="14.1.1" class="anchored" data-anchor-id="primal-barrier-formulation"><span class="header-section-number">14.1.1</span> Primal barrier formulation</h3>
+<p>The difference between the two formulations is easiest to see on one inequality, <span class="math inline">\(c(x)=x^2-1\le0\)</span> (that is, <span class="math inline">\(-1\le x\le1\)</span>), from the starting point <span class="math inline">\(x=1.5\)</span>, which violates it. A <strong>primal barrier</strong> needs <span class="math inline">\(-\log(-c(x))=-\log(1-x^2)\)</span>, which is undefined at <span class="math inline">\(x=1.5\)</span>: the method must first restore strict feasibility and then keeps every iterate strictly inside <span class="math inline">\((-1,1)\)</span>. A <strong>slacked</strong> method writes <span class="math inline">\(c(x)+s=0\)</span> with <span class="math inline">\(s&gt;0\)</span> and puts the barrier on <span class="math inline">\(s\)</span> alone. It can start at <span class="math inline">\(x=1.5\)</span>, <span class="math inline">\(s=0.1\)</span> with residual <span class="math inline">\(c(x)+s=1.35\ne0\)</span>; the barrier keeps <span class="math inline">\(s\)</span> positive while Newton’s method drives the residual to zero, so <span class="math inline">\(x\)</span> may be infeasible during the run and becomes feasible only in the limit. The primal barrier gives feasible intermediate designs (useful if the run is stopped early) and needs no extra variables; the slacked form is more forgiving of infeasible starts and handles constraints whose barrier would otherwise be undefined. <a href="#fig-native-primal-slacked-run" class="quarto-xref">Figure&nbsp;<span>14.1</span></a> runs both formulations on a two-variable problem from an infeasible start.</p>
 <div id="fig-native-primal-slacked-run" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-native-primal-slacked-run-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/05d-native-ipm/primal_slacked_run.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-native-primal-slacked-run-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;13.1: Primal and slacked barrier methods from the infeasible start <span class="math inline">\((1.6,1.5)\)</span> on <span class="math inline">\(\min(x_1-1.8)^2+2(x_2-1.6)^2\)</span> subject to <span class="math inline">\(x_1^2+x_2^2\le2\)</span>. Both use <span class="math inline">\(\mu_0=0.01\)</span>, <span class="math inline">\(\mu\leftarrow0.2\mu\)</span>, eight barrier subproblems, and solve each subproblem to a residual of <span class="math inline">\(10^{-9}\)</span> (computed in NumPy; not the <code>IPMAlg</code> code). Left: the iterates in the plane. The primal method (blue) first needs a phase-1 step to a strictly feasible point, here a radial scaling to 0.9 of the boundary, and then stays inside the circle. The slacked primal–dual method (orange) starts at the infeasible point with <span class="math inline">\(s=0.1\)</span>. Right: <span class="math inline">\(g(x^k)\)</span> per iterate. The slacked iterates are infeasible for two steps (<span class="math inline">\(g=+0.408\)</span>, then <span class="math inline">\(+0.012\)</span>) and then feasible. The slacked method needs 16 Newton steps; the primal method needs one phase-1 step and 106 damped Newton steps. Both end within <span class="math inline">\(6\times10^{-6}\)</span> of <span class="math inline">\(x^*\)</span>. The takeaway: slacks let the method start anywhere and usually take fewer steps, while the primal barrier pays for its feasible intermediate designs with a feasible start and slower progress near the boundary.
+Figure&nbsp;14.1: Primal and slacked barrier methods from the infeasible start <span class="math inline">\((1.6,1.5)\)</span> on <span class="math inline">\(\min(x_1-1.8)^2+2(x_2-1.6)^2\)</span> subject to <span class="math inline">\(x_1^2+x_2^2\le2\)</span>. Both use <span class="math inline">\(\mu_0=0.01\)</span>, <span class="math inline">\(\mu\leftarrow0.2\mu\)</span>, eight barrier subproblems, and solve each subproblem to a residual of <span class="math inline">\(10^{-9}\)</span> (computed in NumPy; not the <code>IPMAlg</code> code). Left: the iterates in the plane. The primal method (blue) first needs a phase-1 step to a strictly feasible point, here a radial scaling to 0.9 of the boundary, and then stays inside the circle. The slacked primal–dual method (orange) starts at the infeasible point with <span class="math inline">\(s=0.1\)</span>. Right: <span class="math inline">\(g(x^k)\)</span> per iterate. The slacked iterates are infeasible for two steps (<span class="math inline">\(g=+0.408\)</span>, then <span class="math inline">\(+0.012\)</span>) and then feasible. The slacked method needs 16 Newton steps; the primal method needs one phase-1 step and 106 damped Newton steps. Both end within <span class="math inline">\(6\times10^{-6}\)</span> of <span class="math inline">\(x^*\)</span>. The takeaway: slacks let the method start anywhere and usually take fewer steps, while the primal barrier pays for its feasible intermediate designs with a feasible start and slower progress near the boundary.
 </figcaption>
 </figure>
 </div>
@@ -742,13 +748,13 @@ c_I-\operatorname{diag}(s_i^2/\mu)\lambda_I+2s
 <img src="figures/05d-native-ipm/primal_vs_slacked.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-native-primal-vs-slacked-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;13.2: Unslacked primal barrier (left; state <span class="math inline">\(x\)</span> only) versus the condensed slacked Newton system for state <span class="math inline">\((x,s)\)</span> (right). The unslacked system keeps only equality rows <span class="math inline">\(J_E\)</span>; slacks add explicit inequality blocks <span class="math inline">\(J_I\)</span> and the diagonal term <span class="math inline">\(-\operatorname{diag}(s_i^2/\mu)\)</span>.
+Figure&nbsp;14.2: Unslacked primal barrier (left; state <span class="math inline">\(x\)</span> only) versus the condensed slacked Newton system for state <span class="math inline">\((x,s)\)</span> (right). The unslacked system keeps only equality rows <span class="math inline">\(J_E\)</span>; slacks add explicit inequality blocks <span class="math inline">\(J_I\)</span> and the diagonal term <span class="math inline">\(-\operatorname{diag}(s_i^2/\mu)\)</span>.
 </figcaption>
 </figure>
 </div>
 </section>
-<section id="barrier-choices-and-semidefinite-constraints" class="level3" data-number="13.1.2">
-<h3 data-number="13.1.2" class="anchored" data-anchor-id="barrier-choices-and-semidefinite-constraints"><span class="header-section-number">13.1.2</span> Barrier choices and semidefinite constraints</h3>
+<section id="barrier-choices-and-semidefinite-constraints" class="level3" data-number="14.1.2">
+<h3 data-number="14.1.2" class="anchored" data-anchor-id="barrier-choices-and-semidefinite-constraints"><span class="header-section-number">14.1.2</span> Barrier choices and semidefinite constraints</h3>
 <p><code>BarrierSelection</code> chooses per constraint category (<code>ineq_type</code>, <code>box_type</code>, <code>sd_type</code>) which barrier function is used, and uses constraint labels (tags that identify a constraint group) to exclude matching constraints from the barrier (excluded inequalities are kept as hard constraints without a barrier; labels do not select a different barrier type for an individual constraint). For scalar inequalities and bounds it supports</p>
 <p><span class="math display">\[
 \begin{array}{c|ccc}
@@ -796,14 +802,14 @@ Figure&nbsp;13.2: Unslacked primal barrier (left; state <span class="math inline
 </tr>
 </tbody>
 </table>
-<p>All three central paths end at the same point <span class="math inline">\(x=1\)</span>, but for a given <span class="math inline">\(\mu\)</span> the inverse barriers keep the iterate much farther from the boundary, so <span class="math inline">\(\mu\)</span> has to be driven much smaller to reach the same accuracy (<a href="#fig-native-barrier-family-paths" class="quarto-xref">Figure&nbsp;<span>13.4</span></a>). In exchange their curvature rises more steeply near the boundary, which can make the Newton steps more cautious when a constraint is approached.</p>
+<p>All three central paths end at the same point <span class="math inline">\(x=1\)</span>, but for a given <span class="math inline">\(\mu\)</span> the inverse barriers keep the iterate much farther from the boundary, so <span class="math inline">\(\mu\)</span> has to be driven much smaller to reach the same accuracy (<a href="#fig-native-barrier-family-paths" class="quarto-xref">Figure&nbsp;<span>14.4</span></a>). In exchange their curvature rises more steeply near the boundary, which can make the Newton steps more cautious when a constraint is approached.</p>
 <div id="fig-native-barrier-choices" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-native-barrier-choices-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/05d-native-ipm/barrier_choices.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-native-barrier-choices-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;13.3: Scalar barriers for positive slack distance <span class="math inline">\(t\)</span>—<span class="math inline">\(-\log t\)</span> (:log), <span class="math inline">\(1/t\)</span> (:inv), and <span class="math inline">\(1/(2t^2)\)</span> (:quad)—shown as barrier value (left) and curvature <span class="math inline">\(\phi''(t)\)</span> (right). All three diverge as <span class="math inline">\(t\to0^+\)</span>; the inverse barriers concentrate curvature more sharply near the boundary, while the log barrier is the self-concordant default.
+Figure&nbsp;14.3: Scalar barriers for positive slack distance <span class="math inline">\(t\)</span>—<span class="math inline">\(-\log t\)</span> (:log), <span class="math inline">\(1/t\)</span> (:inv), and <span class="math inline">\(1/(2t^2)\)</span> (:quad)—shown as barrier value (left) and curvature <span class="math inline">\(\phi''(t)\)</span> (right). All three diverge as <span class="math inline">\(t\to0^+\)</span>; the inverse barriers concentrate curvature more sharply near the boundary, while the log barrier is the self-concordant default.
 </figcaption>
 </figure>
 </div>
@@ -813,7 +819,7 @@ Figure&nbsp;13.3: Scalar barriers for positive slack distance <span class="math 
 <img src="figures/05d-native-ipm/barrier_family_paths.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-native-barrier-family-paths-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;13.4: Central paths of the three barrier types on the two-variable problem of <a href="#fig-native-primal-slacked-run" class="quarto-xref">Figure&nbsp;<span>13.1</span></a>, with <span class="math inline">\(x(\mu)\)</span> minimizing <span class="math inline">\(f+\mu\phi(-g(x))\)</span> for <span class="math inline">\(\mu\)</span> from 1 to <span class="math inline">\(10^{-4}\)</span> (computed). Left: the paths in the plane, with dots at <span class="math inline">\(\mu=10^{-2}\)</span>. The three paths trace almost the same curve toward <span class="math inline">\(x^*\)</span>, but at a given <span class="math inline">\(\mu\)</span> the <code>:inv</code> and <code>:quad</code> points lie much farther from the boundary. Right: the distance <span class="math inline">\(\|x(\mu)-x^*\|\)</span> on log–log axes. The fitted slopes over <span class="math inline">\(\mu\in[10^{-4},10^{-2}]\)</span> are 0.99, 0.50 and 0.33, matching <span class="math inline">\(t\approx\mu\)</span>, <span class="math inline">\(\sqrt\mu\)</span> and <span class="math inline">\(\mu^{1/3}\)</span> from the table. The takeaway: with <code>:inv</code> or <code>:quad</code>, <span class="math inline">\(\mu\)</span> must be driven many orders of magnitude lower to reach the accuracy that <code>:log</code> reaches at <span class="math inline">\(\mu=10^{-4}\)</span>.
+Figure&nbsp;14.4: Central paths of the three barrier types on the two-variable problem of <a href="#fig-native-primal-slacked-run" class="quarto-xref">Figure&nbsp;<span>14.1</span></a>, with <span class="math inline">\(x(\mu)\)</span> minimizing <span class="math inline">\(f+\mu\phi(-g(x))\)</span> for <span class="math inline">\(\mu\)</span> from 1 to <span class="math inline">\(10^{-4}\)</span> (computed). Left: the paths in the plane, with dots at <span class="math inline">\(\mu=10^{-2}\)</span>. The three paths trace almost the same curve toward <span class="math inline">\(x^*\)</span>, but at a given <span class="math inline">\(\mu\)</span> the <code>:inv</code> and <code>:quad</code> points lie much farther from the boundary. Right: the distance <span class="math inline">\(\|x(\mu)-x^*\|\)</span> on log–log axes. The fitted slopes over <span class="math inline">\(\mu\in[10^{-4},10^{-2}]\)</span> are 0.99, 0.50 and 0.33, matching <span class="math inline">\(t\approx\mu\)</span>, <span class="math inline">\(\sqrt\mu\)</span> and <span class="math inline">\(\mu^{1/3}\)</span> from the table. The takeaway: with <code>:inv</code> or <code>:quad</code>, <span class="math inline">\(\mu\)</span> must be driven many orders of magnitude lower to reach the accuracy that <code>:log</code> reaches at <span class="math inline">\(\mu=10^{-4}\)</span>.
 </figcaption>
 </figure>
 </div>
@@ -821,14 +827,14 @@ Figure&nbsp;13.4: Central paths of the three barrier types on the two-variable p
 <p><span class="math display">\[
 -\log\det X=-\sum_{k=1}^N\log\lambda_k ,
 \]</span></p>
-<p>the scalar log barrier applied to every eigenvalue. It is finite while all eigenvalues are positive and blows up as soon as the smallest one approaches zero, which is exactly the boundary of the positive-definite cone (<a href="#fig-native-logdet-eigenvalues" class="quarto-xref">Figure&nbsp;<span>13.5</span></a>). For buckling, <span class="math inline">\(X=S(x)\)</span> is the stability matrix and its smallest eigenvalue approaching zero is the onset of buckling.</p>
+<p>the scalar log barrier applied to every eigenvalue. It is finite while all eigenvalues are positive and blows up as soon as the smallest one approaches zero, which is exactly the boundary of the positive-definite cone (<a href="#fig-native-logdet-eigenvalues" class="quarto-xref">Figure&nbsp;<span>14.5</span></a>). For buckling, <span class="math inline">\(X=S(x)\)</span> is the stability matrix and its smallest eigenvalue approaching zero is the onset of buckling.</p>
 <div id="fig-native-logdet-eigenvalues" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-native-logdet-eigenvalues-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/05d-native-ipm/logdet_eigenvalues.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-native-logdet-eigenvalues-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;13.5: The log-determinant barrier as a sum of scalar log barriers on the eigenvalues. Left: the eigenvalues of the <span class="math inline">\(2\times2\)</span> matrix <span class="math inline">\(X(t)\)</span> as the design parameter <span class="math inline">\(t\)</span> changes; the smallest one reaches zero at <span class="math inline">\(t\approx1.112\)</span>. Right: <span class="math inline">\(-\log\det X=-\log\lambda_{\min}-\log\lambda_{\max}\)</span>; the term from the smallest eigenvalue dominates the blow-up (computed).
+Figure&nbsp;14.5: The log-determinant barrier as a sum of scalar log barriers on the eigenvalues. Left: the eigenvalues of the <span class="math inline">\(2\times2\)</span> matrix <span class="math inline">\(X(t)\)</span> as the design parameter <span class="math inline">\(t\)</span> changes; the smallest one reaches zero at <span class="math inline">\(t\approx1.112\)</span>. Right: <span class="math inline">\(-\log\det X=-\log\lambda_{\min}-\log\lambda_{\max}\)</span>; the term from the smallest eigenvalue dominates the blow-up (computed).
 </figcaption>
 </figure>
 </div>
@@ -850,8 +856,8 @@ D_X^2\!\left(\frac{\operatorname{tr}(X^{-q})}{q}\right)[Y]
 \]</span></p>
 <p>with the log-det matrix-space Hessian <span class="math inline">\(D_X^2(-\log\det X)[Y,Z]=\langle X^{-1}YX^{-1},Z\rangle\)</span>. Applying the chain rule to design variables <span class="math inline">\(x\)</span> also includes the second-derivative term <span class="math inline">\(\langle D_X\psi,\partial^2X/\partial x_i\partial x_j\rangle\)</span> when <span class="math inline">\(X(x)\)</span> is nonlinear (see the implementation-status box for which terms the current routines include). The analytic inverse formulas do not require exact second-order automatic differentiation (AD) through a matrix factorization. The optional <code>NonconvexInteriorPointSemidefiniteExt</code> extension connects these barriers to the dense, matrix-free, and trace-estimated barrier-oracle interfaces of <code>NonconvexSemidefinite</code>. This is particularly relevant to buckling constraints of the form <span class="math inline">\(S(x)\succeq0\)</span> in the <a href="./08-buckling.html">Buckling Constraints</a> chapter, where <span class="math inline">\(S\)</span> is generally large and sparse: the barrier can be evaluated from matrix-vector products and shifted linear solves (solves with the matrix plus a multiple of the identity) instead of forming a dense matrix.</p>
 </section>
-<section id="regularized-kkt-system-inertia-and-globalization" class="level3" data-number="13.1.3">
-<h3 data-number="13.1.3" class="anchored" data-anchor-id="regularized-kkt-system-inertia-and-globalization"><span class="header-section-number">13.1.3</span> Regularized KKT system, inertia, and globalization</h3>
+<section id="regularized-kkt-system-inertia-and-globalization" class="level3" data-number="14.1.3">
+<h3 data-number="14.1.3" class="anchored" data-anchor-id="regularized-kkt-system-inertia-and-globalization"><span class="header-section-number">14.1.3</span> Regularized KKT system, inertia, and globalization</h3>
 <p>In short: <code>IPMAlg</code> solves the same kind of regularized symmetric KKT system as Ipopt (see <a href="./05c-ipopt.html">Optimizers: Interior-Point Methods (Ipopt)</a>), corrects its inertia when it factors the matrix directly, and uses an exact <span class="math inline">\(\ell_1\)</span> penalty merit function with backtracking instead of a filter on the default path.</p>
 <div class="callout callout-style-default callout-note callout-titled">
 <div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
@@ -886,8 +892,8 @@ c_E
 </div>
 </div>
 </section>
-<section id="matrix-free-and-trace-estimated-log-determinant-barriers" class="level3" data-number="13.1.4">
-<h3 data-number="13.1.4" class="anchored" data-anchor-id="matrix-free-and-trace-estimated-log-determinant-barriers"><span class="header-section-number">13.1.4</span> Matrix-free and trace-estimated log-determinant barriers</h3>
+<section id="matrix-free-and-trace-estimated-log-determinant-barriers" class="level3" data-number="14.1.4">
+<h3 data-number="14.1.4" class="anchored" data-anchor-id="matrix-free-and-trace-estimated-log-determinant-barriers"><span class="header-section-number">14.1.4</span> Matrix-free and trace-estimated log-determinant barriers</h3>
 <p>A distinguishing feature of <code>NonconvexInteriorPoint</code> is that each constraint can be assigned an evaluation strategy through NonconvexCore labels (group tags attached to constraints): <code>:dense</code>, <code>:matrixfree</code> (products and iterative solves computed without forming the matrix), or <code>:trace</code> (randomized estimators of the log-determinant barrier). When any constraint is matrix-free or trace-estimated, the KKT solver switches to the preconditioned Krylov path. The <code>:trace</code> mode is implemented in <code>NonconvexSemidefinite</code> and computes <span class="math inline">\(\log\det X\)</span> from matrix-vector products and shifted linear solves, never a factorization.</p>
 <p>The key trick is that a trace can be estimated from matrix-vector products. For a random vector <span class="math inline">\(z\)</span> with independent <span class="math inline">\(\pm1\)</span> entries, <span class="math inline">\(z^{\mathsf T}Az=\sum_{i,j}z_iz_jA_{ij}\)</span>; the diagonal terms contribute <span class="math inline">\(\sum_iA_{ii}=\operatorname{tr}A\)</span> exactly, and the off-diagonal terms have random signs that average to zero. Averaging <span class="math inline">\(z^{\mathsf T}Az\)</span> over <span class="math inline">\(k\)</span> probes therefore estimates <span class="math inline">\(\operatorname{tr}A\)</span> with an error that shrinks like <span class="math inline">\(1/\sqrt k\)</span>. With <span class="math inline">\(A=\log X\)</span>, the trace is <span class="math inline">\(\log\det X\)</span>, and <span class="math inline">\(\log(X)z\)</span> can be approximated by a few Lanczos steps using only products with <span class="math inline">\(X\)</span>. The same probe-averaging idea appears for multiple load cases in <a href="./04-sensitivities.html">Sensitivities</a> and for random loads in <a href="./13-stochastic.html">Stochastic and Reliability-Based Design</a>.</p>
 <div class="callout callout-style-default callout-note callout-titled">
@@ -920,13 +926,13 @@ c_E
 <img src="figures/05d-native-ipm/trace_logdet.png" class="img-fluid figure-img" alt="Three panels: an SPD matrix oracle with matvecs and shifted solves, probe estimates of tr log X, and the trace-barrier terms in the KKT loop.">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-native-trace-logdet-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;13.6: <strong>Trace-mode log-determinant barrier.</strong> The SPD oracle supplies matrix-vector products and shifted solves, randomized probes estimate <span class="math inline">\(\operatorname{tr}\log X=\log\det X\)</span>, and the resulting barrier terms feed the KKT Newton loop (schematic; <a href="04-sensitivities.html#fig-multiload-estimators" class="quarto-xref">Figure&nbsp;<span>8.10</span></a> in <a href="./04-sensitivities.html">Sensitivities</a> shows the convergence of the same Hutchinson estimator on a computed example). Takeaway: the barrier never forms <span class="math inline">\(X\)</span> or <span class="math inline">\(\log X\)</span> explicitly; it needs only products and solves with <span class="math inline">\(X\)</span>, at the price of a random error that falls like <span class="math inline">\(1/\sqrt{n_v}\)</span>.
+Figure&nbsp;14.6: <strong>Trace-mode log-determinant barrier.</strong> The SPD oracle supplies matrix-vector products and shifted solves, randomized probes estimate <span class="math inline">\(\operatorname{tr}\log X=\log\det X\)</span>, and the resulting barrier terms feed the KKT Newton loop (schematic; <a href="04-sensitivities.html#fig-multiload-estimators" class="quarto-xref">Figure&nbsp;<span>9.10</span></a> in <a href="./04-sensitivities.html">Sensitivities</a> shows the convergence of the same Hutchinson estimator on a computed example). Takeaway: the barrier never forms <span class="math inline">\(X\)</span> or <span class="math inline">\(\log X\)</span> explicitly; it needs only products and solves with <span class="math inline">\(X\)</span>, at the price of a random error that falls like <span class="math inline">\(1/\sqrt{n_v}\)</span>.
 </figcaption>
 </figure>
 </div>
 </section>
-<section id="options-and-comparison-with-ipopt" class="level3" data-number="13.1.5">
-<h3 data-number="13.1.5" class="anchored" data-anchor-id="options-and-comparison-with-ipopt"><span class="header-section-number">13.1.5</span> Options and comparison with Ipopt</h3>
+<section id="options-and-comparison-with-ipopt" class="level3" data-number="14.1.5">
+<h3 data-number="14.1.5" class="anchored" data-anchor-id="options-and-comparison-with-ipopt"><span class="header-section-number">14.1.5</span> Options and comparison with Ipopt</h3>
 <p>A typical call uses the NonconvexCore model interface. The following toy semidefinite program has a known answer: minimize <span class="math inline">\(x_1+x_2\)</span> subject to <span class="math inline">\(\begin{pmatrix}x_1&amp;1\\1&amp;x_2\end{pmatrix}\succeq0\)</span>, which requires <span class="math inline">\(x_1,x_2\ge0\)</span> and <span class="math inline">\(x_1x_2\ge1\)</span>, so the optimum is <span class="math inline">\(x_1=x_2=1\)</span> with value <span class="math inline">\(2\)</span>. (The API below follows the package documentation; this book’s build does not execute it.)</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">NonconvexInteriorPoint</span>   <span class="co"># re-exports the NonconvexCore model API</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
@@ -955,8 +961,8 @@ Figure&nbsp;13.6: <strong>Trace-mode log-determinant barrier.</strong> The SPD o
 <p><code>IPMResult</code> contains <code>minimizer</code>, <code>minimum</code>, <code>status</code>, <code>fcalls</code>, <code>iterations</code>, plus diagnostic <code>duals</code> (multiplier estimates), <code>slacks</code>, <code>residuals</code>, <code>reason</code> (termination reason), <code>barrier_mu</code> (final barrier parameter), and <code>elapsed</code> (runtime) fields. The <code>inner</code> option applies to the primal-barrier path (the slacked path uses its built-in Newton solver); the built-in <code>FirstOrderInnerAlg</code> supports box bounds and inequality-barrier constraints but not equality constraints, so equality models should use an inner optimizer such as <code>IpoptAlg</code> or the augmented-Lagrangian-style <code>PercivalAlg</code> (which folds constraints into a penalized objective) covered in the next sub-chapter. Relative to Ipopt, <code>IPMAlg</code> defaults to an unslacked primal barrier whose inequality gradients are adjoint-only, offers per-constraint barrier types and labels, supports native linear constraints and matrix-free/trace-estimated PSD oracle barriers, and exposes an inner-optimizer option. Ipopt remains the well-tested general-purpose option with mature filter line search and interface; <code>IPMAlg</code> is attractive when many inequality Jacobians are too large to form, when a PSD/buckling barrier should be handled without dense matrices, or when per-constraint evaluation strategies are needed. Both solvers seek local KKT points of nonconvex problems and neither guarantees a global optimum.</p>
 </section>
 </section>
-<section id="notation" class="level2" data-number="13.2">
-<h2 data-number="13.2" class="anchored" data-anchor-id="notation"><span class="header-section-number">13.2</span> Notation</h2>
+<section id="notation" class="level2" data-number="14.2">
+<h2 data-number="14.2" class="anchored" data-anchor-id="notation"><span class="header-section-number">14.2</span> Notation</h2>
 <p>Symbols that other chapters use differently are listed on the book-wide <a href="./notation.html">Notation</a> page.</p>
 <table class="caption-top table">
 <colgroup>
@@ -1032,8 +1038,8 @@ Figure&nbsp;13.6: <strong>Trace-mode log-determinant barrier.</strong> The SPD o
 </div>
 </div>
 </section>
-<section id="exercises" class="level2" data-number="13.3">
-<h2 data-number="13.3" class="anchored" data-anchor-id="exercises"><span class="header-section-number">13.3</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="14.3">
+<h2 data-number="14.3" class="anchored" data-anchor-id="exercises"><span class="header-section-number">14.3</span> Exercises</h2>
 <ol type="1">
 <li><strong>Primal versus slacked.</strong> For <span class="math inline">\(\min x\)</span> subject to <span class="math inline">\(1-x\le0\)</span>, write the primal barrier problem and the slacked barrier problem, and find the central path <span class="math inline">\(x(\mu)\)</span> of each. Which one can start at <span class="math inline">\(x=0\)</span>?</li>
 <li><strong>Barrier families.</strong> Redo the distance table for <span class="math inline">\(\min\tfrac12(x-2)^2\)</span>, <span class="math inline">\(x\le1\)</span>, analytically to leading order in <span class="math inline">\(\mu\)</span>, and explain why the <code>:inv</code> barrier needs <span class="math inline">\(\mu\approx10^{-8}\)</span> to reach the accuracy the <code>:log</code> barrier reaches at <span class="math inline">\(\mu=10^{-4}\)</span>.</li>
@@ -2797,12 +2803,12 @@ Wächter, Andreas, and Lorenz T. Biegler. 2006. <span>“On the Implementation o
 <nav class="page-navigation">
   <div class="nav-page nav-page-previous">
       <a href="./05c-ipopt.html" class="pagination-link" aria-label="Optimizers: Interior-Point Methods (Ipopt)">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span>
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
       <a href="./05e-augmented-lagrangian.html" class="pagination-link" aria-label="Optimizers: Augmented Lagrangian and SDP Barriers">
-        <span class="nav-page-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span> <i class="bi bi-arrow-right-short"></i>
+        <span class="nav-page-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

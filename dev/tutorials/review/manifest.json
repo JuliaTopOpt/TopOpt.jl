@@ -64,6 +64,14 @@
       "htmlPath": "feature_mapping.html"
     },
     {
+      "id": "filters",
+      "title": "Choosing a Filter: Density, Sensitivity and Morphology Filters",
+      "qmdPath": "docs/tutorials/filters.qmd",
+      "qmdUrl": "qmd/filters.qmd",
+      "ipynbUrl": "preview/filters.ipynb",
+      "htmlPath": "filters.html"
+    },
+    {
       "id": "fixed-elements",
       "title": "Fixed Element Regions with FixedElementProjectorFun",
       "qmdPath": "docs/tutorials/fixed_elements.qmd",

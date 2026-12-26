@@ -8,7 +8,7 @@
 
 <meta name="description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 
-<title>23&nbsp; Feature Mapping: Moving Morphable Components and Voids – Topology Optimization with TopOpt.jl</title>
+<title>24&nbsp; Feature Mapping: Moving Morphable Components and Voids – Topology Optimization with TopOpt.jl</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -103,7 +103,7 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-847a3a158921879617e88753e9c54843.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -192,13 +192,13 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="styles.css">
-<meta property="og:title" content="23&nbsp; Feature Mapping: Moving Morphable Components and Voids – Topology Optimization with TopOpt.jl">
+<meta property="og:title" content="24&nbsp; Feature Mapping: Moving Morphable Components and Voids – Topology Optimization with TopOpt.jl">
 <meta property="og:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta property="og:image" content="https://topopt.dev/stable/book/preview.png">
 <meta property="og:site_name" content="Topology Optimization with TopOpt.jl">
 <meta property="og:image:height" content="630">
 <meta property="og:image:width" content="1200">
-<meta name="twitter:title" content="23&nbsp; Feature Mapping: Moving Morphable Components and Voids – Topology Optimization with TopOpt.jl">
+<meta name="twitter:title" content="24&nbsp; Feature Mapping: Moving Morphable Components and Voids – Topology Optimization with TopOpt.jl">
 <meta name="twitter:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta name="twitter:image" content="https://topopt.dev/stable/book/preview.png">
 <meta name="twitter:image-height" content="630">
@@ -256,7 +256,7 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./feature-mapping.html">Feature Mapping</a></li><li class="breadcrumb-item"><a href="./feature-mapping-mmc.html"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./feature-mapping.html">Feature Mapping</a></li><li class="breadcrumb-item"><a href="./feature-mapping-mmc.html"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></a></li></ol></nav>
         <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -307,6 +307,12 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-dynamics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Time-Dependent Problems</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -321,19 +327,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./02-material.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
   </div>
 </li>
       </ul>
@@ -350,55 +356,55 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./ad.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Automatic Differentiation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Automatic Differentiation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
   </div>
 </li>
       </ul>
@@ -415,31 +421,31 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
   </div>
 </li>
       </ul>
@@ -456,19 +462,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-mmc.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-compare.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
   </div>
 </li>
       </ul>
@@ -485,61 +491,61 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./07b-stress-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./nonlinear-mechanics.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</span></span></a>
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./manufacturability.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Manufacturability Constraints, Symmetry, and Design Diagnostics</span></span></a>
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Manufacturability Constraints, Symmetry, and Design Diagnostics</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./eigenfrequency.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Eigenfrequency Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Eigenfrequency Optimization</span></span></a>
   </div>
 </li>
       </ul>
@@ -556,37 +562,37 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+ <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./history.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Homogenization and the Evolution of Topology Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Homogenization and the Evolution of Topology Optimization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./notation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./glossary.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+ <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./references.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">References</span></span></a>
+ <span class="menu-text"><span class="chapter-number">41</span>&nbsp; <span class="chapter-title">References</span></span></a>
   </div>
 </li>
       </ul>
@@ -601,18 +607,18 @@ window.Quarto = {
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#one-component" id="toc-one-component" class="nav-link active" data-scroll-target="#one-component"><span class="header-section-number">23.1</span> One component</a></li>
-  <li><a href="#many-components-the-k-s-union" id="toc-many-components-the-k-s-union" class="nav-link" data-scroll-target="#many-components-the-k-s-union"><span class="header-section-number">23.2</span> Many components: the K-S union</a></li>
-  <li><a href="#from-the-tdf-to-element-densities" id="toc-from-the-tdf-to-element-densities" class="nav-link" data-scroll-target="#from-the-tdf-to-element-densities"><span class="header-section-number">23.3</span> From the TDF to element densities</a></li>
-  <li><a href="#derivatives" id="toc-derivatives" class="nav-link" data-scroll-target="#derivatives"><span class="header-section-number">23.4</span> Derivatives</a></li>
-  <li><a href="#the-mmc2d-cantilever" id="toc-the-mmc2d-cantilever" class="nav-link" data-scroll-target="#the-mmc2d-cantilever"><span class="header-section-number">23.5</span> The MMC2d cantilever</a></li>
-  <li><a href="#moving-voids" id="toc-moving-voids" class="nav-link" data-scroll-target="#moving-voids"><span class="header-section-number">23.6</span> Moving voids</a></li>
-  <li><a href="#three-dimensions" id="toc-three-dimensions" class="nav-link" data-scroll-target="#three-dimensions"><span class="header-section-number">23.7</span> Three dimensions</a></li>
-  <li><a href="#in-topopt.jl" id="toc-in-topopt.jl" class="nav-link" data-scroll-target="#in-topopt.jl"><span class="header-section-number">23.8</span> In TopOpt.jl</a></li>
-  <li><a href="#verification-checklist" id="toc-verification-checklist" class="nav-link" data-scroll-target="#verification-checklist"><span class="header-section-number">23.9</span> Verification checklist</a></li>
-  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">23.10</span> Notation</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">23.11</span> Exercises</a></li>
-  <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading"><span class="header-section-number">23.12</span> Further reading</a></li>
+  <li><a href="#one-component" id="toc-one-component" class="nav-link active" data-scroll-target="#one-component"><span class="header-section-number">24.1</span> One component</a></li>
+  <li><a href="#many-components-the-k-s-union" id="toc-many-components-the-k-s-union" class="nav-link" data-scroll-target="#many-components-the-k-s-union"><span class="header-section-number">24.2</span> Many components: the K-S union</a></li>
+  <li><a href="#from-the-tdf-to-element-densities" id="toc-from-the-tdf-to-element-densities" class="nav-link" data-scroll-target="#from-the-tdf-to-element-densities"><span class="header-section-number">24.3</span> From the TDF to element densities</a></li>
+  <li><a href="#derivatives" id="toc-derivatives" class="nav-link" data-scroll-target="#derivatives"><span class="header-section-number">24.4</span> Derivatives</a></li>
+  <li><a href="#the-mmc2d-cantilever" id="toc-the-mmc2d-cantilever" class="nav-link" data-scroll-target="#the-mmc2d-cantilever"><span class="header-section-number">24.5</span> The MMC2d cantilever</a></li>
+  <li><a href="#moving-voids" id="toc-moving-voids" class="nav-link" data-scroll-target="#moving-voids"><span class="header-section-number">24.6</span> Moving voids</a></li>
+  <li><a href="#three-dimensions" id="toc-three-dimensions" class="nav-link" data-scroll-target="#three-dimensions"><span class="header-section-number">24.7</span> Three dimensions</a></li>
+  <li><a href="#in-topopt.jl" id="toc-in-topopt.jl" class="nav-link" data-scroll-target="#in-topopt.jl"><span class="header-section-number">24.8</span> In TopOpt.jl</a></li>
+  <li><a href="#verification-checklist" id="toc-verification-checklist" class="nav-link" data-scroll-target="#verification-checklist"><span class="header-section-number">24.9</span> Verification checklist</a></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">24.10</span> Notation</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">24.11</span> Exercises</a></li>
+  <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading"><span class="header-section-number">24.12</span> Further reading</a></li>
   <li><a href="#software-versions" id="toc-software-versions" class="nav-link" data-scroll-target="#software-versions">Software versions</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/feature-mapping-mmc.qmd" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></nav>
@@ -620,9 +626,9 @@ window.Quarto = {
 <!-- main -->
 <main class="content" id="quarto-document-content">
 
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./feature-mapping.html">Feature Mapping</a></li><li class="breadcrumb-item"><a href="./feature-mapping-mmc.html"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></a></li></ol></nav>
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./feature-mapping.html">Feature Mapping</a></li><li class="breadcrumb-item"><a href="./feature-mapping-mmc.html"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></h1>
+<h1 class="title"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></h1>
 </div>
 
 
@@ -659,8 +665,8 @@ window.Quarto = {
 </ul>
 </div>
 </div>
-<section id="one-component" class="level2" data-number="23.1">
-<h2 data-number="23.1" class="anchored" data-anchor-id="one-component"><span class="header-section-number">23.1</span> One component</h2>
+<section id="one-component" class="level2" data-number="24.1">
+<h2 data-number="24.1" class="anchored" data-anchor-id="one-component"><span class="header-section-number">24.1</span> One component</h2>
 <p>A component in 2D is described by six numbers <span class="math inline">\(d = (x_0, y_0, L, t_1, t_2, \theta)\)</span>: its center <span class="math inline">\((x_0, y_0)\)</span>, its half-length <span class="math inline">\(L\)</span>, its half-widths <span class="math inline">\(t_1\)</span> and <span class="math inline">\(t_2\)</span> at the two ends, and its inclination <span class="math inline">\(\theta\)</span>. In the component’s own coordinates, with the <span class="math inline">\(x'\)</span> axis along the bar,</p>
 <p><span class="math display">\[
 \begin{pmatrix} x' \\ y' \end{pmatrix}
@@ -675,34 +681,34 @@ l(x') = \frac{t_1 + t_2}{2} + \frac{t_2 - t_1}{2L}\, x' .
 <p>The <strong>topology description function</strong> of the component is</p>
 <p><span id="eq-mmc-tdf"><span class="math display">\[
 \phi(x) = 1 - \left[\left(\frac{x'}{L}\right)^{p} + \left(\frac{y'}{l(x')}\right)^{p}\right]^{1/p},
-\tag{23.1}\]</span></span></p>
-<p>with an even exponent <span class="math inline">\(p\)</span> (keyword <code>p</code>, default 6). It is 1 at the center, 0 on the boundary and negative outside, like a level-set function (the level-set function of <a href="./12-levelset.html">The Level-Set Method</a> is a signed distance; this one is a normalized distance, with <span class="math inline">\(\phi=-1\)</span> at twice the component’s size). For <span class="math inline">\(p=2\)</span> the component is an ellipse; as <span class="math inline">\(p\)</span> grows its shape tends to a rectangle with rounded corners, a straight bar. <a href="#fig-mmc-component" class="quarto-xref">Figure&nbsp;<span>23.1</span></a> shows one component and its TDF.</p>
+\tag{24.1}\]</span></span></p>
+<p>with an even exponent <span class="math inline">\(p\)</span> (keyword <code>p</code>, default 6). It is 1 at the center, 0 on the boundary and negative outside, like a level-set function (the level-set function of <a href="./12-levelset.html">The Level-Set Method</a> is a signed distance; this one is a normalized distance, with <span class="math inline">\(\phi=-1\)</span> at twice the component’s size). For <span class="math inline">\(p=2\)</span> the component is an ellipse; as <span class="math inline">\(p\)</span> grows its shape tends to a rectangle with rounded corners, a straight bar. <a href="#fig-mmc-component" class="quarto-xref">Figure&nbsp;<span>24.1</span></a> shows one component and its TDF.</p>
 <div id="fig-mmc-component" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-mmc-component-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/feature-mapping/mmc_component.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-mmc-component-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;23.1: One component of <code>MorphableComponentDensityMap</code> (computed). Left: the TDF <a href="#eq-mmc-tdf" class="quarto-xref">Equation&nbsp;<span>23.1</span></a> at the nodes of a 200 × 100 mesh of the 2 × 1 domain, blue inside and orange outside, with the zero contour, the axis of length <span class="math inline">\(2L\)</span>, the half-width <span class="math inline">\(l(x')\)</span> halfway to each end and the angle <span class="math inline">\(\theta\)</span>. Right, top: the smoothed Heaviside function <a href="#eq-mmc-heaviside" class="quarto-xref">Equation&nbsp;<span>23.3</span></a> with <span class="math inline">\(\varepsilon=0.2\)</span>. Right, bottom: the element densities of the same component on a 40 × 20 mesh, each the mean of <span class="math inline">\(H(\phi)\)</span> at the element’s four nodes.
+Figure&nbsp;24.1: One component of <code>MorphableComponentDensityMap</code> (computed). Left: the TDF <a href="#eq-mmc-tdf" class="quarto-xref">Equation&nbsp;<span>24.1</span></a> at the nodes of a 200 × 100 mesh of the 2 × 1 domain, blue inside and orange outside, with the zero contour, the axis of length <span class="math inline">\(2L\)</span>, the half-width <span class="math inline">\(l(x')\)</span> halfway to each end and the angle <span class="math inline">\(\theta\)</span>. Right, top: the smoothed Heaviside function <a href="#eq-mmc-heaviside" class="quarto-xref">Equation&nbsp;<span>24.3</span></a> with <span class="math inline">\(\varepsilon=0.2\)</span>. Right, bottom: the element densities of the same component on a 40 × 20 mesh, each the mean of <span class="math inline">\(H(\phi)\)</span> at the element’s four nodes.
 </figcaption>
 </figure>
 </div>
 <p>The TDF has a kink at the center, where the bracket is zero and its <span class="math inline">\(1/p\)</span>-th power is not differentiable. TopOpt.jl sets the derivative there to zero (the center is a maximum of <span class="math inline">\(\phi\)</span>). Nodes at the center are common, since initial layouts are often aligned with the mesh.</p>
 </section>
-<section id="many-components-the-k-s-union" class="level2" data-number="23.2">
-<h2 data-number="23.2" class="anchored" data-anchor-id="many-components-the-k-s-union"><span class="header-section-number">23.2</span> Many components: the K-S union</h2>
+<section id="many-components-the-k-s-union" class="level2" data-number="24.2">
+<h2 data-number="24.2" class="anchored" data-anchor-id="many-components-the-k-s-union"><span class="header-section-number">24.2</span> Many components: the K-S union</h2>
 <p>The structure is the union of the components, the set where at least one <span class="math inline">\(\phi_i\)</span> is positive, so its TDF is <span class="math inline">\(\phi^s = \max_i \phi_i\)</span>. The maximum is not differentiable where two components tie, so the MMC2d code replaces it with the K-S function <span class="citation" data-cites="KreisselmeierSteinhauser1979">(<a href="references.html#ref-KreisselmeierSteinhauser1979" role="doc-biblioref">Kreisselmeier and Steinhauser 1979</a>)</span></p>
 <p><span id="eq-mmc-ks"><span class="math display">\[
 \phi^s = \frac{1}{\lambda}\ln\sum_{i=1}^{n} e^{\lambda \phi_i}
-\tag{23.2}\]</span></span></p>
+\tag{24.2}\]</span></span></p>
 <p>with <span class="math inline">\(\lambda=100\)</span> (keyword <code>lambda</code>; <code>lambda = Inf</code> takes the plain maximum). The K-S function lies between <span class="math inline">\(\max_i\phi_i\)</span> and <span class="math inline">\(\max_i\phi_i + \ln(n)/\lambda\)</span>. When one component dominates it is the maximum to many digits: <span class="math inline">\(\mathrm{KS}(0.1,\,-0.3) = 0.10000\)</span> and <span class="math inline">\(\mathrm{KS}(0.1,\,0.05) = 0.10007\)</span>. Where two boundaries cross, <span class="math inline">\(\phi_1=\phi_2=0\)</span>, it is <span class="math inline">\(\ln 2/100 = 0.0069\)</span>: the union bulges slightly into the corner between two touching components. Its derivative is the softmax</p>
 <p><span class="math display">\[
 \frac{\partial \phi^s}{\partial \phi_i} = \frac{e^{\lambda\phi_i}}{\sum_j e^{\lambda\phi_j}},
 \]</span></p>
 <p>which sends almost all of the sensitivity to the component that is largest at that point and shares it near crossings.</p>
 </section>
-<section id="from-the-tdf-to-element-densities" class="level2" data-number="23.3">
-<h2 data-number="23.3" class="anchored" data-anchor-id="from-the-tdf-to-element-densities"><span class="header-section-number">23.3</span> From the TDF to element densities</h2>
+<section id="from-the-tdf-to-element-densities" class="level2" data-number="24.3">
+<h2 data-number="24.3" class="anchored" data-anchor-id="from-the-tdf-to-element-densities"><span class="header-section-number">24.3</span> From the TDF to element densities</h2>
 <p>The finite-element model still has one density per element, so the TDF must become a density field. The <strong>ersatz material model</strong> of <span class="citation" data-cites="ZhangYuanZhangGuo2016">Zhang et al. (<a href="references.html#ref-ZhangYuanZhangGuo2016" role="doc-biblioref">2016</a>)</span> evaluates a smoothed Heaviside function at the nodes and averages it over each element:</p>
 <p><span id="eq-mmc-heaviside"><span class="math display">\[
 H(\phi) =
@@ -713,10 +719,10 @@ H(\phi) =
 \end{cases}
 \qquad
 \rho_e = \frac{1}{4}\sum_{k=1}^{4} H(\phi^s_{e,k}),
-\tag{23.3}\]</span></span></p>
+\tag{24.3}\]</span></span></p>
 <p>where <span class="math inline">\(\phi^s_{e,k}\)</span> is the union TDF at the <span class="math inline">\(k\)</span>-th node of element <span class="math inline">\(e\)</span>. The cubic is the unique one that meets 0 and 1 (more precisely <span class="math inline">\(\alpha\)</span> and 1) with zero slope, so <span class="math inline">\(H\)</span> is continuously differentiable. The keyword <code>interface_width</code> (default 0.2, as in MMC2d) sets the transition half-width <span class="math inline">\(\varepsilon\)</span> in TDF units, as <code>interface_width</code> sets the interface width of the level-set map <code>SignedDistanceDensityMap</code>, and <code>void_density</code> (default <span class="math inline">\(10^{-3}\)</span>) is the void value <span class="math inline">\(\alpha\)</span>; with <code>void = true</code> the structure is the complement of the union, <span class="math inline">\(\phi^s = -\mathrm{KS}(\phi_1,\dots,\phi_n)\)</span>, and the components are holes.</p>
 <p>The element density enters the stiffness linearly, <span class="math inline">\(E_e = \rho_e E\)</span> (<code>LinearPenaltyFun</code> in TopOpt.jl): the Heaviside already makes the field nearly 0/1, so no SIMP penalty is needed.</p>
-<p><strong>Worked example.</strong> Take the component of <a href="#fig-mmc-component" class="quarto-xref">Figure&nbsp;<span>23.1</span></a>, <span class="math inline">\(d = (1,\,0.5,\,0.7,\,0.08,\,0.2,\,0.35)\)</span>, and the node <span class="math inline">\(x=(1.3,\,0.76)\)</span>.</p>
+<p><strong>Worked example.</strong> Take the component of <a href="#fig-mmc-component" class="quarto-xref">Figure&nbsp;<span>24.1</span></a>, <span class="math inline">\(d = (1,\,0.5,\,0.7,\,0.08,\,0.2,\,0.35)\)</span>, and the node <span class="math inline">\(x=(1.3,\,0.76)\)</span>.</p>
 <ol type="1">
 <li><span class="math inline">\((x-x_0,\,y-y_0) = (0.3,\,0.26)\)</span>, <span class="math inline">\(\cos\theta=0.9394\)</span>, <span class="math inline">\(\sin\theta=0.3429\)</span>, so <span class="math inline">\(x' = 0.3710\)</span> and <span class="math inline">\(y' = 0.1414\)</span>.</li>
 <li><span class="math inline">\(l(x') = 0.14 + \frac{0.12}{1.4}\cdot0.3710 = 0.1718\)</span>.</li>
@@ -725,9 +731,9 @@ H(\phi) =
 </ol>
 <p>The node is just inside the transition band, close to the solid side. Two hundredths further from the axis, at <span class="math inline">\((1.3,\,0.78)\)</span>, <span class="math inline">\(\phi = 0.065\)</span> and <span class="math inline">\(H = 0.736\)</span>.</p>
 </section>
-<section id="derivatives" class="level2" data-number="23.4">
-<h2 data-number="23.4" class="anchored" data-anchor-id="derivatives"><span class="header-section-number">23.4</span> Derivatives</h2>
-<p>The chain from a component’s parameters to an element density is: parameters <span class="math inline">\(\to\)</span> component TDF at the nodes <span class="math inline">\(\to\)</span> union TDF <span class="math inline">\(\to\)</span> nodal Heaviside values <span class="math inline">\(\to\)</span> element density. With <span class="math inline">\(\tilde x = x'/L\)</span>, <span class="math inline">\(\tilde y = y'/l\)</span> and <span class="math inline">\(w = \tilde x^p + \tilde y^p\)</span>, differentiating <a href="#eq-mmc-tdf" class="quarto-xref">Equation&nbsp;<span>23.1</span></a> gives</p>
+<section id="derivatives" class="level2" data-number="24.4">
+<h2 data-number="24.4" class="anchored" data-anchor-id="derivatives"><span class="header-section-number">24.4</span> Derivatives</h2>
+<p>The chain from a component’s parameters to an element density is: parameters <span class="math inline">\(\to\)</span> component TDF at the nodes <span class="math inline">\(\to\)</span> union TDF <span class="math inline">\(\to\)</span> nodal Heaviside values <span class="math inline">\(\to\)</span> element density. With <span class="math inline">\(\tilde x = x'/L\)</span>, <span class="math inline">\(\tilde y = y'/l\)</span> and <span class="math inline">\(w = \tilde x^p + \tilde y^p\)</span>, differentiating <a href="#eq-mmc-tdf" class="quarto-xref">Equation&nbsp;<span>24.1</span></a> gives</p>
 <p><span class="math display">\[
 \frac{\partial \phi}{\partial d_j}
 = -\,w^{\frac{1-p}{p}}\left(\tilde x^{\,p-1}\frac{\partial \tilde x}{\partial d_j}
@@ -763,10 +769,10 @@ H(\phi) =
 H'(\phi) = \frac{3(1-\alpha)}{4\varepsilon}\left(1-\frac{\phi^2}{\varepsilon^2}\right)
 \text{ for } |\phi|\le\varepsilon,
 \]</span></p>
-<p>and the compliance gradient follows from the adjoint of <a href="./04-sensitivities.html">Sensitivities</a>. Only nodes inside the transition band <span class="math inline">\(|\phi^s|\le\varepsilon\)</span> contribute, because <span class="math inline">\(H'=0\)</span> outside it. <code>MorphableComponentDensityMap</code>’s reverse rule loops over those nodes only and gets <span class="math inline">\(\partial\phi_i/\partial d\)</span> by forward-mode automatic differentiation of <a href="#eq-mmc-tdf" class="quarto-xref">Equation&nbsp;<span>23.1</span></a> with respect to the six parameters, which gives the same numbers as the closed-form expressions above.</p>
+<p>and the compliance gradient follows from the adjoint of <a href="./04-sensitivities.html">Sensitivities</a>. Only nodes inside the transition band <span class="math inline">\(|\phi^s|\le\varepsilon\)</span> contribute, because <span class="math inline">\(H'=0\)</span> outside it. <code>MorphableComponentDensityMap</code>’s reverse rule loops over those nodes only and gets <span class="math inline">\(\partial\phi_i/\partial d\)</span> by forward-mode automatic differentiation of <a href="#eq-mmc-tdf" class="quarto-xref">Equation&nbsp;<span>24.1</span></a> with respect to the six parameters, which gives the same numbers as the closed-form expressions above.</p>
 </section>
-<section id="the-mmc2d-cantilever" class="level2" data-number="23.5">
-<h2 data-number="23.5" class="anchored" data-anchor-id="the-mmc2d-cantilever"><span class="header-section-number">23.5</span> The MMC2d cantilever</h2>
+<section id="the-mmc2d-cantilever" class="level2" data-number="24.5">
+<h2 data-number="24.5" class="anchored" data-anchor-id="the-mmc2d-cantilever"><span class="header-section-number">24.5</span> The MMC2d cantilever</h2>
 <p><span class="citation" data-cites="DuCuiLiu2022MMC">Du et al. (<a href="references.html#ref-DuCuiLiu2022MMC" role="doc-biblioref">2022</a>)</span> demonstrate their code on a cantilever: a <span class="math inline">\(2\times1\)</span> domain with <span class="math inline">\(200\times100\)</span> plane-stress elements, <span class="math inline">\(E=1\)</span>, <span class="math inline">\(\nu=0.3\)</span>, the left edge clamped, a unit downward load at the middle of the right edge, and at most 40% material. The initial design has 16 components, crossing pairs at the eight points <span class="math inline">\(x_0\in\{0.25, 0.75, 1.25, 1.75\}\)</span>, <span class="math inline">\(y_0\in\{0.25, 0.75\}\)</span>, each with <span class="math inline">\(L=0.4\)</span>, <span class="math inline">\(t_1=t_2=0.05\)</span> and <span class="math inline">\(\theta=\pm\arcsin 0.7\)</span>. Their optimized design has compliance 73.85.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">TopOpt</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">ElasticityProblem</span>(</span>
@@ -789,11 +795,11 @@ H'(\phi) = \frac{3(1-\alpha)}{4\varepsilon}\left(1-\frac{\phi^2}{\varepsilon^2}\
 <img src="figures/feature-mapping/mmc_run.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-mmc-run-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;23.2: The MMC2d cantilever with <code>MorphableComponentDensityMap</code> (computed). Top: the element densities of the initial design, after 10 and 30 iterations, and of the final design. Bottom: compliance (log scale; the dashed line is the 73.85 of <span class="citation" data-cites="DuCuiLiu2022MMC">Du et al. (<a href="references.html#ref-DuCuiLiu2022MMC" role="doc-biblioref">2022</a>)</span>) and volume fraction (dashed: the bound 0.4).
+Figure&nbsp;24.2: The MMC2d cantilever with <code>MorphableComponentDensityMap</code> (computed). Top: the element densities of the initial design, after 10 and 30 iterations, and of the final design. Bottom: compliance (log scale; the dashed line is the 73.85 of <span class="citation" data-cites="DuCuiLiu2022MMC">Du et al. (<a href="references.html#ref-DuCuiLiu2022MMC" role="doc-biblioref">2022</a>)</span>) and volume fraction (dashed: the bound 0.4).
 </figcaption>
 </figure>
 </div>
-<p><a href="#fig-mmc-run" class="quarto-xref">Figure&nbsp;<span>23.2</span></a> shows the run. In the first iterations the volume falls from 0.48 to the bound, the crossing pattern breaks up, and the compliance spikes while the load point is briefly disconnected. After about ten iterations the components have lined up into two chords that run from the clamped edge to the load, and the remaining 290 iterations move the inner bracing (the spike near iteration 40 is one such move). The final compliance is 76.34 at volume fraction 0.399, within 3.4% of the published 73.85, with the same layout: two outer chords meeting at the load, braced by an inclined strut and a thin crossing member in the left half. One of the 16 components (number 2) ended at the lower bounds of its length and widths in the corner of the domain, where it contributes nothing: this is how a component is removed. The differences to MMC2d (their 138 iterations, a void density of <span class="math inline">\(10^{-9}\)</span> with the void degrees of freedom removed from the analysis, and their move limits) account for the small gap.</p>
+<p><a href="#fig-mmc-run" class="quarto-xref">Figure&nbsp;<span>24.2</span></a> shows the run. In the first iterations the volume falls from 0.48 to the bound, the crossing pattern breaks up, and the compliance spikes while the load point is briefly disconnected. After about ten iterations the components have lined up into two chords that run from the clamped edge to the load, and the remaining 290 iterations move the inner bracing (the spike near iteration 40 is one such move). The final compliance is 76.34 at volume fraction 0.399, within 3.4% of the published 73.85, with the same layout: two outer chords meeting at the load, braced by an inclined strut and a thin crossing member in the left half. One of the 16 components (number 2) ended at the lower bounds of its length and widths in the corner of the domain, where it contributes nothing: this is how a component is removed. The differences to MMC2d (their 138 iterations, a void density of <span class="math inline">\(10^{-9}\)</span> with the void degrees of freedom removed from the analysis, and their move limits) account for the small gap.</p>
 <div class="callout callout-style-default callout-tip callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -808,25 +814,25 @@ Figure&nbsp;23.2: The MMC2d cantilever with <code>MorphableComponentDensityMap</
 </div>
 </div>
 </section>
-<section id="moving-voids" class="level2" data-number="23.6">
-<h2 data-number="23.6" class="anchored" data-anchor-id="moving-voids"><span class="header-section-number">23.6</span> Moving voids</h2>
-<p>With <code>void = true</code> the same 16 parameter blocks describe holes. <a href="#fig-mmv-run" class="quarto-xref">Figure&nbsp;<span>23.3</span></a> starts from eight X-shaped holes (crossing pairs with <span class="math inline">\(L=0.2\)</span>, <span class="math inline">\(t_1=t_2=0.08\)</span>, <span class="math inline">\(\theta=\pm45°\)</span>) on the same cantilever.</p>
+<section id="moving-voids" class="level2" data-number="24.6">
+<h2 data-number="24.6" class="anchored" data-anchor-id="moving-voids"><span class="header-section-number">24.6</span> Moving voids</h2>
+<p>With <code>void = true</code> the same 16 parameter blocks describe holes. <a href="#fig-mmv-run" class="quarto-xref">Figure&nbsp;<span>24.3</span></a> starts from eight X-shaped holes (crossing pairs with <span class="math inline">\(L=0.2\)</span>, <span class="math inline">\(t_1=t_2=0.08\)</span>, <span class="math inline">\(\theta=\pm45°\)</span>) on the same cantilever.</p>
 <div id="fig-mmv-run" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-mmv-run-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/feature-mapping/mmv_run.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-mmv-run-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;23.3: The cantilever with 16 moving voids (<code>void = true</code>, computed): element densities at iterations 0, 10, 30 and the final design, and the compliance and volume histories.
+Figure&nbsp;24.3: The cantilever with 16 moving voids (<code>void = true</code>, computed): element densities at iterations 0, 10, 30 and the final design, and the compliance and volume histories.
 </figcaption>
 </figure>
 </div>
 <p>The holes grow and merge, and the material that remains forms outer chords that meet at the load, as before, but the final compliance is 93.15, 22% above the component design, with a coarser layout and fewer internal members. Starting from holes, a thin member appears only where two holes come close, so this run found a worse local optimum than the components did from their crossing pattern; the start design matters as much as the representation. <span class="citation" data-cites="ZhangChenZhu2017MMV">Zhang et al. (<a href="references.html#ref-ZhangChenZhu2017MMV" role="doc-biblioref">2017</a>)</span> describe each void by a closed B-spline boundary, which can take much more general shapes than the super-ellipse bars used here; <code>MorphableComponentDensityMap</code>’s <code>void</code> option is the same idea with the component shape of MMC.</p>
 </section>
-<section id="three-dimensions" class="level2" data-number="23.7">
-<h2 data-number="23.7" class="anchored" data-anchor-id="three-dimensions"><span class="header-section-number">23.7</span> Three dimensions</h2>
+<section id="three-dimensions" class="level2" data-number="24.7">
+<h2 data-number="24.7" class="anchored" data-anchor-id="three-dimensions"><span class="header-section-number">24.7</span> Three dimensions</h2>
 <p>On a 3D problem the same constructor builds rounded cuboids with nine variables each, <span class="math inline">\(\mathbf d_i = (x_0, y_0, z_0, L_1, L_2, L_3, \alpha, \beta,
-\gamma)\)</span>: a centre, three half-lengths and three rotation angles. The TDF of the MMC3d code is the 3D analogue of <a href="#eq-mmc-tdf" class="quarto-xref">Equation&nbsp;<span>23.1</span></a>,</p>
+\gamma)\)</span>: a centre, three half-lengths and three rotation angles. The TDF of the MMC3d code is the 3D analogue of <a href="#eq-mmc-tdf" class="quarto-xref">Equation&nbsp;<span>24.1</span></a>,</p>
 <p><span id="eq-mmc-tdf3d"><span class="math display">\[
 \phi_i(\mathbf x) = 1 - \left[\left(\frac{x'}{L_1}\right)^{p} +
 \left(\frac{y'}{L_2}\right)^{p} + \left(\frac{z'}{L_3}\right)^{p}\right]^{1/p},
@@ -834,9 +840,9 @@ Figure&nbsp;23.3: The cantilever with 16 moving voids (<code>void = true</code>,
 \begin{pmatrix} x' \\ y' \\ z' \end{pmatrix} =
 R(\alpha, \beta, \gamma)^{\mathsf T}
 \begin{pmatrix} x - x_0 \\ y - y_0 \\ z - z_0 \end{pmatrix},
-\tag{23.4}\]</span></span></p>
+\tag{24.4}\]</span></span></p>
 <p>where <span class="math inline">\(R(\alpha,\beta,\gamma) = R_z(\gamma) R_y(\beta) R_x(\alpha)\)</span> rotates the component’s local axes into the global ones (Eq. 3 of <span class="citation" data-cites="DuCuiLiu2022MMC">Du et al. (<a href="references.html#ref-DuCuiLiu2022MMC" role="doc-biblioref">2022</a>)</span>). The thickness is constant along the component, so a 3D component has three lengths instead of the 2D component’s length and two end thicknesses. The K-S union, the Heaviside and the nodal averaging are unchanged; the cell density is the mean over the eight nodes of a brick. <code>initial_components</code> places four components at each centre of a grid, inclined at <span class="math inline">\((0, \pm\theta, \pm\theta)\)</span>.</p>
-<p><a href="#fig-mmc3d" class="quarto-xref">Figure&nbsp;<span>23.4</span></a> repeats the MBB beam of the MMC3d code: one quarter of a <span class="math inline">\(6 \times 1 \times 1\)</span> beam (<span class="math inline">\(3 \times 0.5 \times 1\)</span>, <span class="math inline">\(60 \times 10 \times 20\)</span> bricks) with symmetry planes <span class="math inline">\(x = 0\)</span> and <span class="math inline">\(y = 0.5\)</span>, the far bottom corner pinned, a downward load of <span class="math inline">\(1/4\)</span> at the top of the symmetry edge, volume fraction 0.25, and 24 components (<span class="math inline">\(L_1 = 0.7\)</span>, <span class="math inline">\(L_2 = L_3 = 0.08\)</span>, angles <span class="math inline">\(\pm\arctan(1/2)\)</span>) on a <span class="math inline">\(3 \times 1 \times 2\)</span> grid, with <span class="math inline">\(p = 6\)</span>, <span class="math inline">\(\lambda =
+<p><a href="#fig-mmc3d" class="quarto-xref">Figure&nbsp;<span>24.4</span></a> repeats the MBB beam of the MMC3d code: one quarter of a <span class="math inline">\(6 \times 1 \times 1\)</span> beam (<span class="math inline">\(3 \times 0.5 \times 1\)</span>, <span class="math inline">\(60 \times 10 \times 20\)</span> bricks) with symmetry planes <span class="math inline">\(x = 0\)</span> and <span class="math inline">\(y = 0.5\)</span>, the far bottom corner pinned, a downward load of <span class="math inline">\(1/4\)</span> at the top of the symmetry edge, volume fraction 0.25, and 24 components (<span class="math inline">\(L_1 = 0.7\)</span>, <span class="math inline">\(L_2 = L_3 = 0.08\)</span>, angles <span class="math inline">\(\pm\arctan(1/2)\)</span>) on a <span class="math inline">\(3 \times 1 \times 2\)</span> grid, with <span class="math inline">\(p = 6\)</span>, <span class="math inline">\(\lambda =
 100\)</span>, <span class="math inline">\(\epsilon = 0.2\)</span> and the linear material law.</p>
 <div id="fig-mmc3d" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
@@ -844,14 +850,14 @@ R(\alpha, \beta, \gamma)^{\mathsf T}
 <img src="figures/feature-mapping/mmc3d_run.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-mmc3d-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;23.4: The MMC3d MBB beam with 24 components (computed with <code>MorphableComponentDensityMap</code>): the start and final designs, mirrored to the full beam and drawn as the bricks with density above 0.5, and the compliance (log scale; dashed: the published 40.76) and volume histories.
+Figure&nbsp;24.4: The MMC3d MBB beam with 24 components (computed with <code>MorphableComponentDensityMap</code>): the start and final designs, mirrored to the full beam and drawn as the bricks with density above 0.5, and the compliance (log scale; dashed: the published 40.76) and volume histories.
 </figcaption>
 </figure>
 </div>
 <p>After 300 MMA iterations the compliance is 39.82 at volume fraction 0.252, against 40.76 in <span class="citation" data-cites="DuCuiLiu2022MMC">Du et al. (<a href="references.html#ref-DuCuiLiu2022MMC" role="doc-biblioref">2022</a>)</span>; the design has a wide top flange under the load, a bottom chord along the middle of the span, a thin web between the two and an inclined leg from the flange down to each support, the layout of the published result. The second and third iterates show the hazard of a component method: when a component that carries the load moves away, the load path breaks and the compliance jumps by two orders of magnitude before MMA recovers. A smaller <code>s_init</code> damps this at the price of slower progress.</p>
 </section>
-<section id="in-topopt.jl" class="level2" data-number="23.8">
-<h2 data-number="23.8" class="anchored" data-anchor-id="in-topopt.jl"><span class="header-section-number">23.8</span> In TopOpt.jl</h2>
+<section id="in-topopt.jl" class="level2" data-number="24.8">
+<h2 data-number="24.8" class="anchored" data-anchor-id="in-topopt.jl"><span class="header-section-number">24.8</span> In TopOpt.jl</h2>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 25%">
@@ -915,23 +921,23 @@ Figure&nbsp;23.4: The MMC3d MBB beam with 24 components (computed with <code>Mor
 <p>All three follow one design: they take the problem (and from it the spatial dimension and the domain mask), return <code>PseudoDensities</code>, have their own reverse rule, and convert to element densities with <code>DensityRepresentation(rep)</code>. <code>feature_variable_bounds(rep)</code> returns the optimizer bounds of either feature map in its layout, and <code>component_tdfs(rep, x)</code> and <code>nodal_tdf(rep, x)</code> return the nodal TDFs of a component design, for plotting or for a contour of the final design.</p>
 <p>Implementation map:</p>
 <ul>
-<li><code>src/Functions/component_density_map.jl</code>: <code>MorphableComponentDensityMap</code>, the TDF <a href="#eq-mmc-tdf" class="quarto-xref">Equation&nbsp;<span>23.1</span></a>, the K-S union, the Heaviside and nodal averaging, bounds, and the reverse rule.</li>
+<li><code>src/Functions/component_density_map.jl</code>: <code>MorphableComponentDensityMap</code>, the TDF <a href="#eq-mmc-tdf" class="quarto-xref">Equation&nbsp;<span>24.1</span></a>, the K-S union, the Heaviside and nodal averaging, bounds, and the reverse rule.</li>
 <li><code>test/Functions/test_component_density_map.jl</code>: TDF values, the K-S bounds, voids, masks, bounds, and gradient checks through compliance and volume.</li>
-<li><code>docs/book/manim/feature-mapping/mmc_run.jl</code> and <code>mmc3d_run.jl</code>: the runs of <a href="#fig-mmc-run" class="quarto-xref">Figure&nbsp;<span>23.2</span></a> and <a href="#fig-mmv-run" class="quarto-xref">Figure&nbsp;<span>23.3</span></a>, and the 3D MBB benchmark of <a href="#fig-mmc3d" class="quarto-xref">Figure&nbsp;<span>23.4</span></a>.</li>
+<li><code>docs/book/manim/feature-mapping/mmc_run.jl</code> and <code>mmc3d_run.jl</code>: the runs of <a href="#fig-mmc-run" class="quarto-xref">Figure&nbsp;<span>24.2</span></a> and <a href="#fig-mmv-run" class="quarto-xref">Figure&nbsp;<span>24.3</span></a>, and the 3D MBB benchmark of <a href="#fig-mmc3d" class="quarto-xref">Figure&nbsp;<span>24.4</span></a>.</li>
 </ul>
 </section>
-<section id="verification-checklist" class="level2" data-number="23.9">
-<h2 data-number="23.9" class="anchored" data-anchor-id="verification-checklist"><span class="header-section-number">23.9</span> Verification checklist</h2>
+<section id="verification-checklist" class="level2" data-number="24.9">
+<h2 data-number="24.9" class="anchored" data-anchor-id="verification-checklist"><span class="header-section-number">24.9</span> Verification checklist</h2>
 <ol type="1">
-<li><strong>Benchmark.</strong> Before a new problem, rerun the MMC2d cantilever and check a compliance near 74–75 with the layout of <a href="#fig-mmc-run" class="quarto-xref">Figure&nbsp;<span>23.2</span></a>.</li>
+<li><strong>Benchmark.</strong> Before a new problem, rerun the MMC2d cantilever and check a compliance near 74–75 with the layout of <a href="#fig-mmc-run" class="quarto-xref">Figure&nbsp;<span>24.2</span></a>.</li>
 <li><strong>Transition band.</strong> Check that the band <span class="math inline">\(|\phi^s|\le\varepsilon\)</span> is at least about one element wide along the boundaries of thin components; otherwise their sensitivities are zero and they freeze.</li>
 <li><strong>Load path.</strong> Large first steps can disconnect the load point and send the compliance up by orders of magnitude; limit them with <code>s_init</code>.</li>
 <li><strong>Dead components.</strong> Count components at their lower length or width bounds; they no longer contribute and can be dropped from the reported design.</li>
 <li><strong>Gradient check.</strong> After changing the TDF or the union, compare <code>Zygote.gradient</code> with central differences along a random direction, as the tests do.</li>
 </ol>
 </section>
-<section id="notation" class="level2" data-number="23.10">
-<h2 data-number="23.10" class="anchored" data-anchor-id="notation"><span class="header-section-number">23.10</span> Notation</h2>
+<section id="notation" class="level2" data-number="24.10">
+<h2 data-number="24.10" class="anchored" data-anchor-id="notation"><span class="header-section-number">24.10</span> Notation</h2>
 <p>Symbols that other chapters use differently are listed on the book-wide <a href="./notation.html">Notation</a> page.</p>
 <table class="caption-top table">
 <colgroup>
@@ -990,7 +996,7 @@ Figure&nbsp;23.4: The MMC3d MBB beam with 24 components (computed with <code>Mor
 </div>
 <div class="callout-body-container callout-body">
 <ul>
-<li>An MMC component is a bar with six parameters; its TDF <a href="#eq-mmc-tdf" class="quarto-xref">Equation&nbsp;<span>23.1</span></a> is positive inside, zero on the boundary and negative outside.</li>
+<li>An MMC component is a bar with six parameters; its TDF <a href="#eq-mmc-tdf" class="quarto-xref">Equation&nbsp;<span>24.1</span></a> is positive inside, zero on the boundary and negative outside.</li>
 <li>The components are united by the K-S function, a smooth upper bound of the maximum within <span class="math inline">\(\ln n/\lambda\)</span>.</li>
 <li>The ersatz material model averages a smoothed Heaviside of the nodal TDF over each element; only nodes in the transition band carry sensitivity.</li>
 <li><code>MorphableComponentDensityMap</code> reproduces the MMC2d cantilever within 3.4%; with <code>void = true</code> the components become holes.</li>
@@ -998,13 +1004,13 @@ Figure&nbsp;23.4: The MMC3d MBB beam with 24 components (computed with <code>Mor
 </div>
 </div>
 </section>
-<section id="exercises" class="level2" data-number="23.11">
-<h2 data-number="23.11" class="anchored" data-anchor-id="exercises"><span class="header-section-number">23.11</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="24.11">
+<h2 data-number="24.11" class="anchored" data-anchor-id="exercises"><span class="header-section-number">24.11</span> Exercises</h2>
 <ol type="1">
 <li><strong>TDF by hand.</strong> For the component of the worked example, evaluate <span class="math inline">\(\phi\)</span> at the node <span class="math inline">\((1.3,\,0.65)\)</span> and decide whether <span class="math inline">\(H\)</span> is in the transition band.</li>
 <li><strong>K-S error.</strong> Show that <span class="math inline">\(\max_i\phi_i \le \phi^s \le \max_i\phi_i + \ln(n)/\lambda\)</span>. With <span class="math inline">\(\lambda=100\)</span> and 16 components, how far can the K-S boundary move outwards in TDF units?</li>
-<li><strong>Ellipse.</strong> For <span class="math inline">\(p=2\)</span> and <span class="math inline">\(t_1=t_2=t\)</span>, show that the zero contour of <a href="#eq-mmc-tdf" class="quarto-xref">Equation&nbsp;<span>23.1</span></a> is an ellipse with semi-axes <span class="math inline">\(L\)</span> and <span class="math inline">\(t\)</span>.</li>
-<li><strong>Coding.</strong> Rerun the benchmark with <code>lambda = Inf</code> (the plain maximum) and with <code>interface_width = 0.1</code>, and compare the compliance and the number of iterations with <a href="#fig-mmc-run" class="quarto-xref">Figure&nbsp;<span>23.2</span></a>.</li>
+<li><strong>Ellipse.</strong> For <span class="math inline">\(p=2\)</span> and <span class="math inline">\(t_1=t_2=t\)</span>, show that the zero contour of <a href="#eq-mmc-tdf" class="quarto-xref">Equation&nbsp;<span>24.1</span></a> is an ellipse with semi-axes <span class="math inline">\(L\)</span> and <span class="math inline">\(t\)</span>.</li>
+<li><strong>Coding.</strong> Rerun the benchmark with <code>lambda = Inf</code> (the plain maximum) and with <code>interface_width = 0.1</code>, and compare the compliance and the number of iterations with <a href="#fig-mmc-run" class="quarto-xref">Figure&nbsp;<span>24.2</span></a>.</li>
 </ol>
 <div class="callout callout-style-default callout-note callout-titled">
 <div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
@@ -1028,8 +1034,8 @@ Figure&nbsp;23.4: The MMC3d MBB beam with 24 components (computed with <code>Mor
 </div>
 </div>
 </section>
-<section id="further-reading" class="level2" data-number="23.12">
-<h2 data-number="23.12" class="anchored" data-anchor-id="further-reading"><span class="header-section-number">23.12</span> Further reading</h2>
+<section id="further-reading" class="level2" data-number="24.12">
+<h2 data-number="24.12" class="anchored" data-anchor-id="further-reading"><span class="header-section-number">24.12</span> Further reading</h2>
 <ul>
 <li><span class="citation" data-cites="GuoZhangZhong2014">Guo et al. (<a href="references.html#ref-GuoZhangZhong2014" role="doc-biblioref">2014</a>)</span> introduce the MMC framework; <span class="citation" data-cites="ZhangYuanZhangGuo2016">Zhang et al. (<a href="references.html#ref-ZhangYuanZhangGuo2016" role="doc-biblioref">2016</a>)</span> add the ersatz material model and a 188-line MATLAB code; <span class="citation" data-cites="DuCuiLiu2022MMC">Du et al. (<a href="references.html#ref-DuCuiLiu2022MMC" role="doc-biblioref">2022</a>)</span> give the 2D and 3D codes this chapter follows.</li>
 <li><span class="citation" data-cites="ZhangChenZhu2017MMV">Zhang et al. (<a href="references.html#ref-ZhangChenZhu2017MMV" role="doc-biblioref">2017</a>)</span> describe moving morphable voids with B-spline boundaries.</li>
@@ -2781,12 +2787,12 @@ Zhang, Weisheng, Jie Yuan, Jian Zhang, and Xu Guo. 2016. <span>“A New Topology
 <nav class="page-navigation">
   <div class="nav-page nav-page-previous">
       <a href="./feature-mapping.html" class="pagination-link" aria-label="Feature Mapping: Foundations and Capsules">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span>
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
       <a href="./feature-mapping-compare.html" class="pagination-link" aria-label="Feature Mapping: Densities, Level Sets and Features Compared">
-        <span class="nav-page-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span> <i class="bi bi-arrow-right-short"></i>
+        <span class="nav-page-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

@@ -8,7 +8,7 @@
 
 <meta name="description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 
-<title>30&nbsp; Truss Optimization – Topology Optimization with TopOpt.jl</title>
+<title>31&nbsp; Truss Optimization – Topology Optimization with TopOpt.jl</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -103,7 +103,7 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-847a3a158921879617e88753e9c54843.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -192,13 +192,13 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="styles.css">
-<meta property="og:title" content="30&nbsp; Truss Optimization – Topology Optimization with TopOpt.jl">
+<meta property="og:title" content="31&nbsp; Truss Optimization – Topology Optimization with TopOpt.jl">
 <meta property="og:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta property="og:image" content="https://topopt.dev/stable/book/preview.png">
 <meta property="og:site_name" content="Topology Optimization with TopOpt.jl">
 <meta property="og:image:height" content="630">
 <meta property="og:image:width" content="1200">
-<meta name="twitter:title" content="30&nbsp; Truss Optimization – Topology Optimization with TopOpt.jl">
+<meta name="twitter:title" content="31&nbsp; Truss Optimization – Topology Optimization with TopOpt.jl">
 <meta name="twitter:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta name="twitter:image" content="https://topopt.dev/stable/book/preview.png">
 <meta name="twitter:image-height" content="630">
@@ -256,7 +256,7 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./07-stress.html">Extensions and Applications</a></li><li class="breadcrumb-item"><a href="./10-truss.html"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Truss Optimization</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./07-stress.html">Extensions and Applications</a></li><li class="breadcrumb-item"><a href="./10-truss.html"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Truss Optimization</span></a></li></ol></nav>
         <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -307,6 +307,12 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-dynamics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Time-Dependent Problems</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -321,19 +327,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./02-material.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
   </div>
 </li>
       </ul>
@@ -350,55 +356,55 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./ad.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Automatic Differentiation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Automatic Differentiation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
   </div>
 </li>
       </ul>
@@ -415,31 +421,31 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
   </div>
 </li>
       </ul>
@@ -456,19 +462,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-mmc.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-compare.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
   </div>
 </li>
       </ul>
@@ -485,61 +491,61 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./07b-stress-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./nonlinear-mechanics.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</span></span></a>
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./10-truss.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./manufacturability.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Manufacturability Constraints, Symmetry, and Design Diagnostics</span></span></a>
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Manufacturability Constraints, Symmetry, and Design Diagnostics</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./eigenfrequency.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Eigenfrequency Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Eigenfrequency Optimization</span></span></a>
   </div>
 </li>
       </ul>
@@ -556,37 +562,37 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+ <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./history.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Homogenization and the Evolution of Topology Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Homogenization and the Evolution of Topology Optimization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./notation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./glossary.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+ <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./references.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">References</span></span></a>
+ <span class="menu-text"><span class="chapter-number">41</span>&nbsp; <span class="chapter-title">References</span></span></a>
   </div>
 </li>
       </ul>
@@ -601,33 +607,33 @@ window.Quarto = {
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#ground-structure" id="toc-ground-structure" class="nav-link active" data-scroll-target="#ground-structure"><span class="header-section-number">30.1</span> Ground structure</a></li>
-  <li><a href="#the-bar-model" id="toc-the-bar-model" class="nav-link" data-scroll-target="#the-bar-model"><span class="header-section-number">30.2</span> The bar model</a>
+  <li><a href="#ground-structure" id="toc-ground-structure" class="nav-link active" data-scroll-target="#ground-structure"><span class="header-section-number">31.1</span> Ground structure</a></li>
+  <li><a href="#the-bar-model" id="toc-the-bar-model" class="nav-link" data-scroll-target="#the-bar-model"><span class="header-section-number">31.2</span> The bar model</a>
   <ul class="collapse">
-  <li><a href="#geometry-and-local-axes" id="toc-geometry-and-local-axes" class="nav-link" data-scroll-target="#geometry-and-local-axes"><span class="header-section-number">30.2.1</span> Geometry and local axes</a></li>
-  <li><a href="#element-stiffness" id="toc-element-stiffness" class="nav-link" data-scroll-target="#element-stiffness"><span class="header-section-number">30.2.2</span> Element stiffness</a></li>
-  <li><a href="#volume" id="toc-volume" class="nav-link" data-scroll-target="#volume"><span class="header-section-number">30.2.3</span> Volume</a></li>
-  <li><a href="#axial-stress" id="toc-axial-stress" class="nav-link" data-scroll-target="#axial-stress"><span class="header-section-number">30.2.4</span> Axial stress</a></li>
+  <li><a href="#geometry-and-local-axes" id="toc-geometry-and-local-axes" class="nav-link" data-scroll-target="#geometry-and-local-axes"><span class="header-section-number">31.2.1</span> Geometry and local axes</a></li>
+  <li><a href="#element-stiffness" id="toc-element-stiffness" class="nav-link" data-scroll-target="#element-stiffness"><span class="header-section-number">31.2.2</span> Element stiffness</a></li>
+  <li><a href="#volume" id="toc-volume" class="nav-link" data-scroll-target="#volume"><span class="header-section-number">31.2.3</span> Volume</a></li>
+  <li><a href="#axial-stress" id="toc-axial-stress" class="nav-link" data-scroll-target="#axial-stress"><span class="header-section-number">31.2.4</span> Axial stress</a></li>
   </ul></li>
-  <li><a href="#a-two-bar-worked-example" id="toc-a-two-bar-worked-example" class="nav-link" data-scroll-target="#a-two-bar-worked-example"><span class="header-section-number">30.3</span> A two-bar worked example</a>
+  <li><a href="#a-two-bar-worked-example" id="toc-a-two-bar-worked-example" class="nav-link" data-scroll-target="#a-two-bar-worked-example"><span class="header-section-number">31.3</span> A two-bar worked example</a>
   <ul class="collapse">
-  <li><a href="#convexity-why-linear-truss-problems-are-special" id="toc-convexity-why-linear-truss-problems-are-special" class="nav-link" data-scroll-target="#convexity-why-linear-truss-problems-are-special"><span class="header-section-number">30.3.1</span> Convexity: why linear truss problems are special</a></li>
+  <li><a href="#convexity-why-linear-truss-problems-are-special" id="toc-convexity-why-linear-truss-problems-are-special" class="nav-link" data-scroll-target="#convexity-why-linear-truss-problems-are-special"><span class="header-section-number">31.3.1</span> Convexity: why linear truss problems are special</a></li>
   </ul></li>
-  <li><a href="#continuous-and-discrete-areas" id="toc-continuous-and-discrete-areas" class="nav-link" data-scroll-target="#continuous-and-discrete-areas"><span class="header-section-number">30.4</span> Continuous and discrete areas</a>
+  <li><a href="#continuous-and-discrete-areas" id="toc-continuous-and-discrete-areas" class="nav-link" data-scroll-target="#continuous-and-discrete-areas"><span class="header-section-number">31.4</span> Continuous and discrete areas</a>
   <ul class="collapse">
-  <li><a href="#mixed-integer-truss-with-juniper-and-ipopt" id="toc-mixed-integer-truss-with-juniper-and-ipopt" class="nav-link" data-scroll-target="#mixed-integer-truss-with-juniper-and-ipopt"><span class="header-section-number">30.4.1</span> Mixed-integer truss with Juniper and IPOPT</a></li>
+  <li><a href="#mixed-integer-truss-with-juniper-and-ipopt" id="toc-mixed-integer-truss-with-juniper-and-ipopt" class="nav-link" data-scroll-target="#mixed-integer-truss-with-juniper-and-ipopt"><span class="header-section-number">31.4.1</span> Mixed-integer truss with Juniper and IPOPT</a></li>
   </ul></li>
-  <li><a href="#stress-constraints-for-trusses" id="toc-stress-constraints-for-trusses" class="nav-link" data-scroll-target="#stress-constraints-for-trusses"><span class="header-section-number">30.5</span> Stress constraints for trusses</a>
+  <li><a href="#stress-constraints-for-trusses" id="toc-stress-constraints-for-trusses" class="nav-link" data-scroll-target="#stress-constraints-for-trusses"><span class="header-section-number">31.5</span> Stress constraints for trusses</a>
   <ul class="collapse">
-  <li><a href="#geometric-stiffness-and-buckling" id="toc-geometric-stiffness-and-buckling" class="nav-link" data-scroll-target="#geometric-stiffness-and-buckling"><span class="header-section-number">30.5.1</span> Geometric stiffness and buckling</a></li>
-  <li><a href="#multiple-loads-and-multiple-materials" id="toc-multiple-loads-and-multiple-materials" class="nav-link" data-scroll-target="#multiple-loads-and-multiple-materials"><span class="header-section-number">30.5.2</span> Multiple loads and multiple materials</a></li>
-  <li><a href="#verification-checklist-for-trusses" id="toc-verification-checklist-for-trusses" class="nav-link" data-scroll-target="#verification-checklist-for-trusses"><span class="header-section-number">30.5.3</span> Verification checklist for trusses</a></li>
+  <li><a href="#geometric-stiffness-and-buckling" id="toc-geometric-stiffness-and-buckling" class="nav-link" data-scroll-target="#geometric-stiffness-and-buckling"><span class="header-section-number">31.5.1</span> Geometric stiffness and buckling</a></li>
+  <li><a href="#multiple-loads-and-multiple-materials" id="toc-multiple-loads-and-multiple-materials" class="nav-link" data-scroll-target="#multiple-loads-and-multiple-materials"><span class="header-section-number">31.5.2</span> Multiple loads and multiple materials</a></li>
+  <li><a href="#verification-checklist-for-trusses" id="toc-verification-checklist-for-trusses" class="nav-link" data-scroll-target="#verification-checklist-for-trusses"><span class="header-section-number">31.5.3</span> Verification checklist for trusses</a></li>
   </ul></li>
-  <li><a href="#in-topopt.jl" id="toc-in-topopt.jl" class="nav-link" data-scroll-target="#in-topopt.jl"><span class="header-section-number">30.6</span> In TopOpt.jl</a></li>
-  <li><a href="#implementation-map-in-topopt.jl" id="toc-implementation-map-in-topopt.jl" class="nav-link" data-scroll-target="#implementation-map-in-topopt.jl"><span class="header-section-number">30.7</span> Implementation map in TopOpt.jl</a></li>
-  <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading"><span class="header-section-number">30.8</span> Further reading</a></li>
-  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">30.9</span> Notation</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">30.10</span> Exercises</a></li>
+  <li><a href="#in-topopt.jl" id="toc-in-topopt.jl" class="nav-link" data-scroll-target="#in-topopt.jl"><span class="header-section-number">31.6</span> In TopOpt.jl</a></li>
+  <li><a href="#implementation-map-in-topopt.jl" id="toc-implementation-map-in-topopt.jl" class="nav-link" data-scroll-target="#implementation-map-in-topopt.jl"><span class="header-section-number">31.7</span> Implementation map in TopOpt.jl</a></li>
+  <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading"><span class="header-section-number">31.8</span> Further reading</a></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">31.9</span> Notation</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">31.10</span> Exercises</a></li>
   <li><a href="#software-versions" id="toc-software-versions" class="nav-link" data-scroll-target="#software-versions">Software versions</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/10-truss.qmd" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></nav>
@@ -635,9 +641,9 @@ window.Quarto = {
 <!-- main -->
 <main class="content" id="quarto-document-content">
 
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./07-stress.html">Extensions and Applications</a></li><li class="breadcrumb-item"><a href="./10-truss.html"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Truss Optimization</span></a></li></ol></nav>
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./07-stress.html">Extensions and Applications</a></li><li class="breadcrumb-item"><a href="./10-truss.html"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Truss Optimization</span></a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Truss Optimization</span></h1>
+<h1 class="title"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Truss Optimization</span></h1>
 </div>
 
 
@@ -655,8 +661,8 @@ window.Quarto = {
 
 
 <p>Continuum methods choose where material goes in a region. Truss optimization instead starts from a fixed set of nodes and candidate bars and selects which bars carry material. The result is a discrete structure (a set of bars rather than a continuous material field), and its design variables are cross-sectional areas rather than continuum densities. Truss ground-structure optimization is one of the classical formulations of structural topology optimization <span class="citation" data-cites="ChristensenKlarbring2008 BendsoeSigmund2003">(<a href="references.html#ref-ChristensenKlarbring2008" role="doc-biblioref">Christensen and Klarbring 2008</a>; <a href="references.html#ref-BendsoeSigmund2003" role="doc-biblioref">Bendsøe and Sigmund 2003</a>)</span>, and it remains useful because the finite-element model is simple, the discrete topology is explicit, and stress limits, stability (buckling), and mixed-integer constraints (restrictions that force some design variables to be binary choices) can be stated directly on the members.</p>
-<section id="ground-structure" class="level2" data-number="30.1">
-<h2 data-number="30.1" class="anchored" data-anchor-id="ground-structure"><span class="header-section-number">30.1</span> Ground structure</h2>
+<section id="ground-structure" class="level2" data-number="31.1">
+<h2 data-number="31.1" class="anchored" data-anchor-id="ground-structure"><span class="header-section-number">31.1</span> Ground structure</h2>
 <p>The method begins with a <strong>ground structure</strong> <span class="citation" data-cites="GilbertTyas2003">(<a href="references.html#ref-GilbertTyas2003" role="doc-biblioref">Gilbert and Tyas 2003</a>)</span>: a set of nodes in two- or three-dimensional space and a dense set of candidate bars connecting pairs of nodes. The bars are a graph, not a continuum mesh: each member has two end nodes, a length <span class="math inline">\(L_e\)</span>, an orientation, a material <span class="math inline">\((E_e,\nu_e)\)</span> (though the truss stiffness uses only the Young’s modulus <span class="math inline">\(E_e\)</span>), and a reference cross-sectional area <span class="math inline">\(A_e^0\)</span> (the full area before optimization, which a member design scale later multiplies). The ground structure can be a regular grid with all nearest- or neighboring-node connections, or an irregular network loaded from a file. Optimization removes bars by driving their areas toward zero, so the final layout is a subset of the candidate bars. Because the candidate set is dense, the optimum can have a topology that no designer would guess in advance.</p>
 <p>The finite-element problem is posed on the graph. A node has <span class="math inline">\(d\)</span> translational degrees of freedom (2 in 2D, 3 in 3D); a bar has only axial stiffness, so there are no rotational or bending degrees of freedom. Supports fix selected components at selected nodes, and loads are nodal force vectors. The stiffness matrix is assembled from the bar matrices exactly as in the continuum case, using a cell-to-DOF map, and solved with the same <code>FEASolver</code>, <code>DirectSolver</code>/<code>CGAssemblySolver</code>/<code>CGMatrixFreeSolver</code> backends, and same boundary-condition machinery. In TopOpt.jl, <code>TrussProblem</code> is the problem type, <code>TrussGrid</code> is the underlying grid abstraction, and <code>TrussFEAMaterial</code>/<code>TrussFEACrossSec</code> hold the per-member material and cross-sectional area data.</p>
 <div id="fig-truss-ground-structure" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -665,7 +671,7 @@ window.Quarto = {
 <img src="figures/10-truss/truss_ground_structure.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-truss-ground-structure-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;30.1: A ground structure and its optimal layout (computed). Left: 29 candidate bars (nearest-neighbour and cell-diagonal connections) on a 4 × 3 node grid, pinned at the top-left and bottom-left nodes, with a unit downward load at the middle node of the right column. Right: the optimal layout for this single load, 10 active bars with line width proportional to area, blue in tension and red in compression; volume 10 for unit node spacing and unit allowable stress. It was computed as the minimum-volume (plastic) layout by linear programming with <code>scipy.optimize.linprog</code> (<code>manim/10-truss/truss_data.py</code>); for one load case this layout is also the minimum-compliance design with linear stiffness (<span class="math inline">\(p=1\)</span>) at the same volume <span class="citation" data-cites="BendsoeSigmund2003">(<a href="references.html#ref-BendsoeSigmund2003" role="doc-biblioref">Bendsøe and Sigmund 2003</a>)</span>. The top chord is in tension and the bottom chord in compression, as in a cantilever beam.
+Figure&nbsp;31.1: A ground structure and its optimal layout (computed). Left: 29 candidate bars (nearest-neighbour and cell-diagonal connections) on a 4 × 3 node grid, pinned at the top-left and bottom-left nodes, with a unit downward load at the middle node of the right column. Right: the optimal layout for this single load, 10 active bars with line width proportional to area, blue in tension and red in compression; volume 10 for unit node spacing and unit allowable stress. It was computed as the minimum-volume (plastic) layout by linear programming with <code>scipy.optimize.linprog</code> (<code>manim/10-truss/truss_data.py</code>); for one load case this layout is also the minimum-compliance design with linear stiffness (<span class="math inline">\(p=1\)</span>) at the same volume <span class="citation" data-cites="BendsoeSigmund2003">(<a href="references.html#ref-BendsoeSigmund2003" role="doc-biblioref">Bendsøe and Sigmund 2003</a>)</span>. The top chord is in tension and the bottom chord in compression, as in a cantilever beam.
 </figcaption>
 </figure>
 </div>
@@ -675,23 +681,23 @@ Figure&nbsp;30.1: A ground structure and its optimal layout (computed). Left: 29
 <img src="figures/10-truss/truss_mechanism.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-truss-mechanism-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;30.2: Why the candidate set needs diagonals (computed <span class="math inline">\(2\times2\)</span> nodal stiffness, <span class="math inline">\(EA=1\)</span>). Left: a node held by two collinear bars has stiffness only along the bars; the eigenvalues are 0 and 2, so <span class="math inline">\(K\)</span> is singular and a transverse load cannot be carried: a mechanism. Right: adding one diagonal bar gives eigenvalues 0.293 and 2.414 and a positive definite <span class="math inline">\(K\)</span>. In a ground structure, removing bars can create such mechanisms, which is why the void floor and connectivity checks matter.
+Figure&nbsp;31.2: Why the candidate set needs diagonals (computed <span class="math inline">\(2\times2\)</span> nodal stiffness, <span class="math inline">\(EA=1\)</span>). Left: a node held by two collinear bars has stiffness only along the bars; the eigenvalues are 0 and 2, so <span class="math inline">\(K\)</span> is singular and a transverse load cannot be carried: a mechanism. Right: adding one diagonal bar gives eigenvalues 0.293 and 2.414 and a positive definite <span class="math inline">\(K\)</span>. In a ground structure, removing bars can create such mechanisms, which is why the void floor and connectivity checks matter.
 </figcaption>
 </figure>
 </div>
 </section>
-<section id="the-bar-model" class="level2" data-number="30.2">
-<h2 data-number="30.2" class="anchored" data-anchor-id="the-bar-model"><span class="header-section-number">30.2</span> The bar model</h2>
-<section id="geometry-and-local-axes" class="level3" data-number="30.2.1">
-<h3 data-number="30.2.1" class="anchored" data-anchor-id="geometry-and-local-axes"><span class="header-section-number">30.2.1</span> Geometry and local axes</h3>
+<section id="the-bar-model" class="level2" data-number="31.2">
+<h2 data-number="31.2" class="anchored" data-anchor-id="the-bar-model"><span class="header-section-number">31.2</span> The bar model</h2>
+<section id="geometry-and-local-axes" class="level3" data-number="31.2.1">
+<h3 data-number="31.2.1" class="anchored" data-anchor-id="geometry-and-local-axes"><span class="header-section-number">31.2.1</span> Geometry and local axes</h3>
 <p>For member <span class="math inline">\(e\)</span> with endpoint coordinates <span class="math inline">\(x_1\)</span> and <span class="math inline">\(x_2\)</span>, the length is <span class="math inline">\(L_e = \lVert x_2-x_1\rVert\)</span>, and the axial unit vector is <span class="math inline">\(r_e = \frac{x_2-x_1}{L_e}\)</span>. In 2D or 3D, choose remaining mutually perpendicular unit directions <span class="math inline">\(b_{e,k}\)</span> orthogonal to <span class="math inline">\(r_e\)</span> to form a local coordinate frame. TopOpt.jl’s <code>compute_local_axes(end_vert_u, end_vert_v)</code> returns the <span class="math inline">\(d\times d\)</span> matrix <span class="math inline">\(R_e\)</span> whose columns are the local axes expressed in the global system. The transformation convention is</p>
 <p><span class="math display">\[
 K_e^{\mathrm{global}} = R_e^{\mathrm{block}}\,K_e^{\mathrm{local}} (R_e^{\mathrm{block}})^{\mathsf T},
 \]</span></p>
 <p>where <span class="math inline">\(R_e^{\mathrm{block}}=\operatorname{diag}(R_e,R_e)\)</span> for the two end nodes. The source documents that the columns of <code>R</code> are the axes, so the global transform is applied as <span class="math inline">\(RKR^{\mathsf T}\)</span> rather than <span class="math inline">\(R^{\mathsf T}KR\)</span>; this is a common sign/transpose trap in truss implementations.</p>
 </section>
-<section id="element-stiffness" class="level3" data-number="30.2.2">
-<h3 data-number="30.2.2" class="anchored" data-anchor-id="element-stiffness"><span class="header-section-number">30.2.2</span> Element stiffness</h3>
+<section id="element-stiffness" class="level3" data-number="31.2.2">
+<h3 data-number="31.2.2" class="anchored" data-anchor-id="element-stiffness"><span class="header-section-number">31.2.2</span> Element stiffness</h3>
 <p>In the local axial direction, a bar with area <span class="math inline">\(A\)</span>, modulus <span class="math inline">\(E\)</span>, and length <span class="math inline">\(L\)</span> has the standard two-node spring stiffness</p>
 <p><span class="math display">\[
 k_{\mathrm{local}}
@@ -733,13 +739,13 @@ cs &amp; s^2 &amp; -cs &amp; -s^2\\
 <img src="figures/10-truss/truss_bar_model.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-truss-bar-model-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;30.3: Geometry and stiffness of a truss bar (illustrative). Only relative axial extension <span class="math inline">\(\Delta_e=r_e\cdot(u_2-u_1)\)</span> stores strain energy, so the rank-one stiffness has a single spring mode; transverse motion requires other bars or supports.
+Figure&nbsp;31.3: Geometry and stiffness of a truss bar (illustrative). Only relative axial extension <span class="math inline">\(\Delta_e=r_e\cdot(u_2-u_1)\)</span> stores strain energy, so the rank-one stiffness has a single spring mode; transverse motion requires other bars or supports.
 </figcaption>
 </figure>
 </div>
 </section>
-<section id="volume" class="level3" data-number="30.2.3">
-<h3 data-number="30.2.3" class="anchored" data-anchor-id="volume"><span class="header-section-number">30.2.3</span> Volume</h3>
+<section id="volume" class="level3" data-number="31.2.3">
+<h3 data-number="31.2.3" class="anchored" data-anchor-id="volume"><span class="header-section-number">31.2.3</span> Volume</h3>
 <p>For a member of reference area <span class="math inline">\(A_e^0\)</span>, length <span class="math inline">\(L_e\)</span>, and scale <span class="math inline">\(\rho_e\)</span>, the physical volume is <span class="math inline">\(A_e^0 L_e \rho_e\)</span>. TopOpt.jl’s truss element information computes each cell volume (the line element’s integrated volume weight, i.e.&nbsp;<span class="math inline">\(A_eL_e\)</span> for the reference member) and <code>VolumeFun</code> uses those cell volumes:</p>
 <p><span class="math display">\[
 V(\rho)=\sum_e A_e^0L_e\,\rho_e,
@@ -749,8 +755,8 @@ V_f(\rho)=\frac{V(\rho)}{\sum_e A_e^0L_e}
 \]</span></p>
 <p>If all members have the same length and reference area, the normalized volume equals the average of the <span class="math inline">\(\rho_e\)</span> values, as in the simple tutorial constraint <code>sum(x)/length(x)</code>. When member lengths or areas differ, as in a general ground structure or the buckling tutorial, the volume fraction must weight each member by <span class="math inline">\(A_e^0L_e\)</span>; an unweighted average of design variables is not the physical volume. (Some tutorials use <code>sum(x)/length(x)</code> on nonuniform ground structures loaded from JSON (JavaScript Object Notation) files as an unweighted proxy; use <code>VolumeFun</code> or explicit <span class="math inline">\(A_e^0L_e\)</span> weighting when the physical volume fraction matters.) The volume derivative with respect to the member scale is <span class="math inline">\(A_e^0L_e\)</span>.</p>
 </section>
-<section id="axial-stress" class="level3" data-number="30.2.4">
-<h3 data-number="30.2.4" class="anchored" data-anchor-id="axial-stress"><span class="header-section-number">30.2.4</span> Axial stress</h3>
+<section id="axial-stress" class="level3" data-number="31.2.4">
+<h3 data-number="31.2.4" class="anchored" data-anchor-id="axial-stress"><span class="header-section-number">31.2.4</span> Axial stress</h3>
 <p>For a linear elastic bar, the axial strain is</p>
 <p><span class="math display">\[
 \varepsilon_e = \frac{\Delta_e}{L_e}
@@ -762,25 +768,25 @@ V_f(\rho)=\frac{V(\rho)}{\sum_e A_e^0L_e}
 <p>For a member with area <span class="math inline">\(A_e^0\)</span>, the same stress can also be computed from the member force divided by the current area; the finite-element displacement formulation and the force/area form agree when the interpolation and area scaling are consistent. In the stress-constrained or buckling-constrained truss models, use the same definition of current area for stiffness, volume, stress, and geometric stiffness; mixing reference and current area in different constraints produces inconsistent sensitivities.</p>
 </section>
 </section>
-<section id="a-two-bar-worked-example" class="level2" data-number="30.3">
-<h2 data-number="30.3" class="anchored" data-anchor-id="a-two-bar-worked-example"><span class="header-section-number">30.3</span> A two-bar worked example</h2>
+<section id="a-two-bar-worked-example" class="level2" data-number="31.3">
+<h2 data-number="31.3" class="anchored" data-anchor-id="a-two-bar-worked-example"><span class="header-section-number">31.3</span> A two-bar worked example</h2>
 <p>Take two parallel bars of length <span class="math inline">\(L=1\)</span> and Young’s modulus <span class="math inline">\(E=1\)</span>, with unit reference area <span class="math inline">\(A^0=1\)</span>, that share a node carrying a load <span class="math inline">\(F=1\)</span>. Each bar is a spring of stiffness <span class="math inline">\(k_e=E A^0\rho_e/L\)</span>. The two springs act in parallel, so equilibrium gives <span class="math inline">\((k_1+k_2)u=F, \qquad c=Fu=\frac{F^2}{k_1+k_2}\)</span>. This worked example uses the idealized unfloored linear spring <span class="math inline">\(k_e=EA^0\rho_e/L\)</span>, without the density floor or SIMP penalty of the finite-element solver. At <span class="math inline">\(\rho_1=\rho_2=0.5\)</span> the stiffnesses are <span class="math inline">\(k_1=k_2=0.5\)</span>, so <span class="math inline">\(c=1\)</span> and the volume is <span class="math inline">\(1\)</span>. The sensitivity with respect to one bar is <span class="math inline">\(\frac{\partial c}{\partial\rho_1} = -\frac{F^2}{(k_1+k_2)^2}\cdot\frac{EA^0}{L} = -1\)</span>, and the same holds for bar 2. Because <span class="math inline">\(c\)</span> depends only on <span class="math inline">\(\rho_1+\rho_2\)</span>, parallel bars have a non-unique optimum: moving area between them leaves the compliance unchanged, and the volume constraint also depends only on <span class="math inline">\(\rho_1+\rho_2\)</span>. Designs of this kind need a symmetry-breaking constraint (one that distinguishes the bars) or a second objective to be unique; for identical parallel bars a stress or stability criterion alone is also symmetric and does not break the tie.</p>
 <p>The flat direction depends on the <strong>linear</strong> interpolation <span class="math inline">\(k_e\propto\rho_e\)</span>. With a power penalty <span class="math inline">\(k_e\propto\rho_e^p\)</span>, <span class="math inline">\(p&gt;1\)</span>, the compliance <span class="math inline">\(F^2/(k_1+k_2)\)</span> is no longer a function of <span class="math inline">\(\rho_1+\rho_2\)</span>. Along the budget line, <span class="math inline">\(\rho_1^p+\rho_2^p\)</span> is largest at the end points, so the optimum moves to a vertex: all material in one bar.</p>
-<section id="convexity-why-linear-truss-problems-are-special" class="level3" data-number="30.3.1">
-<h3 data-number="30.3.1" class="anchored" data-anchor-id="convexity-why-linear-truss-problems-are-special"><span class="header-section-number">30.3.1</span> Convexity: why linear truss problems are special</h3>
+<section id="convexity-why-linear-truss-problems-are-special" class="level3" data-number="31.3.1">
+<h3 data-number="31.3.1" class="anchored" data-anchor-id="convexity-why-linear-truss-problems-are-special"><span class="header-section-number">31.3.1</span> Convexity: why linear truss problems are special</h3>
 <p>For a single load case and linear interpolation, the compliance <span class="math inline">\(c(\rho)=f^{\mathsf T}K(\rho)^{-1}f\)</span> with <span class="math inline">\(K(\rho)=\sum_e\rho_eK_e^0\)</span> is a <strong>convex</strong> function of <span class="math inline">\(\rho\)</span> (on the set where <span class="math inline">\(K\)</span> is positive definite). One way to see it is the principle of minimum complementary energy:</p>
 <p><span class="math display">\[
 c(\rho)=\min_{N:\ \text{equilibrium with } f}\ \sum_e\frac{N_e^2L_e}{E A_e^0\,\rho_e},
 \]</span></p>
 <p>the minimum over statically admissible bar forces <span class="math inline">\(N\)</span> of the complementary energy (times two). Each term <span class="math inline">\(N_e^2/\rho_e\)</span> is jointly convex in <span class="math inline">\((N_e,\rho_e)\)</span> for <span class="math inline">\(\rho_e&gt;0\)</span>, the equilibrium constraint is linear in <span class="math inline">\(N\)</span>, and partial minimization of a jointly convex function over a convex set keeps convexity in <span class="math inline">\(\rho\)</span>. With a linear volume constraint, minimum-compliance truss design is therefore a <strong>convex optimization problem</strong>. Every local optimum is global, and non-uniqueness can appear only as flat directions, like the two parallel bars above. A SIMP penalty <span class="math inline">\(p&gt;1\)</span> destroys this convexity; that is why continuum density problems have many local optima while linear truss problems do not.</p>
-<p>At the optimum, the KKT conditions for the active bars say that the strain energy per unit volume is the same in every bar, which for equal <span class="math inline">\(E\)</span> means <span class="math inline">\(|\sigma_e|\)</span> is the same in every active bar: the single-load stiffness optimum is <strong>fully stressed</strong>. Dense ground structures of this kind approximate the classical <strong>Michell</strong> layouts, with orthogonal families of tension and compression members <span class="citation" data-cites="Michell1904 BendsoeSigmund2003">(<a href="references.html#ref-Michell1904" role="doc-biblioref">Michell 1904</a>; <a href="references.html#ref-BendsoeSigmund2003" role="doc-biblioref">Bendsøe and Sigmund 2003</a>)</span>. <a href="#fig-truss-refinement" class="quarto-xref">Figure&nbsp;<span>30.4</span></a> shows this convergence on the book’s own example.</p>
+<p>At the optimum, the KKT conditions for the active bars say that the strain energy per unit volume is the same in every bar, which for equal <span class="math inline">\(E\)</span> means <span class="math inline">\(|\sigma_e|\)</span> is the same in every active bar: the single-load stiffness optimum is <strong>fully stressed</strong>. Dense ground structures of this kind approximate the classical <strong>Michell</strong> layouts, with orthogonal families of tension and compression members <span class="citation" data-cites="Michell1904 BendsoeSigmund2003">(<a href="references.html#ref-Michell1904" role="doc-biblioref">Michell 1904</a>; <a href="references.html#ref-BendsoeSigmund2003" role="doc-biblioref">Bendsøe and Sigmund 2003</a>)</span>. <a href="#fig-truss-refinement" class="quarto-xref">Figure&nbsp;<span>31.4</span></a> shows this convergence on the book’s own example.</p>
 <div id="fig-truss-refinement" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-truss-refinement-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/10-truss/truss_refinement.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-truss-refinement-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;30.4: Ground-structure refinement toward a Michell layout (computed by linear programming). A 13 × 9 grid of nodes with unit spacing is pinned along its left column and carries a unit downward load at the middle of its right column. Connectivity level <span class="math inline">\(k\)</span> connects each node to all nodes within <span class="math inline">\(k\)</span> grid steps (without overlapping bars): 404, 748 and 1796 candidates. The optimal volume falls from 40.00 to 37.33 (<span class="math inline">\(-6.7\%\)</span>) and 36.61 (<span class="math inline">\(-8.5\%\)</span>), with diminishing returns. As longer bars become available, the layout develops fans of tension (blue) and compression (red) members that cross at nearly right angles, the pattern of Michell’s analytical solution.
+Figure&nbsp;31.4: Ground-structure refinement toward a Michell layout (computed by linear programming). A 13 × 9 grid of nodes with unit spacing is pinned along its left column and carries a unit downward load at the middle of its right column. Connectivity level <span class="math inline">\(k\)</span> connects each node to all nodes within <span class="math inline">\(k\)</span> grid steps (without overlapping bars): 404, 748 and 1796 candidates. The optimal volume falls from 40.00 to 37.33 (<span class="math inline">\(-6.7\%\)</span>) and 36.61 (<span class="math inline">\(-8.5\%\)</span>), with diminishing returns. As longer bars become available, the layout develops fans of tension (blue) and compression (red) members that cross at nearly right angles, the pattern of Michell’s analytical solution.
 </figcaption>
 </figure>
 </div>
@@ -790,7 +796,7 @@ Figure&nbsp;30.4: Ground-structure refinement toward a Michell layout (computed 
 <img src="figures/10-truss/truss_convexity.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-truss-convexity-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;30.5: Convexity of truss compliance (computed). Two bars at <span class="math inline">\(\pm45^\circ\)</span> meet at a node loaded by a unit force; their stiffnesses are <span class="math inline">\(\propto\rho_i^p\)</span> (<span class="math inline">\(x_{\min}=10^{-3}\)</span>). Grey curves are compliance contours in the <span class="math inline">\((\rho_1,\rho_2)\)</span> plane, the dashed orange line is the equal-volume line <span class="math inline">\(\rho_1+\rho_2=1\)</span>, and the small plots show the compliance along that line with its minimizer (red dot). With <span class="math inline">\(p=1\)</span> the compliance along the line curves upward everywhere, as convexity requires. With <span class="math inline">\(p=3\)</span> the compliance along the line is concave near both ends, so a local optimizer can get stuck. Linear truss compliance is a convex problem; the SIMP penalty is what makes it nonconvex.
+Figure&nbsp;31.5: Convexity of truss compliance (computed). Two bars at <span class="math inline">\(\pm45^\circ\)</span> meet at a node loaded by a unit force; their stiffnesses are <span class="math inline">\(\propto\rho_i^p\)</span> (<span class="math inline">\(x_{\min}=10^{-3}\)</span>). Grey curves are compliance contours in the <span class="math inline">\((\rho_1,\rho_2)\)</span> plane, the dashed orange line is the equal-volume line <span class="math inline">\(\rho_1+\rho_2=1\)</span>, and the small plots show the compliance along that line with its minimizer (red dot). With <span class="math inline">\(p=1\)</span> the compliance along the line curves upward everywhere, as convexity requires. With <span class="math inline">\(p=3\)</span> the compliance along the line is concave near both ends, so a local optimizer can get stuck. Linear truss compliance is a convex problem; the SIMP penalty is what makes it nonconvex.
 </figcaption>
 </figure>
 </div>
@@ -801,30 +807,30 @@ Figure&nbsp;30.5: Convexity of truss compliance (computed). Two bars at <span cl
 <img src="figures/10-truss/truss_redundant_optimum.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-truss-redundant-optimum-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;30.6: Non-unique optimum for two parallel bars (illustrative, linear stiffness <span class="math inline">\(k_i\propto\rho_i\)</span>, that is <span class="math inline">\(p=1\)</span>): both bars share extension <span class="math inline">\(u\)</span> under load <span class="math inline">\(F\)</span>, so compliance depends only on <span class="math inline">\(k_1+k_2\)</span>. Along the volume budget <span class="math inline">\(\rho_1+\rho_2=1\)</span> (units <span class="math inline">\(F=E=A^0=L=1\)</span>), all marked designs have the same compliance and volume, so a symmetry-breaking constraint or second objective is needed for uniqueness. With a power penalty <span class="math inline">\(\rho^p\)</span>, <span class="math inline">\(p&gt;1\)</span>, the stiffness is no longer a function of <span class="math inline">\(\rho_1+\rho_2\)</span> and the optimum moves to a vertex with all material in one bar.
+Figure&nbsp;31.6: Non-unique optimum for two parallel bars (illustrative, linear stiffness <span class="math inline">\(k_i\propto\rho_i\)</span>, that is <span class="math inline">\(p=1\)</span>): both bars share extension <span class="math inline">\(u\)</span> under load <span class="math inline">\(F\)</span>, so compliance depends only on <span class="math inline">\(k_1+k_2\)</span>. Along the volume budget <span class="math inline">\(\rho_1+\rho_2=1\)</span> (units <span class="math inline">\(F=E=A^0=L=1\)</span>), all marked designs have the same compliance and volume, so a symmetry-breaking constraint or second objective is needed for uniqueness. With a power penalty <span class="math inline">\(\rho^p\)</span>, <span class="math inline">\(p&gt;1\)</span>, the stiffness is no longer a function of <span class="math inline">\(\rho_1+\rho_2\)</span> and the optimum moves to a vertex with all material in one bar.
 </figcaption>
 </figure>
 </div>
 </section>
 </section>
-<section id="continuous-and-discrete-areas" class="level2" data-number="30.4">
-<h2 data-number="30.4" class="anchored" data-anchor-id="continuous-and-discrete-areas"><span class="header-section-number">30.4</span> Continuous and discrete areas</h2>
+<section id="continuous-and-discrete-areas" class="level2" data-number="31.4">
+<h2 data-number="31.4" class="anchored" data-anchor-id="continuous-and-discrete-areas"><span class="header-section-number">31.4</span> Continuous and discrete areas</h2>
 <p>With continuous areas <span class="math inline">\(\rho_e\in[0,1]\)</span>, a bar whose area goes toward zero is removed from the structure. A gradient method can reduce an area to a small number, but it cannot guarantee an exact zero because the solver stops at a tolerance and the density floor keeps a small stiffness. The design is usually cleaned up by thresholding small areas to zero and recomputing the compliance, stress, and stability. Thresholding changes the structure: a bar with a small but non-zero area may be carrying a large stress or providing a critical buckling restraint, so recompute all physical quantities after cleanup rather than trusting the pre-cleanup objective.</p>
-<p><a href="#fig-truss-threshold" class="quarto-xref">Figure&nbsp;<span>30.7</span></a> shows what small but load-bearing looks like. Before looking, predict: cutting every bar thinner than 3% of the thickest one, how much does the compliance change?</p>
+<p><a href="#fig-truss-threshold" class="quarto-xref">Figure&nbsp;<span>31.7</span></a> shows what small but load-bearing looks like. Before looking, predict: cutting every bar thinner than 3% of the thickest one, how much does the compliance change?</p>
 <div id="fig-truss-threshold" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-truss-threshold-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/10-truss/truss_threshold.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-truss-threshold-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;30.7: Thresholding a continuous minimum-compliance truss (computed with <code>manim/10-truss/truss_data.py</code>: <span class="math inline">\(13\times9\)</span> nodes, connectivity level 2, 748 candidate bars, linear stiffness <span class="math inline">\(p=1\)</span>, volume 40, 300 optimality-criteria iterations with a floor of <span class="math inline">\(10^{-9}\)</span>; compliance 34.85). Left: the bar areas on a log scale; 556 bars sit at the floor, but the rest spread over eight decades with no clear gap. Middle and right: the layout after removing every bar with <span class="math inline">\(A&lt;tA_{\max}\)</span>; removed bars with <span class="math inline">\(A\ge10^{-4}A_{\max}\)</span> are coloured. At <span class="math inline">\(t=10^{-3}\)</span> the 142 remaining bars give compliance 34.88 (+0.07%). At <span class="math inline">\(t=0.03\)</span> only 74 bars remain and the compliance jumps to 57.41 (+65%), because the removed thin bars still carried part of the load. At <span class="math inline">\(t=0.1\)</span> the remaining bars form a mechanism. Recompute the compliance after every cleanup and choose the threshold from the compliance change, not from the histogram.
+Figure&nbsp;31.7: Thresholding a continuous minimum-compliance truss (computed with <code>manim/10-truss/truss_data.py</code>: <span class="math inline">\(13\times9\)</span> nodes, connectivity level 2, 748 candidate bars, linear stiffness <span class="math inline">\(p=1\)</span>, volume 40, 300 optimality-criteria iterations with a floor of <span class="math inline">\(10^{-9}\)</span>; compliance 34.85). Left: the bar areas on a log scale; 556 bars sit at the floor, but the rest spread over eight decades with no clear gap. Middle and right: the layout after removing every bar with <span class="math inline">\(A&lt;tA_{\max}\)</span>; removed bars with <span class="math inline">\(A\ge10^{-4}A_{\max}\)</span> are coloured. At <span class="math inline">\(t=10^{-3}\)</span> the 142 remaining bars give compliance 34.88 (+0.07%). At <span class="math inline">\(t=0.03\)</span> only 74 bars remain and the compliance jumps to 57.41 (+65%), because the removed thin bars still carried part of the load. At <span class="math inline">\(t=0.1\)</span> the remaining bars form a mechanism. Recompute the compliance after every cleanup and choose the threshold from the compliance change, not from the histogram.
 </figcaption>
 </figure>
 </div>
 <p>Cleanup can also leave a <strong>mechanism</strong>: an unbraced chain of compression bars, or a node whose remaining bars are all collinear. Then <span class="math inline">\(K\)</span> is singular in the cleaned structure even though the pre-cleanup design was fine. Detect it by checking the rank of <span class="math inline">\(K\)</span> on the free DOFs (or computing its smallest eigenvalues, which are zero for a mechanism), and plot the corresponding eigenvector: it shows the bars rotating freely. The spurious-mode diagnostics in <a href="./08-buckling.html">Buckling Constraints</a> apply directly.</p>
 <p>With a binary design, each candidate bar is either present at its full area or absent. The continuous relaxation is convenient for large ground structures; the binary problem is a mixed-integer nonlinear program (MINLP) or, for a linearized compliance objective, a mixed-integer program; <span class="citation" data-cites="Stolpe2016">Stolpe (<a href="references.html#ref-Stolpe2016" role="doc-biblioref">2015</a>)</span> reviews both. The two formulations have different practical trade-offs.</p>
-<section id="mixed-integer-truss-with-juniper-and-ipopt" class="level3" data-number="30.4.1">
-<h3 data-number="30.4.1" class="anchored" data-anchor-id="mixed-integer-truss-with-juniper-and-ipopt"><span class="header-section-number">30.4.1</span> Mixed-integer truss with Juniper and IPOPT</h3>
+<section id="mixed-integer-truss-with-juniper-and-ipopt" class="level3" data-number="31.4.1">
+<h3 data-number="31.4.1" class="anchored" data-anchor-id="mixed-integer-truss-with-juniper-and-ipopt"><span class="header-section-number">31.4.1</span> Mixed-integer truss with Juniper and IPOPT</h3>
 <p>The <a href="../tutorials/mixed_integer_truss.html">mixed-integer truss tutorial</a> enforces a discrete choice directly: each member is either present with its full area or absent, so the design variables are binary. The tutorial builds the same <code>TrussProblem</code>, compliance objective, and volume constraint as the continuous truss, then declares the variables integer with <code>addvar!(model, zeros(n), ones(n); integer=trues(n))</code>. It solves the model with <code>NonconvexJuniper</code>’s <code>JuniperIpoptAlg</code>:</p>
 <ul>
 <li>Juniper <span class="citation" data-cites="Kroger2018Juniper">(<a href="references.html#ref-Kroger2018Juniper" role="doc-biblioref">Kröger et al. 2018</a>)</span> performs branch-and-bound <span class="citation" data-cites="LandDoig1960">(<a href="references.html#ref-LandDoig1960" role="doc-biblioref">Land and Doig 1960</a>)</span> over the binary variables (a tree search that fixes variables to 0 or 1 and prunes branches that cannot improve the objective);</li>
@@ -834,8 +840,8 @@ Figure&nbsp;30.7: Thresholding a continuous minimum-compliance truss (computed w
 <p>This gives a true binary truss layout. Juniper’s branch-and-bound is <strong>exact only if every continuous relaxation is solved to global optimality</strong>. That holds for the convex case (single-load compliance with linear interpolation and linear constraints), where it can prove that no better binary design exists within the solver tolerances. With a SIMP penalty, stress, or buckling constraints, the relaxations are nonconvex, IPOPT returns local solutions, and branch-and-bound becomes a heuristic that can prune the branch containing the true optimum. The worst-case search is exponential in the number of bars. For large ground structures, a continuous area optimization followed by thresholding, or a TOBS/BESO-style heuristic, is usually more practical.</p>
 </section>
 </section>
-<section id="stress-constraints-for-trusses" class="level2" data-number="30.5">
-<h2 data-number="30.5" class="anchored" data-anchor-id="stress-constraints-for-trusses"><span class="header-section-number">30.5</span> Stress constraints for trusses</h2>
+<section id="stress-constraints-for-trusses" class="level2" data-number="31.5">
+<h2 data-number="31.5" class="anchored" data-anchor-id="stress-constraints-for-trusses"><span class="header-section-number">31.5</span> Stress constraints for trusses</h2>
 <p>Because a bar carries only axial force, its stress is a scalar with a sign (tension positive, compression negative). A stress constraint for compression and tension may use <span class="math inline">\(|\sigma_e|\)</span>:</p>
 <p><span class="math display">\[
 \frac{|\sigma_e|}{\sigma_{\lim}}\le1
@@ -855,13 +861,13 @@ Figure&nbsp;30.7: Thresholding a continuous minimum-compliance truss (computed w
 <img src="figures/10-truss/truss_stress_relaxation.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-truss-stress-relaxation-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;30.8: <span class="math inline">\(\varepsilon\)</span>-relaxation at fixed stress ratio <span class="math inline">\(|\sigma_e|/\sigma_{\lim}=2\)</span> (illustrative): left, <span class="math inline">\(g_e(\rho)=\rho-\varepsilon\)</span> is feasible at <span class="math inline">\(\rho=0\)</span>; right, the allowed stress ratio <span class="math inline">\(1+\varepsilon/\rho\)</span> grows as <span class="math inline">\(\rho\to0\)</span>, so thin bars can satisfy the relaxed constraint while their microscopic stress exceeds <span class="math inline">\(\sigma_{\lim}\)</span>.
+Figure&nbsp;31.8: <span class="math inline">\(\varepsilon\)</span>-relaxation at fixed stress ratio <span class="math inline">\(|\sigma_e|/\sigma_{\lim}=2\)</span> (illustrative): left, <span class="math inline">\(g_e(\rho)=\rho-\varepsilon\)</span> is feasible at <span class="math inline">\(\rho=0\)</span>; right, the allowed stress ratio <span class="math inline">\(1+\varepsilon/\rho\)</span> grows as <span class="math inline">\(\rho\to0\)</span>, so thin bars can satisfy the relaxed constraint while their microscopic stress exceeds <span class="math inline">\(\sigma_{\lim}\)</span>.
 </figcaption>
 </figure>
 </div>
-<p>The two-dimensional picture behind these curves is the feasible set of a three-bar truss in the plane of two bar areas, shown in <a href="07-stress.html#fig-stress-singular-optimum" class="quarto-xref">Figure&nbsp;<span>25.3</span></a> of <a href="./07-stress.html">Stress Constraints</a>: the stress constraint of a vanishing bar turns the optimum into an isolated spike on a coordinate axis, and the ε-relaxation fills in a corridor that leads to it.</p>
-<section id="geometric-stiffness-and-buckling" class="level3" data-number="30.5.1">
-<h3 data-number="30.5.1" class="anchored" data-anchor-id="geometric-stiffness-and-buckling"><span class="header-section-number">30.5.1</span> Geometric stiffness and buckling</h3>
+<p>The two-dimensional picture behind these curves is the feasible set of a three-bar truss in the plane of two bar areas, shown in <a href="07-stress.html#fig-stress-singular-optimum" class="quarto-xref">Figure&nbsp;<span>26.3</span></a> of <a href="./07-stress.html">Stress Constraints</a>: the stress constraint of a vanishing bar turns the optimum into an isolated spike on a coordinate axis, and the ε-relaxation fills in a corridor that leads to it.</p>
+<section id="geometric-stiffness-and-buckling" class="level3" data-number="31.5.1">
+<h3 data-number="31.5.1" class="anchored" data-anchor-id="geometric-stiffness-and-buckling"><span class="header-section-number">31.5.1</span> Geometric stiffness and buckling</h3>
 <p>A truss bar’s geometric stiffness matrix <span class="math inline">\(K_{\sigma,e}\)</span> (the stress-dependent stiffness contribution defined in <a href="./08-buckling.html">Buckling Constraints</a>) is</p>
 <p><span class="math display">\[
 K_{\sigma,e}
@@ -882,8 +888,8 @@ b_{e,k}=\begin{pmatrix}-t_{e,k}\\ t_{e,k}\end{pmatrix},
 </ul>
 <p>A stress constraint and a buckling constraint are complementary: stress limits the material’s local yielding, while stability limits the global or member loss of stiffness under compression. A fully stressed design can still buckle, and a buckling-stable design can still yield.</p>
 </section>
-<section id="multiple-loads-and-multiple-materials" class="level3" data-number="30.5.2">
-<h3 data-number="30.5.2" class="anchored" data-anchor-id="multiple-loads-and-multiple-materials"><span class="header-section-number">30.5.2</span> Multiple loads and multiple materials</h3>
+<section id="multiple-loads-and-multiple-materials" class="level3" data-number="31.5.2">
+<h3 data-number="31.5.2" class="anchored" data-anchor-id="multiple-loads-and-multiple-materials"><span class="header-section-number">31.5.2</span> Multiple loads and multiple materials</h3>
 <p>A truss JSON file can contain several named load cases. The <code>load_truss_json</code> parser returns a six-tuple <code>(node_points, elements, mats, crosssecs, fixities, load_cases)</code>, where <code>load_cases</code> is the dictionary of load cases; <code>TrussProblem</code> is constructed with one chosen <code>loads</code> dictionary. <code>MultiLoad</code> currently has no truss finite-element method, so wrapping a <code>TrussProblem</code> in <code>MultiLoad</code> and building <code>FEASolver</code> fails. To handle multiple load cases with a truss, optimize separate <code>TrussProblem</code>/solver pairs for each load case and combine compliance and stress constraints explicitly (or add <code>MultiLoad</code> support for trusses before using the multi-load stochastic functions, which handle uncertainty and are covered in <a href="./13-stochastic.html">Stochastic and Reliability-Based Design</a>). There is no built-in “maximum-compliance function”: that chapter represents a maximum-compliance bound using <code>BlockComplianceFun</code> plus an epigraph variable or one constraint per load case. Because the truss response is linear in the load, responses add linearly when loads are combined (superposition), and stress/buckling constraints should be checked per load case.</p>
 <p>The parser assigns each element a material and cross-section by its <code>elem_tag</code> (an identifier that matches an element to its material and cross-section entries). A single <code>TrussFEAMaterial</code> or <code>TrussFEACrossSec</code> can be passed instead of vectors to override all members. Different members can have different <span class="math inline">\(E_e\)</span> and <span class="math inline">\(A_e^0\)</span>; the volume and stress definitions must use the same per-member values. The JSON parser uses zero-based node and load indices (the Python convention) and converts them to Julia’s one-based indices. The required JSON fields are:</p>
 <ul>
@@ -912,8 +918,8 @@ b_{e,k}=\begin{pmatrix}-t_{e,k}\\ t_{e,k}\end{pmatrix},
 <span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">TrussProblem</span>(node_points, elements, loads, fixities, mats, crosssecs)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>For 3D trusses, use 3-element coordinate vectors and 3 DOFs per node. The <a href="../tutorials/truss.html">truss tutorial</a> explains the 2D JSON workflow, the <a href="../tutorials/truss_3d.html">3D truss tutorial</a> runs a 41-node, 172-member space truss and visualizes the deformed design, and the <a href="../tutorials/buckling.html">buckling tutorial</a> uses a 2D truss with an SDP stability constraint.</p>
 </section>
-<section id="verification-checklist-for-trusses" class="level3" data-number="30.5.3">
-<h3 data-number="30.5.3" class="anchored" data-anchor-id="verification-checklist-for-trusses"><span class="header-section-number">30.5.3</span> Verification checklist for trusses</h3>
+<section id="verification-checklist-for-trusses" class="level3" data-number="31.5.3">
+<h3 data-number="31.5.3" class="anchored" data-anchor-id="verification-checklist-for-trusses"><span class="header-section-number">31.5.3</span> Verification checklist for trusses</h3>
 <p>A truss result should be checked with the same care as a continuum result, plus a few graph-specific checks:</p>
 <ol type="1">
 <li><strong>Equilibrium and supports.</strong> Check that the support set removes all rigid-body modes (3 in 2D, 6 in 3D, with some components constrained by symmetry) and that each loaded node is connected to the supports by positive-area bars. A node isolated by zeroed bars is a mechanism.</li>
@@ -927,8 +933,8 @@ b_{e,k}=\begin{pmatrix}-t_{e,k}\\ t_{e,k}\end{pmatrix},
 </ol>
 </section>
 </section>
-<section id="in-topopt.jl" class="level2" data-number="30.6">
-<h2 data-number="30.6" class="anchored" data-anchor-id="in-topopt.jl"><span class="header-section-number">30.6</span> In TopOpt.jl</h2>
+<section id="in-topopt.jl" class="level2" data-number="31.6">
+<h2 data-number="31.6" class="anchored" data-anchor-id="in-topopt.jl"><span class="header-section-number">31.6</span> In TopOpt.jl</h2>
 <ul>
 <li><code>TrussGrid</code>, <code>TrussProblem</code>, <code>TrussFEAMaterial</code>, <code>TrussFEACrossSec</code>: truss grid, problem, material, and cross-section types.</li>
 <li><code>load_truss_json</code>, <code>load_truss_geo</code>: input parsers for 2D/3D truss geometries and load cases.</li>
@@ -941,8 +947,8 @@ b_{e,k}=\begin{pmatrix}-t_{e,k}\\ t_{e,k}\end{pmatrix},
 <li><code>visualize(problem; u, topology, ...)</code>: draws the truss with member areas and optional stress coloring (<code>cell_colors</code>).</li>
 </ul>
 </section>
-<section id="implementation-map-in-topopt.jl" class="level2" data-number="30.7">
-<h2 data-number="30.7" class="anchored" data-anchor-id="implementation-map-in-topopt.jl"><span class="header-section-number">30.7</span> Implementation map in TopOpt.jl</h2>
+<section id="implementation-map-in-topopt.jl" class="level2" data-number="31.7">
+<h2 data-number="31.7" class="anchored" data-anchor-id="implementation-map-in-topopt.jl"><span class="header-section-number">31.7</span> Implementation map in TopOpt.jl</h2>
 <ul>
 <li><code>src/TrussTopOptProblems/</code>: truss grid, problem types, DOF metadata, element stiffness/volume assembly, local axes, and JSON/GEO parsers.</li>
 <li><code>src/Functions/truss_stress.jl</code>: <code>TrussStressFun</code> and its reverse rule.</li>
@@ -951,8 +957,8 @@ b_{e,k}=\begin{pmatrix}-t_{e,k}\\ t_{e,k}\end{pmatrix},
 <li><code>test/</code>: truss assembly, compliance, stress, buckling, 3D, JSON/GEO parsing, and mixed-integer tutorial tests.</li>
 </ul>
 </section>
-<section id="further-reading" class="level2" data-number="30.8">
-<h2 data-number="30.8" class="anchored" data-anchor-id="further-reading"><span class="header-section-number">30.8</span> Further reading</h2>
+<section id="further-reading" class="level2" data-number="31.8">
+<h2 data-number="31.8" class="anchored" data-anchor-id="further-reading"><span class="header-section-number">31.8</span> Further reading</h2>
 <ul>
 <li><span class="citation" data-cites="ChristensenKlarbring2008">Christensen and Klarbring (<a href="references.html#ref-ChristensenKlarbring2008" role="doc-biblioref">2008</a>)</span> and <span class="citation" data-cites="BendsoeSigmund2003">Bendsøe and Sigmund (<a href="references.html#ref-BendsoeSigmund2003" role="doc-biblioref">2003</a>)</span>: truss topology optimization and the ground-structure method.</li>
 <li><span class="citation" data-cites="HaftkaGurdal1992">Haftka and Gürdal (<a href="references.html#ref-HaftkaGurdal1992" role="doc-biblioref">1992</a>)</span>: classical truss and structural optimization, including the 10-bar benchmark.</li>
@@ -965,8 +971,8 @@ b_{e,k}=\begin{pmatrix}-t_{e,k}\\ t_{e,k}\end{pmatrix},
 <li><span class="citation" data-cites="Tarek2021thesis">Tarek (<a href="references.html#ref-Tarek2021thesis" role="doc-biblioref">2021</a>)</span>: finite-element and sensitivity background shared with the continuum formulations.</li>
 </ul>
 </section>
-<section id="notation" class="level2" data-number="30.9">
-<h2 data-number="30.9" class="anchored" data-anchor-id="notation"><span class="header-section-number">30.9</span> Notation</h2>
+<section id="notation" class="level2" data-number="31.9">
+<h2 data-number="31.9" class="anchored" data-anchor-id="notation"><span class="header-section-number">31.9</span> Notation</h2>
 <p>Symbols that other chapters use differently are listed on the book-wide <a href="./notation.html">Notation</a> page.</p>
 <table class="caption-top table">
 <colgroup>
@@ -1043,8 +1049,8 @@ b_{e,k}=\begin{pmatrix}-t_{e,k}\\ t_{e,k}\end{pmatrix},
 </div>
 </div>
 </section>
-<section id="exercises" class="level2" data-number="30.10">
-<h2 data-number="30.10" class="anchored" data-anchor-id="exercises"><span class="header-section-number">30.10</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="31.10">
+<h2 data-number="31.10" class="anchored" data-anchor-id="exercises"><span class="header-section-number">31.10</span> Exercises</h2>
 <ol type="1">
 <li><strong>Parallel bars.</strong> Prove <span class="math inline">\(c=F^2/(k_1+k_2)\)</span> for two parallel bars and show that the volume-constrained problem has a line of optima for linear stiffness. Repeat with <span class="math inline">\(k_e\propto\rho_e^3\)</span> and find the optimum.</li>
 <li><strong>Optimality condition.</strong> For minimum compliance with <span class="math inline">\(K=\sum_e\rho_eK_e^0\)</span> and <span class="math inline">\(\sum_eA_e^0L_e\rho_e\le V\)</span>, write the KKT conditions and show that all bars with <span class="math inline">\(0&lt;\rho_e&lt;1\)</span> have the same strain energy per unit volume, and hence the same <span class="math inline">\(|\sigma_e|\)</span>.</li>
@@ -2852,12 +2858,12 @@ Xie, Yi Min, and Grant P. Steven. 1997. <em>Evolutionary Structural Optimization
 <nav class="page-navigation">
   <div class="nav-page nav-page-previous">
       <a href="./09-heat.html" class="pagination-link" aria-label="Heat Conduction">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span>
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
       <a href="./11-multimaterial.html" class="pagination-link" aria-label="Multi-Material Design">
-        <span class="nav-page-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span> <i class="bi bi-arrow-right-short"></i>
+        <span class="nav-page-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

@@ -8,7 +8,7 @@
 
 <meta name="description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 
-<title>24&nbsp; Feature Mapping: Densities, Level Sets and Features Compared – Topology Optimization with TopOpt.jl</title>
+<title>25&nbsp; Feature Mapping: Densities, Level Sets and Features Compared – Topology Optimization with TopOpt.jl</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -68,7 +68,7 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-847a3a158921879617e88753e9c54843.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script src="site_libs/quarto-contrib/videojs/video.min.js"></script>
 <link href="site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
@@ -159,13 +159,13 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="styles.css">
-<meta property="og:title" content="24&nbsp; Feature Mapping: Densities, Level Sets and Features Compared – Topology Optimization with TopOpt.jl">
+<meta property="og:title" content="25&nbsp; Feature Mapping: Densities, Level Sets and Features Compared – Topology Optimization with TopOpt.jl">
 <meta property="og:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta property="og:image" content="https://topopt.dev/stable/book/preview.png">
 <meta property="og:site_name" content="Topology Optimization with TopOpt.jl">
 <meta property="og:image:height" content="630">
 <meta property="og:image:width" content="1200">
-<meta name="twitter:title" content="24&nbsp; Feature Mapping: Densities, Level Sets and Features Compared – Topology Optimization with TopOpt.jl">
+<meta name="twitter:title" content="25&nbsp; Feature Mapping: Densities, Level Sets and Features Compared – Topology Optimization with TopOpt.jl">
 <meta name="twitter:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta name="twitter:image" content="https://topopt.dev/stable/book/preview.png">
 <meta name="twitter:image-height" content="630">
@@ -223,7 +223,7 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./feature-mapping.html">Feature Mapping</a></li><li class="breadcrumb-item"><a href="./feature-mapping-compare.html"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./feature-mapping.html">Feature Mapping</a></li><li class="breadcrumb-item"><a href="./feature-mapping-compare.html"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></a></li></ol></nav>
         <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -274,6 +274,12 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-dynamics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Time-Dependent Problems</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -288,19 +294,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./02-material.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
   </div>
 </li>
       </ul>
@@ -317,55 +323,55 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./ad.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Automatic Differentiation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Automatic Differentiation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
   </div>
 </li>
       </ul>
@@ -382,31 +388,31 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
   </div>
 </li>
       </ul>
@@ -423,19 +429,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-mmc.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-compare.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
   </div>
 </li>
       </ul>
@@ -452,61 +458,61 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./07b-stress-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./nonlinear-mechanics.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</span></span></a>
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./manufacturability.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Manufacturability Constraints, Symmetry, and Design Diagnostics</span></span></a>
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Manufacturability Constraints, Symmetry, and Design Diagnostics</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./eigenfrequency.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Eigenfrequency Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Eigenfrequency Optimization</span></span></a>
   </div>
 </li>
       </ul>
@@ -523,37 +529,37 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+ <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./history.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Homogenization and the Evolution of Topology Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Homogenization and the Evolution of Topology Optimization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./notation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./glossary.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+ <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./references.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">References</span></span></a>
+ <span class="menu-text"><span class="chapter-number">41</span>&nbsp; <span class="chapter-title">References</span></span></a>
   </div>
 </li>
       </ul>
@@ -568,13 +574,13 @@ window.Quarto = {
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#how-each-representation-becomes-densities" id="toc-how-each-representation-becomes-densities" class="nav-link active" data-scroll-target="#how-each-representation-becomes-densities"><span class="header-section-number">24.1</span> How each representation becomes densities</a></li>
-  <li><a href="#one-problem-four-representations" id="toc-one-problem-four-representations" class="nav-link" data-scroll-target="#one-problem-four-representations"><span class="header-section-number">24.2</span> One problem, four representations</a></li>
-  <li><a href="#how-the-representations-relate" id="toc-how-the-representations-relate" class="nav-link" data-scroll-target="#how-the-representations-relate"><span class="header-section-number">24.3</span> How the representations relate</a></li>
-  <li><a href="#truss-problems" id="toc-truss-problems" class="nav-link" data-scroll-target="#truss-problems"><span class="header-section-number">24.4</span> Truss problems</a></li>
-  <li><a href="#representations-not-yet-in-topopt.jl" id="toc-representations-not-yet-in-topopt.jl" class="nav-link" data-scroll-target="#representations-not-yet-in-topopt.jl"><span class="header-section-number">24.5</span> Representations not yet in TopOpt.jl</a></li>
-  <li><a href="#choosing-a-representation" id="toc-choosing-a-representation" class="nav-link" data-scroll-target="#choosing-a-representation"><span class="header-section-number">24.6</span> Choosing a representation</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">24.7</span> Exercises</a></li>
+  <li><a href="#how-each-representation-becomes-densities" id="toc-how-each-representation-becomes-densities" class="nav-link active" data-scroll-target="#how-each-representation-becomes-densities"><span class="header-section-number">25.1</span> How each representation becomes densities</a></li>
+  <li><a href="#one-problem-four-representations" id="toc-one-problem-four-representations" class="nav-link" data-scroll-target="#one-problem-four-representations"><span class="header-section-number">25.2</span> One problem, four representations</a></li>
+  <li><a href="#how-the-representations-relate" id="toc-how-the-representations-relate" class="nav-link" data-scroll-target="#how-the-representations-relate"><span class="header-section-number">25.3</span> How the representations relate</a></li>
+  <li><a href="#truss-problems" id="toc-truss-problems" class="nav-link" data-scroll-target="#truss-problems"><span class="header-section-number">25.4</span> Truss problems</a></li>
+  <li><a href="#representations-not-yet-in-topopt.jl" id="toc-representations-not-yet-in-topopt.jl" class="nav-link" data-scroll-target="#representations-not-yet-in-topopt.jl"><span class="header-section-number">25.5</span> Representations not yet in TopOpt.jl</a></li>
+  <li><a href="#choosing-a-representation" id="toc-choosing-a-representation" class="nav-link" data-scroll-target="#choosing-a-representation"><span class="header-section-number">25.6</span> Choosing a representation</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">25.7</span> Exercises</a></li>
   <li><a href="#software-versions" id="toc-software-versions" class="nav-link" data-scroll-target="#software-versions">Software versions</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/feature-mapping-compare.qmd" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></nav>
@@ -582,9 +588,9 @@ window.Quarto = {
 <!-- main -->
 <main class="content" id="quarto-document-content">
 
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./feature-mapping.html">Feature Mapping</a></li><li class="breadcrumb-item"><a href="./feature-mapping-compare.html"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></a></li></ol></nav>
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./feature-mapping.html">Feature Mapping</a></li><li class="breadcrumb-item"><a href="./feature-mapping-compare.html"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></h1>
+<h1 class="title"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></h1>
 </div>
 
 
@@ -620,39 +626,39 @@ window.Quarto = {
 </ul>
 </div>
 </div>
-<section id="how-each-representation-becomes-densities" class="level2" data-number="24.1">
-<h2 data-number="24.1" class="anchored" data-anchor-id="how-each-representation-becomes-densities"><span class="header-section-number">24.1</span> How each representation becomes densities</h2>
-<p>Every representation ends in the same object, a vector of element densities passed to the finite-element model, but each gets there through a different intermediate field. <a href="#fig-representation-pipeline" class="quarto-xref">Figure&nbsp;<span>24.1</span></a> shows the three steps on one small mesh. The density method’s variables already live on the elements, and the filter and projection only smooth and sharpen them. A level set stores a signed distance at each node, interpolates it over each cell, and returns the fraction of the cell where it is positive. A feature map stores a few geometric parameters per feature, evaluates a signed distance or TDF of the features at the mesh points, and turns it into a density with a smooth step. The density method acts cell by cell, while the level-set and feature maps act through a geometry, which is why their derivatives are nonzero only in the band around the boundary.</p>
+<section id="how-each-representation-becomes-densities" class="level2" data-number="25.1">
+<h2 data-number="25.1" class="anchored" data-anchor-id="how-each-representation-becomes-densities"><span class="header-section-number">25.1</span> How each representation becomes densities</h2>
+<p>Every representation ends in the same object, a vector of element densities passed to the finite-element model, but each gets there through a different intermediate field. <a href="#fig-representation-pipeline" class="quarto-xref">Figure&nbsp;<span>25.1</span></a> shows the three steps on one small mesh. The density method’s variables already live on the elements, and the filter and projection only smooth and sharpen them. A level set stores a signed distance at each node, interpolates it over each cell, and returns the fraction of the cell where it is positive. A feature map stores a few geometric parameters per feature, evaluates a signed distance or TDF of the features at the mesh points, and turns it into a density with a smooth step. The density method acts cell by cell, while the level-set and feature maps act through a geometry, which is why their derivatives are nonzero only in the band around the boundary.</p>
 <div id="fig-representation-pipeline" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-representation-pipeline-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/feature-mapping/representation_pipeline.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-representation-pipeline-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;24.1: From design variables (left) to an intermediate field (middle) to element densities (right) for the four representations of TopOpt.jl on a <span class="math inline">\(40\times20\)</span> mesh (computed with <code>pipeline.jl</code>). Blue: inside (<span class="math inline">\(\phi&gt;0\)</span>); orange: outside. In the level-set row the dots are the nodal design variables, sized by <span class="math inline">\(|\phi|\)</span>; in the feature rows the outlines are the features drawn from their parameters.
+Figure&nbsp;25.1: From design variables (left) to an intermediate field (middle) to element densities (right) for the four representations of TopOpt.jl on a <span class="math inline">\(40\times20\)</span> mesh (computed with <code>pipeline.jl</code>). Blue: inside (<span class="math inline">\(\phi&gt;0\)</span>); orange: outside. In the level-set row the dots are the nodal design variables, sized by <span class="math inline">\(|\phi|\)</span>; in the feature rows the outlines are the features drawn from their parameters.
 </figcaption>
 </figure>
 </div>
 <p>The animation below moves four components from a crossing pattern to the layout of the bottom row: every frame is <code>MorphableComponentDensityMap</code> applied to the interpolated parameters. The densities follow the components smoothly, and only the cells near a moving boundary change, which is why the optimizer can move a component by a gradient step.</p>
 <div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/feature-mapping/component_motion.mp4"></video></div>
 </section>
-<section id="one-problem-four-representations" class="level2" data-number="24.2">
-<h2 data-number="24.2" class="anchored" data-anchor-id="one-problem-four-representations"><span class="header-section-number">24.2</span> One problem, four representations</h2>
+<section id="one-problem-four-representations" class="level2" data-number="25.2">
+<h2 data-number="25.2" class="anchored" data-anchor-id="one-problem-four-representations"><span class="header-section-number">25.2</span> One problem, four representations</h2>
 <p>The problem is the cantilever of the MMC chapter at a coarser resolution: <span class="math inline">\(80\times40\)</span> unit plane-stress elements, <span class="math inline">\(E=1\)</span>, <span class="math inline">\(\nu=0.3\)</span>, the left edge clamped, a unit downward load at the middle of the right edge, and at most 40% material. Each representation is run with its usual setup:</p>
 <ul>
 <li><strong>element densities:</strong> SIMP with <span class="math inline">\(p=3\)</span>, a density filter of radius 2, MMA from the uniform design 0.4 (<a href="./03-filters.html">Filters and Projections</a>);</li>
 <li><strong>level set:</strong> the boundary-evolution driver <code>LevelSet.compliance_minimization</code> from 14 seed holes of radius 3 (<a href="./12b-boundary-evolution.html">Level-Set Method: Boundary Evolution</a>);</li>
 <li><strong>capsules:</strong> <code>CapsuleDensityMap</code> with three capsules, starting from a bottom chord, a top chord and a diagonal, as in the <a href="../tutorials/feature_mapping.html">feature-mapping tutorial</a>;</li>
-<li><strong>components:</strong> <code>MorphableComponentDensityMap</code> with 16 components in the crossing layout of <a href="feature-mapping-mmc.html#fig-mmc-run" class="quarto-xref">Figure&nbsp;<span>23.2</span></a>, scaled to the domain.</li>
+<li><strong>components:</strong> <code>MorphableComponentDensityMap</code> with 16 components in the crossing layout of <a href="feature-mapping-mmc.html#fig-mmc-run" class="quarto-xref">Figure&nbsp;<span>24.2</span></a>, scaled to the domain.</li>
 </ul>
-<p>The representations disagree on what the density of an element means (a penalized density, an area fraction, a smoothed indicator), so their own objective values are not comparable. Each final design is therefore thresholded at 0.5 (denser cells solid, the rest <span class="math inline">\(10^{-6}\)</span>) and analyzed with the same linear material law. <a href="#fig-representation-compare" class="quarto-xref">Figure&nbsp;<span>24.2</span></a> shows the results; the script is <code>docs/book/manim/feature-mapping/compare.jl</code>.</p>
+<p>The representations disagree on what the density of an element means (a penalized density, an area fraction, a smoothed indicator), so their own objective values are not comparable. Each final design is therefore thresholded at 0.5 (denser cells solid, the rest <span class="math inline">\(10^{-6}\)</span>) and analyzed with the same linear material law. <a href="#fig-representation-compare" class="quarto-xref">Figure&nbsp;<span>25.2</span></a> shows the results; the script is <code>docs/book/manim/feature-mapping/compare.jl</code>.</p>
 <div id="fig-representation-compare" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-representation-compare-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/feature-mapping/representation_compare.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-representation-compare-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;24.2: The same cantilever optimized with four representations (computed with TopOpt.jl). Each panel shows the final element density field; <span class="math inline">\(c\)</span> is the compliance of its black-and-white version and “gray” the fraction of elements with <span class="math inline">\(0.1&lt;\rho&lt;0.9\)</span> before thresholding.
+Figure&nbsp;25.2: The same cantilever optimized with four representations (computed with TopOpt.jl). Each panel shows the final element density field; <span class="math inline">\(c\)</span> is the compliance of its black-and-white version and “gray” the fraction of elements with <span class="math inline">\(0.1&lt;\rho&lt;0.9\)</span> before thresholding.
 </figcaption>
 </figure>
 </div>
@@ -706,14 +712,14 @@ Figure&nbsp;24.2: The same cantilever optimized with four representations (compu
 </table>
 <p>Three of the four designs are within 4% of each other and share the same layout, two chords meeting at the load and crossing braces inside, which is the classical optimum of this problem. The density design is the stiffest but has the widest gray band; its compliance is that of a thresholded design that the optimizer never saw. The level set has the finest members, because a boundary can move anywhere, but it keeps the topology of its seed holes unless holes are nucleated. The 96 MMC variables reach the same compliance as the 3200 density variables, with an explicit list of bars. Three capsules cannot form the inner braces at all: their design is the outer A-frame only, and it is 27% more compliant than the density design.</p>
 </section>
-<section id="how-the-representations-relate" class="level2" data-number="24.3">
-<h2 data-number="24.3" class="anchored" data-anchor-id="how-the-representations-relate"><span class="header-section-number">24.3</span> How the representations relate</h2>
+<section id="how-the-representations-relate" class="level2" data-number="25.3">
+<h2 data-number="25.3" class="anchored" data-anchor-id="how-the-representations-relate"><span class="header-section-number">25.3</span> How the representations relate</h2>
 <p><strong>Feature mapping is an explicit level-set method.</strong> A component’s TDF is a level-set function whose shape is fixed by a handful of parameters, and the union of the components is a level-set function of the whole structure. The level-set method lets the function take any shape and moves it with a velocity field; feature mapping restricts it to the shapes its primitives can form and moves the parameters with an optimizer. Both convert the function to element densities with a smoothed step, and both get their sensitivities only from a band around the boundary (<a href="./12c-nodal-map.html">Level-Set Method: Nodal Parameterization</a> treats the level-set version).</p>
 <p><strong>The density method is feature mapping with one feature per element.</strong> An element density is a feature that is a single square with an amount of material, and the density filter blends neighboring features. Feature mapping goes the other way and uses a few large features with geometric meaning.</p>
-<p><strong>What the number of variables buys.</strong> With fewer variables the design space is smaller: the optimizer is cheaper per iteration, the result is an explicit geometry (bars with end points and widths, ready for CAD), and minimum and maximum member sizes are simple bounds on <span class="math inline">\(t_1, t_2\)</span> or <span class="math inline">\(r\)</span>. The price is design freedom and robustness to the start design: the capsule design above is limited by its three features, and the voids of <a href="feature-mapping-mmc.html#fig-mmv-run" class="quarto-xref">Figure&nbsp;<span>23.3</span></a> found a worse layout than the components from a different start.</p>
+<p><strong>What the number of variables buys.</strong> With fewer variables the design space is smaller: the optimizer is cheaper per iteration, the result is an explicit geometry (bars with end points and widths, ready for CAD), and minimum and maximum member sizes are simple bounds on <span class="math inline">\(t_1, t_2\)</span> or <span class="math inline">\(r\)</span>. The price is design freedom and robustness to the start design: the capsule design above is limited by its three features, and the voids of <a href="feature-mapping-mmc.html#fig-mmv-run" class="quarto-xref">Figure&nbsp;<span>24.3</span></a> found a worse layout than the components from a different start.</p>
 </section>
-<section id="truss-problems" class="level2" data-number="24.4">
-<h2 data-number="24.4" class="anchored" data-anchor-id="truss-problems"><span class="header-section-number">24.4</span> Truss problems</h2>
+<section id="truss-problems" class="level2" data-number="25.4">
+<h2 data-number="25.4" class="anchored" data-anchor-id="truss-problems"><span class="header-section-number">25.4</span> Truss problems</h2>
 <p>Everything above concerns continuum problems, where the design lives on a mesh of the design domain. For a truss problem (<code>TrussProblem</code>, <a href="./10-truss.html">Truss Optimization</a>) the design representation is the vector of member cross-sectional areas of a <strong>ground structure</strong>, a dense set of candidate bars between fixed nodes <span class="citation" data-cites="DornGomoryGreenberg1964">(<a href="references.html#ref-DornGomoryGreenberg1964" role="doc-biblioref">Dorn et al. 1964</a>)</span>: one variable per bar, scaled to <span class="math inline">\([0,1]\)</span> and passed to the solver like element densities, so <code>ComplianceFun</code>, <code>VolumeFun</code>, <code>TrussStressFun</code> and the optimizers apply unchanged. A bar whose area reaches the floor is removed, which is the truss counterpart of a void element. Level sets and feature maps have no meaning on a ground structure: there is no domain to place a boundary or a component in.</p>
 <p>The truss literature uses a few other representations:</p>
 <ul>
@@ -722,8 +728,8 @@ Figure&nbsp;24.2: The same cantilever optimized with four representations (compu
 <li><strong>Geometry optimization.</strong> The node positions become design variables together with the areas, so that bars can change length and direction and the number of nodes and bars of the final layout drops <span class="citation" data-cites="Achtziger2007 HeGilbert2015">(<a href="references.html#ref-Achtziger2007" role="doc-biblioref">Achtziger 2007</a>; <a href="references.html#ref-HeGilbert2015" role="doc-biblioref">He and Gilbert 2015</a>)</span>. This is the truss counterpart of feature mapping: a few geometric parameters per member instead of a fixed candidate set. TopOpt.jl does not implement it yet (<a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues/443">#443</a>).</li>
 </ul>
 </section>
-<section id="representations-not-yet-in-topopt.jl" class="level2" data-number="24.5">
-<h2 data-number="24.5" class="anchored" data-anchor-id="representations-not-yet-in-topopt.jl"><span class="header-section-number">24.5</span> Representations not yet in TopOpt.jl</h2>
+<section id="representations-not-yet-in-topopt.jl" class="level2" data-number="25.5">
+<h2 data-number="25.5" class="anchored" data-anchor-id="representations-not-yet-in-topopt.jl"><span class="header-section-number">25.5</span> Representations not yet in TopOpt.jl</h2>
 <p>B-spline densities <span class="citation" data-cites="Qian2013">(<a href="references.html#ref-Qian2013" role="doc-biblioref">Qian 2013</a>)</span>, where the coefficients of a spline field are the variables and the knot spacing acts as a filter radius, are implemented as <code>BSplineDensityMap</code>; they are discussed with the filters in <a href="./03-filters.html#sec-bspline-filters">B-spline spaces as built-in filters</a>.</p>
 <p>The literature uses several more representations, all of which map to element densities and would fit the same interface. They are tracked as issues:</p>
 <ul>
@@ -734,8 +740,8 @@ Figure&nbsp;24.2: The same cantilever optimized with four representations (compu
 <li><strong>Truss geometry optimization and adaptive ground structures</strong>, above (<a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues/443">#443</a>).</li>
 </ul>
 </section>
-<section id="choosing-a-representation" class="level2" data-number="24.6">
-<h2 data-number="24.6" class="anchored" data-anchor-id="choosing-a-representation"><span class="header-section-number">24.6</span> Choosing a representation</h2>
+<section id="choosing-a-representation" class="level2" data-number="25.6">
+<h2 data-number="25.6" class="anchored" data-anchor-id="choosing-a-representation"><span class="header-section-number">25.6</span> Choosing a representation</h2>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 25%">
@@ -817,8 +823,8 @@ Figure&nbsp;24.2: The same cantilever optimized with four representations (compu
 </div>
 </div>
 </section>
-<section id="exercises" class="level2" data-number="24.7">
-<h2 data-number="24.7" class="anchored" data-anchor-id="exercises"><span class="header-section-number">24.7</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="25.7">
+<h2 data-number="25.7" class="anchored" data-anchor-id="exercises"><span class="header-section-number">25.7</span> Exercises</h2>
 <ol type="1">
 <li><strong>Fair comparison.</strong> Why would comparing the SIMP compliance (with the penalized stiffness) and the MMC compliance (with the linear law) directly be misleading? Which of the two would look better?</li>
 <li><strong>More capsules.</strong> Rerun the capsule design of <code>compare.jl</code> with five capsules (add two inner diagonals to the start design). Does the compliance approach the MMC value?</li>
@@ -839,7 +845,7 @@ Figure&nbsp;24.2: The same cantilever optimized with four representations (compu
 <ol type="1">
 <li>The SIMP penalty makes gray material weaker than its density, so the SIMP objective overestimates the compliance of a design with gray elements; the MMC objective underestimates it slightly, because its transition band counts as partly solid. Thresholding removes both effects.</li>
 <li>Two inner capsules can form crossing braces if the start design places them near the brace positions of the other designs; compare your result with the MMC compliance 77.7 and check the final capsule positions.</li>
-<li>Compare the final layout with <a href="#fig-representation-compare" class="quarto-xref">Figure&nbsp;<span>24.2</span></a>: the two outer chords carry most of the bending moment, so check which inner members are still present and how the compliance changes.</li>
+<li>Compare the final layout with <a href="#fig-representation-compare" class="quarto-xref">Figure&nbsp;<span>25.2</span></a>: the two outer chords carry most of the bending moment, so check which inner members are still present and how the compliance changes.</li>
 </ol>
 </div>
 </div>
@@ -2609,12 +2615,12 @@ Zhang, Weisheng, Jishun Chen, Xuefeng Zhu, et al. 2017. <span>“Explicit Three 
 <nav class="page-navigation">
   <div class="nav-page nav-page-previous">
       <a href="./feature-mapping-mmc.html" class="pagination-link" aria-label="Feature Mapping: Moving Morphable Components and Voids">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span>
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
       <a href="./07-stress.html" class="pagination-link" aria-label="Stress Constraints">
-        <span class="nav-page-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span> <i class="bi bi-arrow-right-short"></i>
+        <span class="nav-page-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

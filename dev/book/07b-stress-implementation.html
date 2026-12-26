@@ -8,7 +8,7 @@
 
 <meta name="description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 
-<title>26&nbsp; Stress Sensitivities and Implementation – Topology Optimization with TopOpt.jl</title>
+<title>27&nbsp; Stress Sensitivities and Implementation – Topology Optimization with TopOpt.jl</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -103,7 +103,7 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-847a3a158921879617e88753e9c54843.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -192,13 +192,13 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="styles.css">
-<meta property="og:title" content="26&nbsp; Stress Sensitivities and Implementation – Topology Optimization with TopOpt.jl">
+<meta property="og:title" content="27&nbsp; Stress Sensitivities and Implementation – Topology Optimization with TopOpt.jl">
 <meta property="og:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta property="og:image" content="https://topopt.dev/stable/book/preview.png">
 <meta property="og:site_name" content="Topology Optimization with TopOpt.jl">
 <meta property="og:image:height" content="630">
 <meta property="og:image:width" content="1200">
-<meta name="twitter:title" content="26&nbsp; Stress Sensitivities and Implementation – Topology Optimization with TopOpt.jl">
+<meta name="twitter:title" content="27&nbsp; Stress Sensitivities and Implementation – Topology Optimization with TopOpt.jl">
 <meta name="twitter:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta name="twitter:image" content="https://topopt.dev/stable/book/preview.png">
 <meta name="twitter:image-height" content="630">
@@ -256,7 +256,7 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./07-stress.html">Extensions and Applications</a></li><li class="breadcrumb-item"><a href="./07b-stress-implementation.html"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./07-stress.html">Extensions and Applications</a></li><li class="breadcrumb-item"><a href="./07b-stress-implementation.html"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></a></li></ol></nav>
         <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -307,6 +307,12 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-dynamics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Time-Dependent Problems</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -321,19 +327,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./02-material.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
   </div>
 </li>
       </ul>
@@ -350,55 +356,55 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./ad.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Automatic Differentiation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Automatic Differentiation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
   </div>
 </li>
       </ul>
@@ -415,31 +421,31 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
   </div>
 </li>
       </ul>
@@ -456,19 +462,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-mmc.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-compare.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
   </div>
 </li>
       </ul>
@@ -485,61 +491,61 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./07b-stress-implementation.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./nonlinear-mechanics.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</span></span></a>
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./manufacturability.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Manufacturability Constraints, Symmetry, and Design Diagnostics</span></span></a>
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Manufacturability Constraints, Symmetry, and Design Diagnostics</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./eigenfrequency.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Eigenfrequency Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Eigenfrequency Optimization</span></span></a>
   </div>
 </li>
       </ul>
@@ -556,37 +562,37 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+ <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./history.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Homogenization and the Evolution of Topology Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Homogenization and the Evolution of Topology Optimization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./notation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./glossary.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+ <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./references.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">References</span></span></a>
+ <span class="menu-text"><span class="chapter-number">41</span>&nbsp; <span class="chapter-title">References</span></span></a>
   </div>
 </li>
       </ul>
@@ -601,21 +607,21 @@ window.Quarto = {
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#p-norm-stress-sensitivity" id="toc-p-norm-stress-sensitivity" class="nav-link active" data-scroll-target="#p-norm-stress-sensitivity"><span class="header-section-number">26.1</span> p-norm stress sensitivity</a>
+  <li><a href="#p-norm-stress-sensitivity" id="toc-p-norm-stress-sensitivity" class="nav-link active" data-scroll-target="#p-norm-stress-sensitivity"><span class="header-section-number">27.1</span> p-norm stress sensitivity</a>
   <ul class="collapse">
-  <li><a href="#the-response" id="toc-the-response" class="nav-link" data-scroll-target="#the-response"><span class="header-section-number">26.1.1</span> The response</a></li>
-  <li><a href="#explicit-density-derivative" id="toc-explicit-density-derivative" class="nav-link" data-scroll-target="#explicit-density-derivative"><span class="header-section-number">26.1.2</span> Explicit density derivative</a></li>
-  <li><a href="#stress-derivative" id="toc-stress-derivative" class="nav-link" data-scroll-target="#stress-derivative"><span class="header-section-number">26.1.3</span> Stress derivative</a></li>
-  <li><a href="#adjoint-and-total-sensitivity" id="toc-adjoint-and-total-sensitivity" class="nav-link" data-scroll-target="#adjoint-and-total-sensitivity"><span class="header-section-number">26.1.4</span> Adjoint and total sensitivity</a></li>
-  <li><a href="#worked-example-two-parallel-bars" id="toc-worked-example-two-parallel-bars" class="nav-link" data-scroll-target="#worked-example-two-parallel-bars"><span class="header-section-number">26.1.5</span> Worked example: two parallel bars</a></li>
-  <li><a href="#continuum-form" id="toc-continuum-form" class="nav-link" data-scroll-target="#continuum-form"><span class="header-section-number">26.1.6</span> Continuum form</a></li>
-  <li><a href="#truss-stress" id="toc-truss-stress" class="nav-link" data-scroll-target="#truss-stress"><span class="header-section-number">26.1.7</span> Truss stress</a></li>
+  <li><a href="#the-response" id="toc-the-response" class="nav-link" data-scroll-target="#the-response"><span class="header-section-number">27.1.1</span> The response</a></li>
+  <li><a href="#explicit-density-derivative" id="toc-explicit-density-derivative" class="nav-link" data-scroll-target="#explicit-density-derivative"><span class="header-section-number">27.1.2</span> Explicit density derivative</a></li>
+  <li><a href="#stress-derivative" id="toc-stress-derivative" class="nav-link" data-scroll-target="#stress-derivative"><span class="header-section-number">27.1.3</span> Stress derivative</a></li>
+  <li><a href="#adjoint-and-total-sensitivity" id="toc-adjoint-and-total-sensitivity" class="nav-link" data-scroll-target="#adjoint-and-total-sensitivity"><span class="header-section-number">27.1.4</span> Adjoint and total sensitivity</a></li>
+  <li><a href="#worked-example-two-parallel-bars" id="toc-worked-example-two-parallel-bars" class="nav-link" data-scroll-target="#worked-example-two-parallel-bars"><span class="header-section-number">27.1.5</span> Worked example: two parallel bars</a></li>
+  <li><a href="#continuum-form" id="toc-continuum-form" class="nav-link" data-scroll-target="#continuum-form"><span class="header-section-number">27.1.6</span> Continuum form</a></li>
+  <li><a href="#truss-stress" id="toc-truss-stress" class="nav-link" data-scroll-target="#truss-stress"><span class="header-section-number">27.1.7</span> Truss stress</a></li>
   </ul></li>
-  <li><a href="#stress-limits-load-singularities-and-calibration" id="toc-stress-limits-load-singularities-and-calibration" class="nav-link" data-scroll-target="#stress-limits-load-singularities-and-calibration"><span class="header-section-number">26.2</span> Stress limits, load singularities, and calibration</a></li>
-  <li><a href="#in-topopt.jl" id="toc-in-topopt.jl" class="nav-link" data-scroll-target="#in-topopt.jl"><span class="header-section-number">26.3</span> In TopOpt.jl</a></li>
-  <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading"><span class="header-section-number">26.4</span> Further reading</a></li>
-  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">26.5</span> Notation</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">26.6</span> Exercises</a></li>
+  <li><a href="#stress-limits-load-singularities-and-calibration" id="toc-stress-limits-load-singularities-and-calibration" class="nav-link" data-scroll-target="#stress-limits-load-singularities-and-calibration"><span class="header-section-number">27.2</span> Stress limits, load singularities, and calibration</a></li>
+  <li><a href="#in-topopt.jl" id="toc-in-topopt.jl" class="nav-link" data-scroll-target="#in-topopt.jl"><span class="header-section-number">27.3</span> In TopOpt.jl</a></li>
+  <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading"><span class="header-section-number">27.4</span> Further reading</a></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">27.5</span> Notation</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">27.6</span> Exercises</a></li>
   <li><a href="#software-versions" id="toc-software-versions" class="nav-link" data-scroll-target="#software-versions">Software versions</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/07b-stress-implementation.qmd" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></nav>
@@ -623,9 +629,9 @@ window.Quarto = {
 <!-- main -->
 <main class="content" id="quarto-document-content">
 
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./07-stress.html">Extensions and Applications</a></li><li class="breadcrumb-item"><a href="./07b-stress-implementation.html"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></a></li></ol></nav>
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./07-stress.html">Extensions and Applications</a></li><li class="breadcrumb-item"><a href="./07b-stress-implementation.html"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></h1>
+<h1 class="title"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></h1>
 </div>
 
 
@@ -670,10 +676,10 @@ window.Quarto = {
 <li>the p-norm <span class="math inline">\(\|s\|_p=(\sum_e s_e^p)^{1/p}\)</span> approaches the maximum as <span class="math inline">\(p\)</span> grows (<a href="./07-stress.html#sec-stress-aggregation">Global aggregation</a>).</li>
 </ul>
 <p>The adjoint method itself is derived in <a href="./04-sensitivities.html">Sensitivities</a>, and <a href="./ad.html">Automatic Differentiation</a> explains why it is the same thing as a reverse pass through the linear solve.</p>
-<section id="p-norm-stress-sensitivity" class="level2" data-number="26.1">
-<h2 data-number="26.1" class="anchored" data-anchor-id="p-norm-stress-sensitivity"><span class="header-section-number">26.1</span> p-norm stress sensitivity</h2>
-<section id="the-response" class="level3" data-number="26.1.1">
-<h3 data-number="26.1.1" class="anchored" data-anchor-id="the-response"><span class="header-section-number">26.1.1</span> The response</h3>
+<section id="p-norm-stress-sensitivity" class="level2" data-number="27.1">
+<h2 data-number="27.1" class="anchored" data-anchor-id="p-norm-stress-sensitivity"><span class="header-section-number">27.1</span> p-norm stress sensitivity</h2>
+<section id="the-response" class="level3" data-number="27.1.1">
+<h3 data-number="27.1.1" class="anchored" data-anchor-id="the-response"><span class="header-section-number">27.1.1</span> The response</h3>
 <p><code>StressPNormFun</code> computes a weighted p-norm of the element von Mises stresses. For a p-norm exponent <span class="math inline">\(p&gt;0\)</span> (keyword <code>p</code>, default 6), a density weight exponent <span class="math inline">\(q_w\ge0\)</span> (keyword <code>weight_exponent</code>, default 1) and a density cutoff <span class="math inline">\(\rho_{\mathrm{thr}}\ge0\)</span> (keyword <code>area_threshold</code>, default 0), it evaluates</p>
 <p><span class="math display">\[
 S(\rho,u) = \sum_{e\in\mathcal A_\sigma} \bigl(\rho_e^{q_w}\,s_e(u)\bigr)^p,
@@ -710,20 +716,20 @@ J_\sigma(\rho,u)=S^{1/p},
 </tr>
 </tbody>
 </table>
-<p>With <span class="math inline">\(q_w=1\)</span> the weighting is linear in density. <span class="math inline">\(J_\sigma\)</span> depends on the densities in two ways: directly through the weights <span class="math inline">\(\rho_e^{q_w}\)</span>, and indirectly through the displacement <span class="math inline">\(u(\rho)\)</span>, because a different design carries the load differently. The derivative has one term for each route (<a href="#fig-stress-gradient-paths" class="quarto-xref">Figure&nbsp;<span>26.1</span></a>).</p>
+<p>With <span class="math inline">\(q_w=1\)</span> the weighting is linear in density. <span class="math inline">\(J_\sigma\)</span> depends on the densities in two ways: directly through the weights <span class="math inline">\(\rho_e^{q_w}\)</span>, and indirectly through the displacement <span class="math inline">\(u(\rho)\)</span>, because a different design carries the load differently. The derivative has one term for each route (<a href="#fig-stress-gradient-paths" class="quarto-xref">Figure&nbsp;<span>27.1</span></a>).</p>
 <div id="fig-stress-gradient-paths" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-stress-gradient-paths-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/07-stress/stress_gradient_paths.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-stress-gradient-paths-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;26.1: The two routes from the densities to the p-norm stress <span class="math inline">\(J_\sigma\)</span>, and the two gradient terms they produce. Top route (blue): the densities set the stiffness, the solve gives <span class="math inline">\(u\)</span>, and <span class="math inline">\(u\)</span> gives the element stresses <span class="math inline">\(s_e\)</span>; differentiating back along it needs the adjoint solve <span class="math inline">\(K\lambda_\sigma=\partial J_\sigma/\partial u\)</span>. Bottom route (orange): the densities enter <span class="math inline">\(J_\sigma\)</span> directly through the weight <span class="math inline">\(\rho_e^{q_w}\)</span>, which is differentiated at fixed <span class="math inline">\(u\)</span>. The total sensitivity is the sum of the two terms.
+Figure&nbsp;27.1: The two routes from the densities to the p-norm stress <span class="math inline">\(J_\sigma\)</span>, and the two gradient terms they produce. Top route (blue): the densities set the stiffness, the solve gives <span class="math inline">\(u\)</span>, and <span class="math inline">\(u\)</span> gives the element stresses <span class="math inline">\(s_e\)</span>; differentiating back along it needs the adjoint solve <span class="math inline">\(K\lambda_\sigma=\partial J_\sigma/\partial u\)</span>. Bottom route (orange): the densities enter <span class="math inline">\(J_\sigma\)</span> directly through the weight <span class="math inline">\(\rho_e^{q_w}\)</span>, which is differentiated at fixed <span class="math inline">\(u\)</span>. The total sensitivity is the sum of the two terms.
 </figcaption>
 </figure>
 </div>
 </section>
-<section id="explicit-density-derivative" class="level3" data-number="26.1.2">
-<h3 data-number="26.1.2" class="anchored" data-anchor-id="explicit-density-derivative"><span class="header-section-number">26.1.2</span> Explicit density derivative</h3>
+<section id="explicit-density-derivative" class="level3" data-number="27.1.2">
+<h3 data-number="27.1.2" class="anchored" data-anchor-id="explicit-density-derivative"><span class="header-section-number">27.1.2</span> Explicit density derivative</h3>
 <p>At fixed displacement <span class="math inline">\(u\)</span>, only the weight <span class="math inline">\(\rho_e^{q_w}\)</span> depends on <span class="math inline">\(\rho_e\)</span>. By the chain rule through <span class="math inline">\(J_\sigma=S^{1/p}\)</span>, then through the one term of <span class="math inline">\(S\)</span> that contains <span class="math inline">\(\rho_e\)</span>, then through <span class="math inline">\(\rho_e^{q_w}\)</span>,</p>
 <p><span class="math display">\[
 \frac{\partial J_\sigma}{\partial\rho_e}\Big|_u
@@ -734,8 +740,8 @@ Figure&nbsp;26.1: The two routes from the densities to the p-norm stress <span c
 \]</span></p>
 <p>where the last step uses <span class="math inline">\(S^{1/p-1}=J_\sigma^{1-p}\)</span>. For <span class="math inline">\(q_w=1\)</span> this reduces to <span class="math inline">\(J_\sigma^{1-p}\rho_e^{p-1}s_e^p\)</span>. The implementation guards the cases <span class="math inline">\(\rho_e=0\)</span> and <span class="math inline">\(S=0\)</span> to avoid <span class="math inline">\(0/0\)</span>, and elements outside <span class="math inline">\(\mathcal A_\sigma\)</span> contribute nothing.</p>
 </section>
-<section id="stress-derivative" class="level3" data-number="26.1.3">
-<h3 data-number="26.1.3" class="anchored" data-anchor-id="stress-derivative"><span class="header-section-number">26.1.3</span> Stress derivative</h3>
+<section id="stress-derivative" class="level3" data-number="27.1.3">
+<h3 data-number="27.1.3" class="anchored" data-anchor-id="stress-derivative"><span class="header-section-number">27.1.3</span> Stress derivative</h3>
 <p>The second route needs <span class="math inline">\(\partial J_\sigma/\partial u\)</span>. The same chain rule, now through <span class="math inline">\(s_e\)</span> instead of <span class="math inline">\(\rho_e\)</span>, gives for each active element</p>
 <p><span class="math display">\[
 \frac{\partial J_\sigma}{\partial s_e}
@@ -759,8 +765,8 @@ Figure&nbsp;26.1: The two routes from the densities to the p-norm stress <span c
 \]</span></p>
 <p>Three cases differ only in the Voigt vector and <span class="math inline">\(V_{\mathrm{vm}}\)</span>. In 2D plane stress the <span class="math inline">\(3\times3\)</span> <span class="math inline">\(V_{\mathrm{vm}}\)</span> of the previous chapter acts on <span class="math inline">\((\sigma_{xx},\sigma_{yy},\sigma_{xy})\)</span>. In 2D plane strain the out-of-plane stress <span class="math inline">\(\sigma_{zz}=\nu(\sigma_{xx}+\sigma_{yy})\)</span> enters the 3D von Mises formula, so its dependence on the in-plane strains must be included (the matrix <span class="math inline">\(V_{\mathrm{vm}}^{\mathrm{pe}}\)</span> of the previous chapter). In 3D the six-component Voigt form is used with the engineering-shear convention of the constitutive matrix (shear strain stored as <span class="math inline">\(2\varepsilon_{xy}\)</span>; see the <a href="./primer.html">Mathematical Background</a>).</p>
 </section>
-<section id="adjoint-and-total-sensitivity" class="level3" data-number="26.1.4">
-<h3 data-number="26.1.4" class="anchored" data-anchor-id="adjoint-and-total-sensitivity"><span class="header-section-number">26.1.4</span> Adjoint and total sensitivity</h3>
+<section id="adjoint-and-total-sensitivity" class="level3" data-number="27.1.4">
+<h3 data-number="27.1.4" class="anchored" data-anchor-id="adjoint-and-total-sensitivity"><span class="header-section-number">27.1.4</span> Adjoint and total sensitivity</h3>
 <p>The displacement depends on the design through <span class="math inline">\(K(\rho)u=f\)</span>. Differentiating it gives <span class="math inline">\(\partial u/\partial\rho_e=-K^{-1}(\partial K/\partial\rho_e)u\)</span>, so the second route contributes <span class="math inline">\((\partial J_\sigma/\partial u)^{\mathsf T}\partial u/\partial\rho_e
 =-\lambda_\sigma^{\mathsf T}(\partial K/\partial\rho_e)u\)</span>, where the <strong>stress adjoint</strong> <span class="math inline">\(\lambda_\sigma\)</span> solves</p>
 <p><span class="math display">\[
@@ -778,8 +784,8 @@ K\lambda_\sigma = \frac{\partial J_\sigma}{\partial u}
 \]</span></p>
 <p>Here <span class="math inline">\(u_e\)</span> and <span class="math inline">\(\lambda_{\sigma,e}\)</span> are the element blocks of <span class="math inline">\(u\)</span> and <span class="math inline">\(\lambda_\sigma\)</span>. The formula follows <span class="citation" data-cites="DuysinxSigmund1998">Duysinx and Sigmund (<a href="references.html#ref-DuysinxSigmund1998" role="doc-biblioref">1998</a>)</span>, <span class="citation" data-cites="Le2010">Le et al. (<a href="references.html#ref-Le2010" role="doc-biblioref">2010</a>)</span> and <span class="citation" data-cites="Holmberg2013">Holmberg et al. (<a href="references.html#ref-Holmberg2013" role="doc-biblioref">2013</a>)</span>.</p>
 </section>
-<section id="worked-example-two-parallel-bars" class="level3" data-number="26.1.5">
-<h3 data-number="26.1.5" class="anchored" data-anchor-id="worked-example-two-parallel-bars"><span class="header-section-number">26.1.5</span> Worked example: two parallel bars</h3>
+<section id="worked-example-two-parallel-bars" class="level3" data-number="27.1.5">
+<h3 data-number="27.1.5" class="anchored" data-anchor-id="worked-example-two-parallel-bars"><span class="header-section-number">27.1.5</span> Worked example: two parallel bars</h3>
 <p>Two bars of unit length and unit Young’s modulus hang side by side and carry a unit load <span class="math inline">\(F=1\)</span> together (they share the same end displacement <span class="math inline">\(u\)</span>). Bar <span class="math inline">\(e\)</span> has area <span class="math inline">\(\rho_e\)</span> and a linear stiffness interpolation, <span class="math inline">\(g(\rho)=\rho\)</span>, so <span class="math inline">\(K_e^0=1\)</span> and <span class="math inline">\(K=\rho_1+\rho_2\)</span>. Take <span class="math inline">\(\rho=(0.6,\,0.2)\)</span>, <span class="math inline">\(p=2\)</span> and <span class="math inline">\(q_w=1\)</span>.</p>
 <ol type="1">
 <li><strong>Forward pass.</strong> <span class="math inline">\(u=F/K=1/0.8=1.25\)</span>. Both bars stretch by <span class="math inline">\(u\)</span>, so both have microscopic stress <span class="math inline">\(s_1=s_2=u=1.25\)</span>: stress does not depend on the area. The weighted stresses are <span class="math inline">\(\rho_es_e=(0.75,\,0.25)\)</span>, which are the bar forces, and <span class="math inline">\(J_\sigma=\sqrt{0.75^2+0.25^2}=\sqrt{0.625}=0.7906\)</span>.</li>
@@ -799,7 +805,7 @@ K\lambda_\sigma = \frac{\partial J_\sigma}{\partial u}
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p><a href="#fig-stress-sensitivity-fields" class="quarto-xref">Figure&nbsp;<span>26.2</span></a> shows the two terms as element fields on a real L-bracket design. Before looking, predict the sign of each term, and whether each is concentrated near the stress peak at the inner corner or spread over the structure.</p>
+<p><a href="#fig-stress-sensitivity-fields" class="quarto-xref">Figure&nbsp;<span>27.2</span></a> shows the two terms as element fields on a real L-bracket design. Before looking, predict the sign of each term, and whether each is concentrated near the stress peak at the inner corner or spread over the structure.</p>
 </div>
 </div>
 <div id="fig-stress-sensitivity-fields" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -808,13 +814,13 @@ K\lambda_\sigma = \frac{\partial J_\sigma}{\partial u}
 <img src="figures/07-stress/stress_sensitivity_fields.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-stress-sensitivity-fields-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;26.2: The two parts of the p-norm stress gradient as element fields on the TopOpt.jl stress design of <a href="#fig-stress-lbracket-julia" class="quarto-xref">Figure&nbsp;<span>26.5</span></a> (computed with a NumPy plane-strain Q4 model of the 50 × 50 L-bracket; the total agrees with finite differences to four digits). <span class="math inline">\(J\)</span> is the p-mean (<span class="math inline">\(p=8\)</span>) of the relaxed stress <span class="math inline">\(\rho^q\sigma_{\mathrm{vm}}\)</span> with <span class="math inline">\(q=0.5\)</span>. Left: the explicit term is positive (raising <span class="math inline">\(\rho_e\)</span> raises the weight <span class="math inline">\(\rho_e^q\)</span>) and is concentrated on the few most stressed elements near the inner corner. Middle: the adjoint term is negative and spread over the whole load path: adding material anywhere along the load path stiffens the structure and lowers the peak stress. Right: the sum, dominated by the long-range adjoint term except at the corner, where the two compete. Colours are clipped at the 99th percentile of <span class="math inline">\(|dJ/d\rho|\)</span>.
+Figure&nbsp;27.2: The two parts of the p-norm stress gradient as element fields on the TopOpt.jl stress design of <a href="#fig-stress-lbracket-julia" class="quarto-xref">Figure&nbsp;<span>27.5</span></a> (computed with a NumPy plane-strain Q4 model of the 50 × 50 L-bracket; the total agrees with finite differences to four digits). <span class="math inline">\(J\)</span> is the p-mean (<span class="math inline">\(p=8\)</span>) of the relaxed stress <span class="math inline">\(\rho^q\sigma_{\mathrm{vm}}\)</span> with <span class="math inline">\(q=0.5\)</span>. Left: the explicit term is positive (raising <span class="math inline">\(\rho_e\)</span> raises the weight <span class="math inline">\(\rho_e^q\)</span>) and is concentrated on the few most stressed elements near the inner corner. Middle: the adjoint term is negative and spread over the whole load path: adding material anywhere along the load path stiffens the structure and lowers the peak stress. Right: the sum, dominated by the long-range adjoint term except at the corner, where the two compete. Colours are clipped at the 99th percentile of <span class="math inline">\(|dJ/d\rho|\)</span>.
 </figcaption>
 </figure>
 </div>
 </section>
-<section id="continuum-form" class="level3" data-number="26.1.6">
-<h3 data-number="26.1.6" class="anchored" data-anchor-id="continuum-form"><span class="header-section-number">26.1.6</span> Continuum form</h3>
+<section id="continuum-form" class="level3" data-number="27.1.6">
+<h3 data-number="27.1.6" class="anchored" data-anchor-id="continuum-form"><span class="header-section-number">27.1.6</span> Continuum form</h3>
 <p>In pointwise continuum form, for a density field <span class="math inline">\(\rho(x)\)</span> and stress magnitude <span class="math inline">\(s(x)\)</span> at position <span class="math inline">\(x\)</span>, the functional derivative <span class="math inline">\(\delta J_\sigma/\delta\rho(x)\)</span> (the continuum analogue of <span class="math inline">\(\partial J_\sigma/\partial\rho_e\)</span> per unit volume) is</p>
 <p><span class="math display">\[
 \frac{\delta J_\sigma}{\delta\rho(x)}
@@ -828,8 +834,8 @@ q_w\,J_\sigma^{1-p}\rho^{q_wp-1}s^p
 \]</span></p>
 <p>with the adjoint vector read as an adjoint displacement field. <code>StressPNormFun</code> computes the discrete version with the element stress maps of <code>StressTensorFun</code> and the displacement adjoint of <code>DisplacementFun</code>; it never differentiates through the linear solver itself (<a href="./ad.html">Automatic Differentiation</a> explains why). The Gauss-point level-set stress analyses use the same two-term structure but evaluate stress and sensitivity at Gauss points rather than as element averages; see <a href="./12-levelset.html">The Level-Set Method</a>.</p>
 </section>
-<section id="truss-stress" class="level3" data-number="26.1.7">
-<h3 data-number="26.1.7" class="anchored" data-anchor-id="truss-stress"><span class="header-section-number">26.1.7</span> Truss stress</h3>
+<section id="truss-stress" class="level3" data-number="27.1.7">
+<h3 data-number="27.1.7" class="anchored" data-anchor-id="truss-stress"><span class="header-section-number">27.1.7</span> Truss stress</h3>
 <p>For a truss member <span class="math inline">\(e\)</span> (a straight bar that carries only axial force) of length <span class="math inline">\(L_e\)</span>, Young’s modulus <span class="math inline">\(E\)</span>, cross-sectional area <span class="math inline">\(A_e\)</span>, and unit direction <span class="math inline">\(t_e\)</span> from node <span class="math inline">\(i\)</span> to node <span class="math inline">\(j\)</span>, the axial stress is the modulus times the axial strain:</p>
 <p><span class="math display">\[
 \sigma_e = E\,\frac{(u_j-u_i)\cdot t_e}{L_e},
@@ -844,8 +850,8 @@ q_w\,J_\sigma^{1-p}\rho^{q_wp-1}s^p
 <p>The stress depends on the design only through the displacement, so <code>TrussStressFun</code> supplies the adjoint rule for that dependence. <code>epsilon_relaxed(abs.(σ), x, σlim, ε)</code> then applies the ε-relaxed local constraint of the previous chapter to the magnitude <code>abs.(σ)</code>, so tension and compression are bounded symmetrically; <code>x</code> is the vector of normalized member areas. The <a href="../tutorials/truss_stress.html">truss stress tutorial</a> shows that the stress-constrained design is lighter than the compliance-only design and has its active members near the stress limit, while a thin member can still exceed the nominal limit by the ε-relaxation slack. Truss optimization in general is the subject of <a href="./10-truss.html">Truss Optimization</a>.</p>
 </section>
 </section>
-<section id="stress-limits-load-singularities-and-calibration" class="level2" data-number="26.2">
-<h2 data-number="26.2" class="anchored" data-anchor-id="stress-limits-load-singularities-and-calibration"><span class="header-section-number">26.2</span> Stress limits, load singularities, and calibration</h2>
+<section id="stress-limits-load-singularities-and-calibration" class="level2" data-number="27.2">
+<h2 data-number="27.2" class="anchored" data-anchor-id="stress-limits-load-singularities-and-calibration"><span class="header-section-number">27.2</span> Stress limits, load singularities, and calibration</h2>
 <p>In an application, the stress limit <span class="math inline">\(\sigma_{\lim}\)</span> is the material’s allowable stress (for example its yield stress divided by a safety factor). In the benchmark tutorials the load magnitude is arbitrary, so the limit is set relative to the peak stress of the all-solid design (every element at full density): feasible at the all-solid design, and active at the optimized design. A good workflow is:</p>
 <ol type="1">
 <li>Evaluate the stress field of the all-solid design on the chosen mesh.</li>
@@ -868,7 +874,7 @@ q_w\,J_\sigma^{1-p}\rho^{q_wp-1}s^p
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p><a href="#fig-stress-corner-convergence" class="quarto-xref">Figure&nbsp;<span>26.3</span></a> refines a solid L-bracket from 20 to 320 elements per side. Does the peak von Mises stress settle? What about the peak measured away from the corner, the load and the clamp?</p>
+<p><a href="#fig-stress-corner-convergence" class="quarto-xref">Figure&nbsp;<span>27.3</span></a> refines a solid L-bracket from 20 to 320 elements per side. Does the peak von Mises stress settle? What about the peak measured away from the corner, the load and the clamp?</p>
 </div>
 </div>
 <div id="fig-stress-corner-convergence" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -877,18 +883,18 @@ q_w\,J_\sigma^{1-p}\rho^{q_wp-1}s^p
 <img src="figures/07-stress/stress_corner_convergence.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-stress-corner-convergence-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;26.3: Mesh dependence of the peak stress on a solid L-bracket (computed with a NumPy plane-strain Q4 code, clamped at the top of the vertical arm, unit load spread over the end of the horizontal arm). Left: the von Mises field on the 80 × 80 mesh on a log scale; the stress concentrates at the re-entrant corner (circle). Right: the peak stress for 20, 40, 80, 160 and 320 elements per side. At the corner it grows from 19.7 to 68.0 with slope about 0.44 on the log-log plot, close to the exponent 0.455 of the Williams corner singularity: it never converges. The peak outside small disks around the corner, the load and the clamp ends converges to 17.8. A stress limit calibrated from the corner peak is a property of the mesh, not of the structure.
+Figure&nbsp;27.3: Mesh dependence of the peak stress on a solid L-bracket (computed with a NumPy plane-strain Q4 code, clamped at the top of the vertical arm, unit load spread over the end of the horizontal arm). Left: the von Mises field on the 80 × 80 mesh on a log scale; the stress concentrates at the re-entrant corner (circle). Right: the peak stress for 20, 40, 80, 160 and 320 elements per side. At the corner it grows from 19.7 to 68.0 with slope about 0.44 on the log-log plot, close to the exponent 0.455 of the Williams corner singularity: it never converges. The peak outside small disks around the corner, the load and the clamp ends converges to 17.8. A stress limit calibrated from the corner peak is a property of the mesh, not of the structure.
 </figcaption>
 </figure>
 </div>
-<p>So calibrate against a peak measured away from singular points, or fix the mesh before choosing the factor and report it with the result. <a href="#fig-stress-calibration" class="quarto-xref">Figure&nbsp;<span>26.4</span></a> runs the whole workflow.</p>
+<p>So calibrate against a peak measured away from singular points, or fix the mesh before choosing the factor and report it with the result. <a href="#fig-stress-calibration" class="quarto-xref">Figure&nbsp;<span>27.4</span></a> runs the whole workflow.</p>
 <div id="fig-stress-calibration" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Four panels: the solid L-bracket corner peak growing with the mesh, the stress limit set above the solid peak, the optimized design, and its microscopic stress exceeding the limit.">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-stress-calibration-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/07-stress/stress_calibration.png" class="img-fluid figure-img" alt="Four panels: the solid L-bracket corner peak growing with the mesh, the stress limit set above the solid peak, the optimized design, and its microscopic stress exceeding the limit.">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-stress-calibration-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;26.4: <strong>Calibrating and checking a stress limit (computed).</strong> Panel 1: the von Mises field of the solid L-bracket (NumPy Q4, unit size and load) on 20, 40, 80 and 160 elements per side; the corner peak grows 19.7 → 27.1 → 36.9 → 50.1, as in <a href="#fig-stress-corner-convergence" class="quarto-xref">Figure&nbsp;<span>26.3</span></a>. Panel 2: the TopOpt.jl run sets <span class="math inline">\(\sigma_{\lim}=1.75\times0.598=1.047\)</span> from the solid peak of its own 50 × 50 mesh. Panel 3: the p-norm design meets the relaxed constraint (peak <span class="math inline">\(0.96\,\sigma_{\lim}\)</span>). Panel 4: the microscopic stress on elements with <span class="math inline">\(\rho&gt;0.5\)</span> peaks at <span class="math inline">\(1.28\,\sigma_{\lim}\)</span>, while the compliance design at the same volume peaks at <span class="math inline">\(0.78\,\sigma_{\lim}\)</span>. A stress limit is only meaningful on a stated mesh, and the final design must be checked with the microscopic stress. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
+Figure&nbsp;27.4: <strong>Calibrating and checking a stress limit (computed).</strong> Panel 1: the von Mises field of the solid L-bracket (NumPy Q4, unit size and load) on 20, 40, 80 and 160 elements per side; the corner peak grows 19.7 → 27.1 → 36.9 → 50.1, as in <a href="#fig-stress-corner-convergence" class="quarto-xref">Figure&nbsp;<span>27.3</span></a>. Panel 2: the TopOpt.jl run sets <span class="math inline">\(\sigma_{\lim}=1.75\times0.598=1.047\)</span> from the solid peak of its own 50 × 50 mesh. Panel 3: the p-norm design meets the relaxed constraint (peak <span class="math inline">\(0.96\,\sigma_{\lim}\)</span>). Panel 4: the microscopic stress on elements with <span class="math inline">\(\rho&gt;0.5\)</span> peaks at <span class="math inline">\(1.28\,\sigma_{\lim}\)</span>, while the compliance design at the same volume peaks at <span class="math inline">\(0.78\,\sigma_{\lim}\)</span>. A stress limit is only meaningful on a stated mesh, and the final design must be checked with the microscopic stress. Use the player controls to pause or scrub; the loop holds the final frame before repeating.
 </figcaption>
 </figure>
 </div>
@@ -908,7 +914,7 @@ Figure&nbsp;26.4: <strong>Calibrating and checking a stress limit (computed).</s
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p><a href="#fig-stress-lbracket-julia" class="quarto-xref">Figure&nbsp;<span>26.5</span></a> repeats the first approach with TopOpt.jl on a 50 × 50 L-bracket and compares it with a compliance design of the same volume. Which of the two designs has the lower peak <em>microscopic</em> stress?</p>
+<p><a href="#fig-stress-lbracket-julia" class="quarto-xref">Figure&nbsp;<span>27.5</span></a> repeats the first approach with TopOpt.jl on a 50 × 50 L-bracket and compares it with a compliance design of the same volume. Which of the two designs has the lower peak <em>microscopic</em> stress?</p>
 </div>
 </div>
 <div id="fig-stress-lbracket-julia" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -917,14 +923,14 @@ Figure&nbsp;26.4: <strong>Calibrating and checking a stress limit (computed).</s
 <img src="figures/07-stress/stress_lbracket_julia.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-stress-lbracket-julia-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;26.5: A p-norm stress design checked in TopOpt.jl (computed with <code>manim/07-stress/lbracket_stress.jl</code>: <code>LBeam</code> 50 × 50, plane strain, SIMP exponent 3, density filter <span class="math inline">\(r_{\min}=2\)</span>, relaxation <span class="math inline">\(q=0.5\)</span>, normalized p-mean with <span class="math inline">\(p=8\)</span> and adaptive factor <span class="math inline">\(c\)</span>, four MMA chunks, <span class="math inline">\(\sigma_{\lim}=1.75\times\)</span> the solid peak <span class="math inline">\(=1.047\)</span>). Of the four chunk designs, the lightest one whose true relaxed peak is within the limit is shown (chunk 3, volume 0.449, relaxed peak <span class="math inline">\(0.96\,\sigma_{\lim}\)</span>); the compliance design is the volume-constrained compliance optimum at the same volume. Left two panels: microscopic von Mises stress over <span class="math inline">\(\sigma_{\lim}\)</span> on elements with <span class="math inline">\(\rho&gt;0.5\)</span>. The compliance design has a peak of <span class="math inline">\(0.78\,\sigma_{\lim}\)</span> and compliance 87.1; the stress design has compliance 285.3 and, although its relaxed peak meets the limit, a microscopic peak of <span class="math inline">\(1.28\,\sigma_{\lim}\)</span>. Right: the history of the true peak relaxed stress and of the normalized constraint; each update of <span class="math inline">\(c\)</span> between chunks changes the constraint, and the peak jumps. In this run the relaxed constraint was satisfied but the physical check failed, and the plain compliance design was the safer one: always evaluate the microscopic stress of the final design.
+Figure&nbsp;27.5: A p-norm stress design checked in TopOpt.jl (computed with <code>manim/07-stress/lbracket_stress.jl</code>: <code>LBeam</code> 50 × 50, plane strain, SIMP exponent 3, density filter <span class="math inline">\(r_{\min}=2\)</span>, relaxation <span class="math inline">\(q=0.5\)</span>, normalized p-mean with <span class="math inline">\(p=8\)</span> and adaptive factor <span class="math inline">\(c\)</span>, four MMA chunks, <span class="math inline">\(\sigma_{\lim}=1.75\times\)</span> the solid peak <span class="math inline">\(=1.047\)</span>). Of the four chunk designs, the lightest one whose true relaxed peak is within the limit is shown (chunk 3, volume 0.449, relaxed peak <span class="math inline">\(0.96\,\sigma_{\lim}\)</span>); the compliance design is the volume-constrained compliance optimum at the same volume. Left two panels: microscopic von Mises stress over <span class="math inline">\(\sigma_{\lim}\)</span> on elements with <span class="math inline">\(\rho&gt;0.5\)</span>. The compliance design has a peak of <span class="math inline">\(0.78\,\sigma_{\lim}\)</span> and compliance 87.1; the stress design has compliance 285.3 and, although its relaxed peak meets the limit, a microscopic peak of <span class="math inline">\(1.28\,\sigma_{\lim}\)</span>. Right: the history of the true peak relaxed stress and of the normalized constraint; each update of <span class="math inline">\(c\)</span> between chunks changes the constraint, and the peak jumps. In this run the relaxed constraint was satisfied but the physical check failed, and the plain compliance design was the safer one: always evaluate the microscopic stress of the final design.
 </figcaption>
 </figure>
 </div>
 <p>The tutorial also checks that the solid region is connected, with no floating pieces (islands). A stress-constrained design with a disconnected piece is not a usable structure even if its stress aggregate is low.</p>
 </section>
-<section id="in-topopt.jl" class="level2" data-number="26.3">
-<h2 data-number="26.3" class="anchored" data-anchor-id="in-topopt.jl"><span class="header-section-number">26.3</span> In TopOpt.jl</h2>
+<section id="in-topopt.jl" class="level2" data-number="27.3">
+<h2 data-number="27.3" class="anchored" data-anchor-id="in-topopt.jl"><span class="header-section-number">27.3</span> In TopOpt.jl</h2>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 33%">
@@ -980,8 +986,8 @@ Figure&nbsp;26.5: A p-norm stress design checked in TopOpt.jl (computed with <co
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"J = "</span>, J, <span class="st">", relative error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(g[<span class="fl">1</span>], d) <span class="op">-</span> fd) <span class="op">/</span> <span class="fu">abs</span>(fd))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The <a href="../tutorials/local_stress.html">local stress tutorial</a>, <a href="../tutorials/global_stress.html">global stress tutorial</a> and <a href="../tutorials/truss_stress.html">truss stress tutorial</a> give complete workflows.</p>
 </section>
-<section id="further-reading" class="level2" data-number="26.4">
-<h2 data-number="26.4" class="anchored" data-anchor-id="further-reading"><span class="header-section-number">26.4</span> Further reading</h2>
+<section id="further-reading" class="level2" data-number="27.4">
+<h2 data-number="27.4" class="anchored" data-anchor-id="further-reading"><span class="header-section-number">27.4</span> Further reading</h2>
 <ul>
 <li><span class="citation" data-cites="DuysinxSigmund1998">Duysinx and Sigmund (<a href="references.html#ref-DuysinxSigmund1998" role="doc-biblioref">1998</a>)</span> and <span class="citation" data-cites="Le2010">Le et al. (<a href="references.html#ref-Le2010" role="doc-biblioref">2010</a>)</span>: p-norm aggregation, its sensitivity, and adaptive normalization.</li>
 <li><span class="citation" data-cites="Holmberg2013">Holmberg et al. (<a href="references.html#ref-Holmberg2013" role="doc-biblioref">2013</a>)</span>: p-norm and KS stress aggregation with qp-relaxation.</li>
@@ -989,8 +995,8 @@ Figure&nbsp;26.5: A p-norm stress design checked in TopOpt.jl (computed with <co
 <li><span class="citation" data-cites="Tarek2021thesis">Tarek (<a href="references.html#ref-Tarek2021thesis" role="doc-biblioref">2021</a>)</span>: stress-constrained problem setup and augmented Lagrangian solution of block constraints.</li>
 </ul>
 </section>
-<section id="notation" class="level2" data-number="26.5">
-<h2 data-number="26.5" class="anchored" data-anchor-id="notation"><span class="header-section-number">26.5</span> Notation</h2>
+<section id="notation" class="level2" data-number="27.5">
+<h2 data-number="27.5" class="anchored" data-anchor-id="notation"><span class="header-section-number">27.5</span> Notation</h2>
 <p>Symbols that other chapters use differently are listed on the book-wide <a href="./notation.html">Notation</a> page.</p>
 <p>The symbols of <a href="./07-stress.html">Stress Constraints</a> carry over. The ones used most in this chapter:</p>
 <table class="caption-top table">
@@ -1063,8 +1069,8 @@ Figure&nbsp;26.5: A p-norm stress design checked in TopOpt.jl (computed with <co
 </div>
 </div>
 </section>
-<section id="exercises" class="level2" data-number="26.6">
-<h2 data-number="26.6" class="anchored" data-anchor-id="exercises"><span class="header-section-number">26.6</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="27.6">
+<h2 data-number="27.6" class="anchored" data-anchor-id="exercises"><span class="header-section-number">27.6</span> Exercises</h2>
 <ol type="1">
 <li><strong>Explicit term by hand.</strong> For <span class="math inline">\(S=\sum_e(\rho_e^{q_w}s_e)^p\)</span> and <span class="math inline">\(J_\sigma=S^{1/p}\)</span>, take three elements with <span class="math inline">\(s=(1.0,0.8,0.5)\)</span>, <span class="math inline">\(\rho=(1.0,0.5,0.8)\)</span>, <span class="math inline">\(p=4\)</span> and <span class="math inline">\(q_w=1\)</span>, at fixed displacement. Compute <span class="math inline">\(J_\sigma\)</span> and <span class="math inline">\(\partial J_\sigma/\partial\rho_e|_u\)</span> for each element, and check one entry with a finite difference in <span class="math inline">\(\rho_e\)</span>.</li>
 <li><strong>Two bars, a sharper norm.</strong> Repeat the worked example with <span class="math inline">\(p=4\)</span>. Does the sign of <span class="math inline">\(\partial J_\sigma/\partial\rho_1\)</span> change? Check your answer by differentiating the closed form <span class="math inline">\(J_\sigma=(\rho_1^4+\rho_2^4)^{1/4}/(\rho_1+\rho_2)\)</span>.</li>
@@ -2845,12 +2851,12 @@ Williams, M. L. 1952. <span>“Stress Singularities Resulting from Various Bound
 <nav class="page-navigation">
   <div class="nav-page nav-page-previous">
       <a href="./07-stress.html" class="pagination-link" aria-label="Stress Constraints">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span>
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
       <a href="./08-buckling.html" class="pagination-link" aria-label="Buckling Constraints">
-        <span class="nav-page-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span> <i class="bi bi-arrow-right-short"></i>
+        <span class="nav-page-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

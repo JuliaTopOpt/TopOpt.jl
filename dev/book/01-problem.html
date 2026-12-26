@@ -8,7 +8,7 @@
 
 <meta name="description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 
-<title>5&nbsp; The Standard Problem – Topology Optimization with TopOpt.jl</title>
+<title>6&nbsp; The Standard Problem – Topology Optimization with TopOpt.jl</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -92,7 +92,7 @@ div.csl-indent {
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
 <link href="./02-material.html" rel="next">
-<link href="./fea-verification.html" rel="prev">
+<link href="./fea-dynamics.html" rel="prev">
 <link href="./favicon.png" rel="icon" type="image/png">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
@@ -103,7 +103,7 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-847a3a158921879617e88753e9c54843.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script src="site_libs/quarto-contrib/videojs/video.min.js"></script>
 <link href="site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
@@ -194,13 +194,13 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="styles.css">
-<meta property="og:title" content="5&nbsp; The Standard Problem – Topology Optimization with TopOpt.jl">
+<meta property="og:title" content="6&nbsp; The Standard Problem – Topology Optimization with TopOpt.jl">
 <meta property="og:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta property="og:image" content="https://topopt.dev/stable/book/preview.png">
 <meta property="og:site_name" content="Topology Optimization with TopOpt.jl">
 <meta property="og:image:height" content="630">
 <meta property="og:image:width" content="1200">
-<meta name="twitter:title" content="5&nbsp; The Standard Problem – Topology Optimization with TopOpt.jl">
+<meta name="twitter:title" content="6&nbsp; The Standard Problem – Topology Optimization with TopOpt.jl">
 <meta name="twitter:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta name="twitter:image" content="https://topopt.dev/stable/book/preview.png">
 <meta name="twitter:image-height" content="630">
@@ -258,7 +258,7 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./01-problem.html">Density-Based Topology Optimization</a></li><li class="breadcrumb-item"><a href="./01-problem.html"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./01-problem.html">Density-Based Topology Optimization</a></li><li class="breadcrumb-item"><a href="./01-problem.html"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The Standard Problem</span></a></li></ol></nav>
         <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -309,6 +309,12 @@ window.Quarto = {
  <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-dynamics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Time-Dependent Problems</span></span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -323,19 +329,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./01-problem.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./02-material.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
   </div>
 </li>
       </ul>
@@ -352,55 +358,55 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./ad.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Automatic Differentiation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Automatic Differentiation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
   </div>
 </li>
       </ul>
@@ -417,31 +423,31 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12-levelset.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
   </div>
 </li>
       </ul>
@@ -458,19 +464,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-mmc.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-compare.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
   </div>
 </li>
       </ul>
@@ -487,61 +493,61 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./07b-stress-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./nonlinear-mechanics.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</span></span></a>
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./manufacturability.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Manufacturability Constraints, Symmetry, and Design Diagnostics</span></span></a>
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Manufacturability Constraints, Symmetry, and Design Diagnostics</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./eigenfrequency.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Eigenfrequency Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Eigenfrequency Optimization</span></span></a>
   </div>
 </li>
       </ul>
@@ -558,37 +564,37 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+ <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./history.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Homogenization and the Evolution of Topology Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Homogenization and the Evolution of Topology Optimization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./notation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./glossary.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+ <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./references.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">References</span></span></a>
+ <span class="menu-text"><span class="chapter-number">41</span>&nbsp; <span class="chapter-title">References</span></span></a>
   </div>
 </li>
       </ul>
@@ -603,47 +609,47 @@ window.Quarto = {
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#four-ingredients" id="toc-four-ingredients" class="nav-link active" data-scroll-target="#four-ingredients"><span class="header-section-number">5.1</span> Four ingredients</a></li>
-  <li><a href="#density-and-level-set-representations-from-the-start" id="toc-density-and-level-set-representations-from-the-start" class="nav-link" data-scroll-target="#density-and-level-set-representations-from-the-start"><span class="header-section-number">5.2</span> Density and level-set representations from the start</a>
+  <li><a href="#four-ingredients" id="toc-four-ingredients" class="nav-link active" data-scroll-target="#four-ingredients"><span class="header-section-number">6.1</span> Four ingredients</a></li>
+  <li><a href="#density-and-level-set-representations-from-the-start" id="toc-density-and-level-set-representations-from-the-start" class="nav-link" data-scroll-target="#density-and-level-set-representations-from-the-start"><span class="header-section-number">6.2</span> Density and level-set representations from the start</a>
   <ul class="collapse">
-  <li><a href="#density-representation" id="toc-density-representation" class="nav-link" data-scroll-target="#density-representation"><span class="header-section-number">5.2.1</span> Density representation</a></li>
-  <li><a href="#sharp-boundary-evolution-level-set-representation" id="toc-sharp-boundary-evolution-level-set-representation" class="nav-link" data-scroll-target="#sharp-boundary-evolution-level-set-representation"><span class="header-section-number">5.2.2</span> Sharp boundary-evolution level-set representation</a></li>
-  <li><a href="#differentiable-nodal-level-set-representation" id="toc-differentiable-nodal-level-set-representation" class="nav-link" data-scroll-target="#differentiable-nodal-level-set-representation"><span class="header-section-number">5.2.3</span> Differentiable nodal level-set representation</a></li>
-  <li><a href="#feature-mapping-representations" id="toc-feature-mapping-representations" class="nav-link" data-scroll-target="#feature-mapping-representations"><span class="header-section-number">5.2.4</span> Feature-mapping representations</a></li>
-  <li><a href="#comparing-the-representations" id="toc-comparing-the-representations" class="nav-link" data-scroll-target="#comparing-the-representations"><span class="header-section-number">5.2.5</span> Comparing the representations</a></li>
+  <li><a href="#density-representation" id="toc-density-representation" class="nav-link" data-scroll-target="#density-representation"><span class="header-section-number">6.2.1</span> Density representation</a></li>
+  <li><a href="#sharp-boundary-evolution-level-set-representation" id="toc-sharp-boundary-evolution-level-set-representation" class="nav-link" data-scroll-target="#sharp-boundary-evolution-level-set-representation"><span class="header-section-number">6.2.2</span> Sharp boundary-evolution level-set representation</a></li>
+  <li><a href="#differentiable-nodal-level-set-representation" id="toc-differentiable-nodal-level-set-representation" class="nav-link" data-scroll-target="#differentiable-nodal-level-set-representation"><span class="header-section-number">6.2.3</span> Differentiable nodal level-set representation</a></li>
+  <li><a href="#feature-mapping-representations" id="toc-feature-mapping-representations" class="nav-link" data-scroll-target="#feature-mapping-representations"><span class="header-section-number">6.2.4</span> Feature-mapping representations</a></li>
+  <li><a href="#comparing-the-representations" id="toc-comparing-the-representations" class="nav-link" data-scroll-target="#comparing-the-representations"><span class="header-section-number">6.2.5</span> Comparing the representations</a></li>
   </ul></li>
-  <li><a href="#sizing-shape-and-topology-optimization" id="toc-sizing-shape-and-topology-optimization" class="nav-link" data-scroll-target="#sizing-shape-and-topology-optimization"><span class="header-section-number">5.3</span> Sizing, shape, and topology optimization</a></li>
-  <li><a href="#the-standard-problem-minimum-compliance" id="toc-the-standard-problem-minimum-compliance" class="nav-link" data-scroll-target="#the-standard-problem-minimum-compliance"><span class="header-section-number">5.4</span> The standard problem: minimum compliance</a>
+  <li><a href="#sizing-shape-and-topology-optimization" id="toc-sizing-shape-and-topology-optimization" class="nav-link" data-scroll-target="#sizing-shape-and-topology-optimization"><span class="header-section-number">6.3</span> Sizing, shape, and topology optimization</a></li>
+  <li><a href="#the-standard-problem-minimum-compliance" id="toc-the-standard-problem-minimum-compliance" class="nav-link" data-scroll-target="#the-standard-problem-minimum-compliance"><span class="header-section-number">6.4</span> The standard problem: minimum compliance</a>
   <ul class="collapse">
-  <li><a href="#why-compliance-is-a-useful-objective" id="toc-why-compliance-is-a-useful-objective" class="nav-link" data-scroll-target="#why-compliance-is-a-useful-objective"><span class="header-section-number">5.4.1</span> Why compliance is a useful objective</a></li>
-  <li><a href="#the-dual-formulation-minimum-volume-with-a-compliance-limit" id="toc-the-dual-formulation-minimum-volume-with-a-compliance-limit" class="nav-link" data-scroll-target="#the-dual-formulation-minimum-volume-with-a-compliance-limit"><span class="header-section-number">5.4.2</span> The dual formulation: minimum volume with a compliance limit</a></li>
-  <li><a href="#general-constrained-form" id="toc-general-constrained-form" class="nav-link" data-scroll-target="#general-constrained-form"><span class="header-section-number">5.4.3</span> General constrained form</a></li>
+  <li><a href="#why-compliance-is-a-useful-objective" id="toc-why-compliance-is-a-useful-objective" class="nav-link" data-scroll-target="#why-compliance-is-a-useful-objective"><span class="header-section-number">6.4.1</span> Why compliance is a useful objective</a></li>
+  <li><a href="#the-dual-formulation-minimum-volume-with-a-compliance-limit" id="toc-the-dual-formulation-minimum-volume-with-a-compliance-limit" class="nav-link" data-scroll-target="#the-dual-formulation-minimum-volume-with-a-compliance-limit"><span class="header-section-number">6.4.2</span> The dual formulation: minimum volume with a compliance limit</a></li>
+  <li><a href="#general-constrained-form" id="toc-general-constrained-form" class="nav-link" data-scroll-target="#general-constrained-form"><span class="header-section-number">6.4.3</span> General constrained form</a></li>
   </ul></li>
-  <li><a href="#nested-versus-simultaneous-formulations" id="toc-nested-versus-simultaneous-formulations" class="nav-link" data-scroll-target="#nested-versus-simultaneous-formulations"><span class="header-section-number">5.5</span> Nested versus simultaneous formulations</a>
+  <li><a href="#nested-versus-simultaneous-formulations" id="toc-nested-versus-simultaneous-formulations" class="nav-link" data-scroll-target="#nested-versus-simultaneous-formulations"><span class="header-section-number">6.5</span> Nested versus simultaneous formulations</a>
   <ul class="collapse">
-  <li><a href="#nested-analysis-and-design-nand" id="toc-nested-analysis-and-design-nand" class="nav-link" data-scroll-target="#nested-analysis-and-design-nand"><span class="header-section-number">5.5.1</span> Nested analysis and design (NAND)</a></li>
-  <li><a href="#simultaneous-analysis-and-design-sand" id="toc-simultaneous-analysis-and-design-sand" class="nav-link" data-scroll-target="#simultaneous-analysis-and-design-sand"><span class="header-section-number">5.5.2</span> Simultaneous analysis and design (SAND)</a></li>
+  <li><a href="#nested-analysis-and-design-nand" id="toc-nested-analysis-and-design-nand" class="nav-link" data-scroll-target="#nested-analysis-and-design-nand"><span class="header-section-number">6.5.1</span> Nested analysis and design (NAND)</a></li>
+  <li><a href="#simultaneous-analysis-and-design-sand" id="toc-simultaneous-analysis-and-design-sand" class="nav-link" data-scroll-target="#simultaneous-analysis-and-design-sand"><span class="header-section-number">6.5.2</span> Simultaneous analysis and design (SAND)</a></li>
   </ul></li>
-  <li><a href="#continuous-relaxation-and-discretization" id="toc-continuous-relaxation-and-discretization" class="nav-link" data-scroll-target="#continuous-relaxation-and-discretization"><span class="header-section-number">5.6</span> Continuous relaxation and discretization</a>
+  <li><a href="#continuous-relaxation-and-discretization" id="toc-continuous-relaxation-and-discretization" class="nav-link" data-scroll-target="#continuous-relaxation-and-discretization"><span class="header-section-number">6.6</span> Continuous relaxation and discretization</a>
   <ul class="collapse">
-  <li><a href="#why-the-problem-is-nonconvex" id="toc-why-the-problem-is-nonconvex" class="nav-link" data-scroll-target="#why-the-problem-is-nonconvex"><span class="header-section-number">5.6.1</span> Why the problem is nonconvex</a></li>
+  <li><a href="#why-the-problem-is-nonconvex" id="toc-why-the-problem-is-nonconvex" class="nav-link" data-scroll-target="#why-the-problem-is-nonconvex"><span class="header-section-number">6.6.1</span> Why the problem is nonconvex</a></li>
   </ul></li>
-  <li><a href="#design-variables-are-not-always-densities" id="toc-design-variables-are-not-always-densities" class="nav-link" data-scroll-target="#design-variables-are-not-always-densities"><span class="header-section-number">5.7</span> Design variables are not always densities</a>
+  <li><a href="#design-variables-are-not-always-densities" id="toc-design-variables-are-not-always-densities" class="nav-link" data-scroll-target="#design-variables-are-not-always-densities"><span class="header-section-number">6.7</span> Design variables are not always densities</a>
   <ul class="collapse">
-  <li><a href="#pseudodensities-and-stage-flags" id="toc-pseudodensities-and-stage-flags" class="nav-link" data-scroll-target="#pseudodensities-and-stage-flags"><span class="header-section-number">5.7.1</span> PseudoDensities and stage flags</a></li>
+  <li><a href="#pseudodensities-and-stage-flags" id="toc-pseudodensities-and-stage-flags" class="nav-link" data-scroll-target="#pseudodensities-and-stage-flags"><span class="header-section-number">6.7.1</span> PseudoDensities and stage flags</a></li>
   </ul></li>
-  <li><a href="#fixed-regions-excluded-domains-and-masks" id="toc-fixed-regions-excluded-domains-and-masks" class="nav-link" data-scroll-target="#fixed-regions-excluded-domains-and-masks"><span class="header-section-number">5.8</span> Fixed regions, excluded domains, and masks</a></li>
-  <li><a href="#boundary-conditions-loads-and-benchmark-problems" id="toc-boundary-conditions-loads-and-benchmark-problems" class="nav-link" data-scroll-target="#boundary-conditions-loads-and-benchmark-problems"><span class="header-section-number">5.9</span> Boundary conditions, loads, and benchmark problems</a>
+  <li><a href="#fixed-regions-excluded-domains-and-masks" id="toc-fixed-regions-excluded-domains-and-masks" class="nav-link" data-scroll-target="#fixed-regions-excluded-domains-and-masks"><span class="header-section-number">6.8</span> Fixed regions, excluded domains, and masks</a></li>
+  <li><a href="#boundary-conditions-loads-and-benchmark-problems" id="toc-boundary-conditions-loads-and-benchmark-problems" class="nav-link" data-scroll-target="#boundary-conditions-loads-and-benchmark-problems"><span class="header-section-number">6.9</span> Boundary conditions, loads, and benchmark problems</a>
   <ul class="collapse">
-  <li><a href="#plane-stress-and-plane-strain" id="toc-plane-stress-and-plane-strain" class="nav-link" data-scroll-target="#plane-stress-and-plane-strain"><span class="header-section-number">5.9.1</span> Plane stress and plane strain</a></li>
-  <li><a href="#units-and-scaling" id="toc-units-and-scaling" class="nav-link" data-scroll-target="#units-and-scaling"><span class="header-section-number">5.9.2</span> Units and scaling</a></li>
+  <li><a href="#plane-stress-and-plane-strain" id="toc-plane-stress-and-plane-strain" class="nav-link" data-scroll-target="#plane-stress-and-plane-strain"><span class="header-section-number">6.9.1</span> Plane stress and plane strain</a></li>
+  <li><a href="#units-and-scaling" id="toc-units-and-scaling" class="nav-link" data-scroll-target="#units-and-scaling"><span class="header-section-number">6.9.2</span> Units and scaling</a></li>
   </ul></li>
-  <li><a href="#well-posedness-and-modeling-checks" id="toc-well-posedness-and-modeling-checks" class="nav-link" data-scroll-target="#well-posedness-and-modeling-checks"><span class="header-section-number">5.10</span> Well-posedness and modeling checks</a></li>
-  <li><a href="#what-the-book-optimizes-and-what-it-does-not" id="toc-what-the-book-optimizes-and-what-it-does-not" class="nav-link" data-scroll-target="#what-the-book-optimizes-and-what-it-does-not"><span class="header-section-number">5.11</span> What the book optimizes, and what it does not</a></li>
-  <li><a href="#software-entry-points" id="toc-software-entry-points" class="nav-link" data-scroll-target="#software-entry-points"><span class="header-section-number">5.12</span> Software entry points</a></li>
-  <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading"><span class="header-section-number">5.13</span> Further reading</a></li>
-  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">5.14</span> Notation</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">5.15</span> Exercises</a></li>
+  <li><a href="#well-posedness-and-modeling-checks" id="toc-well-posedness-and-modeling-checks" class="nav-link" data-scroll-target="#well-posedness-and-modeling-checks"><span class="header-section-number">6.10</span> Well-posedness and modeling checks</a></li>
+  <li><a href="#what-the-book-optimizes-and-what-it-does-not" id="toc-what-the-book-optimizes-and-what-it-does-not" class="nav-link" data-scroll-target="#what-the-book-optimizes-and-what-it-does-not"><span class="header-section-number">6.11</span> What the book optimizes, and what it does not</a></li>
+  <li><a href="#software-entry-points" id="toc-software-entry-points" class="nav-link" data-scroll-target="#software-entry-points"><span class="header-section-number">6.12</span> Software entry points</a></li>
+  <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading"><span class="header-section-number">6.13</span> Further reading</a></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">6.14</span> Notation</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">6.15</span> Exercises</a></li>
   <li><a href="#software-versions" id="toc-software-versions" class="nav-link" data-scroll-target="#software-versions">Software versions</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/01-problem.qmd" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></nav>
@@ -651,9 +657,9 @@ window.Quarto = {
 <!-- main -->
 <main class="content" id="quarto-document-content">
 
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./01-problem.html">Density-Based Topology Optimization</a></li><li class="breadcrumb-item"><a href="./01-problem.html"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></a></li></ol></nav>
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./01-problem.html">Density-Based Topology Optimization</a></li><li class="breadcrumb-item"><a href="./01-problem.html"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The Standard Problem</span></a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></h1>
+<h1 class="title"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The Standard Problem</span></h1>
 </div>
 
 
@@ -671,21 +677,21 @@ window.Quarto = {
 
 
 <p>Topology optimization asks where material should go. A design region, supports, and loads are given; a limited amount of material is available; and the goal is to find the material layout that makes the structure as stiff as possible.</p>
-<p>Picture the answer before the method. Start with a rectangular plate fixed on its left edge and pushed down at the middle of its right edge, filled with a uniform gray “half-density” material. After a hundred or so iterations the gray has separated into black and white: a truss-like arrangement of a few thick members (a top chord in tension, a bottom chord in compression, and diagonal braces between them) has emerged. It uses half of the material and is far stiffer than a solid plate whose material had simply been thinned to the same weight. Nobody drew those members; they came out of the optimization. <a href="#fig-cantilever-evolution" class="quarto-xref">Figure&nbsp;<span>5.1</span></a> shows such a run; this chapter explains what problem produces it.</p>
+<p>Picture the answer before the method. Start with a rectangular plate fixed on its left edge and pushed down at the middle of its right edge, filled with a uniform gray “half-density” material. After a hundred or so iterations the gray has separated into black and white: a truss-like arrangement of a few thick members (a top chord in tension, a bottom chord in compression, and diagonal braces between them) has emerged. It uses half of the material and is far stiffer than a solid plate whose material had simply been thinned to the same weight. Nobody drew those members; they came out of the optimization. <a href="#fig-cantilever-evolution" class="quarto-xref">Figure&nbsp;<span>6.1</span></a> shows such a run; this chapter explains what problem produces it.</p>
 <div id="fig-cantilever-evolution" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-cantilever-evolution-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/01-problem/cantilever_evolution.mp4"></video></div>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-cantilever-evolution-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.1: <strong>A computed SIMP run (animation).</strong> A <span class="math inline">\(90\times30\)</span> cantilever, clamped on the left and loaded at the right-edge midpoint, starts from uniform density <span class="math inline">\(0.5\)</span>; the compliance curve below drops by a factor of five as a truss-like layout emerges. Computed with TopOpt.jl (<code>PointLoadCantilever</code> in plane stress, <code>FEASolver</code>, <code>DensityFilterFun</code>, <code>ComplianceFun</code>) with the optimality-criteria update of the 88-line code written out in the script (<span class="math inline">\(p=3\)</span>, density filter <span class="math inline">\(r_{\min}=1.5\)</span>; the penalty <span class="math inline">\(p\)</span>, the filter and the update rule are explained in the following chapters). Nobody prescribed the members: the layout emerges from minimizing compliance under a material budget, and most of the improvement happens in the first few dozen iterations.
+Figure&nbsp;6.1: <strong>A computed SIMP run (animation).</strong> A <span class="math inline">\(90\times30\)</span> cantilever, clamped on the left and loaded at the right-edge midpoint, starts from uniform density <span class="math inline">\(0.5\)</span>; the compliance curve below drops by a factor of five as a truss-like layout emerges. Computed with TopOpt.jl (<code>PointLoadCantilever</code> in plane stress, <code>FEASolver</code>, <code>DensityFilterFun</code>, <code>ComplianceFun</code>) with the optimality-criteria update of the 88-line code written out in the script (<span class="math inline">\(p=3\)</span>, density filter <span class="math inline">\(r_{\min}=1.5\)</span>; the penalty <span class="math inline">\(p\)</span>, the filter and the update rule are explained in the following chapters). Nobody prescribed the members: the layout emerges from minimizing compliance under a material budget, and most of the improvement happens in the first few dozen iterations.
 </figcaption>
 </figure>
 </div>
 <p>The density formulation (representing the layout by a material density at each point) goes back to <span class="citation" data-cites="BendsoeKikuchi1988">Bendsøe and Kikuchi (<a href="references.html#ref-BendsoeKikuchi1988" role="doc-biblioref">1988</a>)</span>, who used a homogenization model of microstructure (optimizing a periodic cell to obtain effective material properties), and to <span class="citation" data-cites="Bendsoe1989">Bendsøe (<a href="references.html#ref-Bendsoe1989" role="doc-biblioref">1989</a>)</span>, who posed the design as a problem of distributing material over the domain. Textbook treatments are given by <span class="citation" data-cites="BendsoeSigmund2003">Bendsøe and Sigmund (<a href="references.html#ref-BendsoeSigmund2003" role="doc-biblioref">2003</a>)</span> and <span class="citation" data-cites="ChristensenKlarbring2008">Christensen and Klarbring (<a href="references.html#ref-ChristensenKlarbring2008" role="doc-biblioref">2008</a>)</span>, and surveys of the field by <span class="citation" data-cites="SigmundMaute2013">Sigmund and Maute (<a href="references.html#ref-SigmundMaute2013" role="doc-biblioref">2013</a>)</span> and <span class="citation" data-cites="Deaton2014">Deaton and Grandhi (<a href="references.html#ref-Deaton2014" role="doc-biblioref">2014</a>)</span>. The result is a <em>topology</em>: a description of which parts of the region are solid and which are void. For the full historical arc, including truss ground-structure optimization, level-set, feature-based, and multiscale methods, see <a href="./history.html">Homogenization and the Evolution of Topology Optimization</a>.</p>
 <p>This chapter defines the standard problem, distinguishes the nested and simultaneous formulations (solving the equilibrium equation inside the objective versus keeping it as an explicit constraint), explains why the discrete solid-or-void problem is relaxed (intermediate densities allowed) and penalized (intermediate densities made stiffness-inefficient), and lists the problem ingredients and corresponding TopOpt.jl objects used in the rest of the book. The finite-element discretization is developed in <a href="./fea.html">Finite-Element Analysis</a>.</p>
-<section id="four-ingredients" class="level2" data-number="5.1">
-<h2 data-number="5.1" class="anchored" data-anchor-id="four-ingredients"><span class="header-section-number">5.1</span> Four ingredients</h2>
+<section id="four-ingredients" class="level2" data-number="6.1">
+<h2 data-number="6.1" class="anchored" data-anchor-id="four-ingredients"><span class="header-section-number">6.1</span> Four ingredients</h2>
 <p>Every method in this book has the same structure:</p>
 <ol type="1">
 <li>a <strong>design</strong>: a finite set of numbers describing the material field, usually one density <span class="math inline">\(\rho_e\)</span> per element of a mesh, between 0 (void) and 1 (solid); these numbers are the <strong>design variables</strong> the optimizer changes;</li>
@@ -701,17 +707,17 @@ Figure&nbsp;5.1: <strong>A computed SIMP run (animation).</strong> A <span class
 <img src="figures/01-problem/forward_backward_loop.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-optimization-loop-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.2: One iteration of density-based topology optimization. The forward pass (top, blue) turns the design <span class="math inline">\(x\)</span> into a compliance: filter, projection, material interpolation, finite-element solve, objective. The backward pass (bottom, orange) carries the derivative of the compliance back through the same steps in reverse order, each step multiplying by the transpose of its own derivative, until it reaches <span class="math inline">\(\bar x=\partial c/\partial x\)</span>; the optimizer (purple) then updates <span class="math inline">\(x\)</span>. The grey tag on each box names the chapter that explains it. For compliance the adjoint vector equals <span class="math inline">\(u\)</span>, so the backward pass needs no extra solve.
+Figure&nbsp;6.2: One iteration of density-based topology optimization. The forward pass (top, blue) turns the design <span class="math inline">\(x\)</span> into a compliance: filter, projection, material interpolation, finite-element solve, objective. The backward pass (bottom, orange) carries the derivative of the compliance back through the same steps in reverse order, each step multiplying by the transpose of its own derivative, until it reaches <span class="math inline">\(\bar x=\partial c/\partial x\)</span>; the optimizer (purple) then updates <span class="math inline">\(x\)</span>. The grey tag on each box names the chapter that explains it. For compliance the adjoint vector equals <span class="math inline">\(u\)</span>, so the backward pass needs no extra solve.
 </figcaption>
 </figure>
 </div>
 <p>The loop repeats until the design stops changing, the constraints are satisfied within a feasibility tolerance (a small allowed violation), or an iteration budget (maximum number of loop passes) is exhausted. The boxes correspond to the later chapters: the material law and its variants are in <a href="./02-material.html">From Density to Stiffness</a>; filters, projections, and manufacturing constraints are in <a href="./03-filters.html">Filters and Projections</a>; sensitivities are in <a href="./04-sensitivities.html">Sensitivities</a>; and optimizers are in <a href="./05-optimizers.html">Optimizers</a> and <a href="./06-tobs.html">Binary Optimization with TOBS</a>.</p>
 </section>
-<section id="density-and-level-set-representations-from-the-start" class="level2" data-number="5.2">
-<h2 data-number="5.2" class="anchored" data-anchor-id="density-and-level-set-representations-from-the-start"><span class="header-section-number">5.2</span> Density and level-set representations from the start</h2>
+<section id="density-and-level-set-representations-from-the-start" class="level2" data-number="6.2">
+<h2 data-number="6.2" class="anchored" data-anchor-id="density-and-level-set-representations-from-the-start"><span class="header-section-number">6.2</span> Density and level-set representations from the start</h2>
 <p>The first design decision is not the optimizer or the penalty; it is <strong>how the material distribution is represented</strong>. TopOpt.jl supports two fundamental representations, element densities and level sets, and the rest of the book treats them as peers. A third family, feature mapping, describes the design by a few geometric primitives and is introduced at the end of this section.</p>
-<section id="density-representation" class="level3" data-number="5.2.1">
-<h3 data-number="5.2.1" class="anchored" data-anchor-id="density-representation"><span class="header-section-number">5.2.1</span> Density representation</h3>
+<section id="density-representation" class="level3" data-number="6.2.1">
+<h3 data-number="6.2.1" class="anchored" data-anchor-id="density-representation"><span class="header-section-number">6.2.1</span> Density representation</h3>
 <p>In a density representation, the design is a vector of element densities <span class="math inline">\(\rho_e\)</span>, each between 0 (void) and 1 (solid). The physical stiffness uses an interpolation factor <span class="math inline">\(g(\rho_e)\)</span> that multiplies the solid element stiffness. The most common choice is SIMP (Solid Isotropic Material with Penalization), a power law such as <span class="math inline">\(g(\rho)=\rho^p\)</span> with <span class="math inline">\(p&gt;1\)</span> (often with a small floor <span class="math inline">\(x_{\min}&gt;0\)</span> so void retains a tiny stiffness); other penalty functions serve the same purpose. The volume is the sum of element volumes times their densities. The finite-element mesh stays fixed; material is created or removed by changing element densities, and filters and projections control the minimum length scale and grayness (the amount of intermediate density between 0 and 1). The density can also be interpreted as a replacement (“ersatz”) area fraction <span class="math inline">\(\alpha_e\)</span> when the geometry is obtained by cutting elements with a level set (a scalar function whose zero contour marks the boundary, introduced below) or another boundary representation.</p>
 <p><code>PseudoDensities</code> is TopOpt.jl’s type-tracked density array: its Julia type parameters (compile-time tags) record whether interpolation, penalization, and filtering have been applied. <code>ComplianceFun</code>, <code>VolumeFun</code>, and <code>StressPNormFun</code> are the built-in functions for compliance (the work of the applied loads, <span class="math inline">\(f^{\mathsf T}u\)</span>, which is larger for a more flexible structure), volume, and p-norm-aggregated stress (a smooth single measure that approximates the largest element stress). In the code examples, <code>problem</code>, <code>solver</code>, <code>comp</code>, <code>filter</code>, and <code>vol</code> are shorthand for the stiffness problem, its <code>FEASolver</code>, and the corresponding compliance, filter, and volume functions.</p>
 <p>The corresponding TopOpt.jl object is <code>DensityRepresentation(problem)</code>. It maps a vector of design variables directly to <code>PseudoDensities</code> in the mesh’s element ordering (Ferrite cell order), with optional domain masking that sets cells outside the active design domain to zero. For a problem with density variables <span class="math inline">\(\rho\)</span>, <code>ComplianceFun(solver)</code> evaluates the compliance of whatever physical <code>PseudoDensities</code> field it is passed and applies the solver’s interpolation/penalty; filtering and projection must be composed before it, for example <code>comp(filter(PseudoDensities(x)))</code>, where <code>x</code> is the design vector.</p>
@@ -720,8 +726,8 @@ Figure&nbsp;5.2: One iteration of density-based topology optimization. The forwa
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">obj</span>(c) <span class="op">=</span> <span class="fu">comp</span>(<span class="fu">rep</span>(c))</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">constr</span>(c) <span class="op">=</span> <span class="fu">vol</span>(<span class="fu">rep</span>(c)) <span class="op">-</span> <span class="fl">0.5</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
-<section id="sharp-boundary-evolution-level-set-representation" class="level3" data-number="5.2.2">
-<h3 data-number="5.2.2" class="anchored" data-anchor-id="sharp-boundary-evolution-level-set-representation"><span class="header-section-number">5.2.2</span> Sharp boundary-evolution level-set representation</h3>
+<section id="sharp-boundary-evolution-level-set-representation" class="level3" data-number="6.2.2">
+<h3 data-number="6.2.2" class="anchored" data-anchor-id="sharp-boundary-evolution-level-set-representation"><span class="header-section-number">6.2.2</span> Sharp boundary-evolution level-set representation</h3>
 <p>A <strong>level-set</strong> representation describes the material region implicitly by a scalar function <span class="math inline">\(\phi(\mathbf x)\)</span> of the spatial position <span class="math inline">\(\mathbf x\)</span>:</p>
 <p><span class="math display">\[
 \Omega_{\mathrm{solid}} = \{\mathbf x:\phi(\mathbf x)&gt;0\},
@@ -733,8 +739,8 @@ Figure&nbsp;5.2: One iteration of density-based topology optimization. The forwa
 <p>Think of <span class="math inline">\(\phi\)</span> as a landscape and the material as the land above sea level: the coastline is the boundary, and raising or lowering the landscape moves the coastline, merges islands, or splits them.</p>
 <p>On a fixed grid, each element is assigned an area fraction <span class="math inline">\(\alpha_e\)</span> equal to the fraction of its area (or volume in 3D) on the <span class="math inline">\(\phi&gt;0\)</span> side. For a cut element (one that the zero contour passes through), this is a geometric quantity computed from the zero contour by contour-extraction algorithms that trace the contour through grid cells (marching squares in 2D, marching cubes in 3D), not a density chosen independently per element. The stiffness uses a linear interpolation <span class="math inline">\(\alpha_eK_e^0\)</span>, where <span class="math inline">\(K_e^0\)</span> is the solid element stiffness matrix (or a penalized interpolation if desired), so the same <code>ComplianceFun</code>, <code>VolumeFun</code>, and <code>StressPNormFun</code> consume the area-fraction field. The optimizer moves the boundary in the direction that improves the objective; boundaries can merge or split naturally, but a new hole inside solid material needs a separate nucleation step. The point for now is only that the boundary itself is the design. How the boundary is moved (shape derivatives, the transport equation, reinitialization), the full derivation, and the TopOpt.jl drivers (<code>TopOpt.OpenLSTO</code> and the shared-FEA drivers in <code>TopOpt.LevelSet</code>) are in <a href="./12-levelset.html">The Level-Set Method</a>.</p>
 </section>
-<section id="differentiable-nodal-level-set-representation" class="level3" data-number="5.2.3">
-<h3 data-number="5.2.3" class="anchored" data-anchor-id="differentiable-nodal-level-set-representation"><span class="header-section-number">5.2.3</span> Differentiable nodal level-set representation</h3>
+<section id="differentiable-nodal-level-set-representation" class="level3" data-number="6.2.3">
+<h3 data-number="6.2.3" class="anchored" data-anchor-id="differentiable-nodal-level-set-representation"><span class="header-section-number">6.2.3</span> Differentiable nodal level-set representation</h3>
 <p>TopOpt.jl also provides <code>TopOpt.LevelSet.SignedDistanceDensityMap(problem; interface_width)</code> (not exported from the top-level <code>TopOpt</code> module), a finite-dimensional parameterization (finitely many design variables) in which the design variables are nodal level-set values <span class="math inline">\(\phi_a\)</span> on a rectilinear grid. The nodal field is interpolated with bilinear or trilinear shape functions, and each element area fraction is obtained by quadrature of a smooth Heaviside:</p>
 <p><span class="math display">\[
 \alpha_e(\phi)
@@ -748,16 +754,16 @@ H_b(t)=\frac{1}{2}\left(1+\tanh\frac{t}{b}\right),
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">constr</span>(phi) <span class="op">=</span> <span class="fu">vol</span>(<span class="fu">rep</span>(phi)) <span class="op">-</span> <span class="fl">0.5</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><code>TopOpt.LevelSet.SignedDistanceDensityMap</code> currently accepts a <code>StiffnessTopOptProblem</code> on a rectilinear grid; it is a stiffness/elasticity representation. For heat conduction and trusses, the density/area-fraction framework and their own problem types are used, while the level-set boundary and shape-derivative machinery in the level-set chapter is developed for the structural compliance/stress problems.</p>
 </section>
-<section id="feature-mapping-representations" class="level3" data-number="5.2.4">
-<h3 data-number="5.2.4" class="anchored" data-anchor-id="feature-mapping-representations"><span class="header-section-number">5.2.4</span> Feature-mapping representations</h3>
+<section id="feature-mapping-representations" class="level3" data-number="6.2.4">
+<h3 data-number="6.2.4" class="anchored" data-anchor-id="feature-mapping-representations"><span class="header-section-number">6.2.4</span> Feature-mapping representations</h3>
 <p>Feature mapping describes the structure by a small number of geometric primitives with explicit parameters, for example bars with two end points and a radius, and maps them to element densities with a smooth boundary transition. <code>CapsuleDensityMap</code> uses capsules (bars with rounded ends); <code>MorphableComponentDensityMap</code> uses the moving morphable components (MMC) of <span class="citation" data-cites="GuoZhangZhong2014">Guo et al. (<a href="references.html#ref-GuoZhangZhong2014" role="doc-biblioref">2014</a>)</span>, or moving morphable voids with <code>void = true</code>, in 2D and 3D. A few variables per feature replace one per element, so the design is explicit and easy to export, but the optimizer can only move, resize and rotate the features it starts with. The maps compose with the same functions:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>rep <span class="op">=</span> <span class="fu">MorphableComponentDensityMap</span>(problem; ncomponents<span class="op">=</span><span class="fl">16</span>)</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">obj</span>(x) <span class="op">=</span> <span class="fu">comp</span>(<span class="fu">rep</span>(x))</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="fu">constr</span>(x) <span class="op">=</span> <span class="fu">vol</span>(<span class="fu">rep</span>(x)) <span class="op">-</span> <span class="fl">0.4</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The <a href="./feature-mapping.html">Feature Mapping</a> part develops these maps and compares all three families on one problem.</p>
 </section>
-<section id="comparing-the-representations" class="level3" data-number="5.2.5">
-<h3 data-number="5.2.5" class="anchored" data-anchor-id="comparing-the-representations"><span class="header-section-number">5.2.5</span> Comparing the representations</h3>
+<section id="comparing-the-representations" class="level3" data-number="6.2.5">
+<h3 data-number="6.2.5" class="anchored" data-anchor-id="comparing-the-representations"><span class="header-section-number">6.2.5</span> Comparing the representations</h3>
 <p>The three views trade different costs and strengths:</p>
 <ul>
 <li><strong>Density + SIMP</strong> has one variable per element, simple box bounds, a smooth differentiable objective, and mature continuation and filtering schemes. Continuation gradually changes a parameter such as the penalty exponent during optimization to steer the optimizer toward better designs. It needs penalization and projection to avoid gray (intermediate-density) material, and topology changes happen when densities cross 0/1.</li>
@@ -771,7 +777,7 @@ H_b(t)=\frac{1}{2}\left(1+\tanh\frac{t}{b}\right),
 <img src="figures/01-problem/representations.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-representations-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.3: Three material representations of the same elliptical part: element densities with SIMP (left), a sharp level set with geometric cut-cell fractions (middle), and a nodal level-set map with a smooth Heaviside (right). The profiles underneath cut horizontally through the middle and show the real difference: a staircase of element values, a sharp step at <span class="math inline">\(\phi=0\)</span>, and a smooth ramp whose width is set by the interface width <span class="math inline">\(b\)</span>. All three feed the same density-based solver and objective/constraint functions.
+Figure&nbsp;6.3: Three material representations of the same elliptical part: element densities with SIMP (left), a sharp level set with geometric cut-cell fractions (middle), and a nodal level-set map with a smooth Heaviside (right). The profiles underneath cut horizontally through the middle and show the real difference: a staircase of element values, a sharp step at <span class="math inline">\(\phi=0\)</span>, and a smooth ramp whose width is set by the interface width <span class="math inline">\(b\)</span>. All three feed the same density-based solver and objective/constraint functions.
 </figcaption>
 </figure>
 </div>
@@ -896,8 +902,8 @@ Figure&nbsp;5.3: Three material representations of the same elliptical part: ele
 </div>
 </section>
 </section>
-<section id="sizing-shape-and-topology-optimization" class="level2" data-number="5.3">
-<h2 data-number="5.3" class="anchored" data-anchor-id="sizing-shape-and-topology-optimization"><span class="header-section-number">5.3</span> Sizing, shape, and topology optimization</h2>
+<section id="sizing-shape-and-topology-optimization" class="level2" data-number="6.3">
+<h2 data-number="6.3" class="anchored" data-anchor-id="sizing-shape-and-topology-optimization"><span class="header-section-number">6.3</span> Sizing, shape, and topology optimization</h2>
 <p>Structural optimization is often divided into three classes:</p>
 <ul>
 <li><strong>Sizing optimization</strong> changes a small number of parameters, such as the cross-sectional areas of existing bars or the thickness of plates.</li>
@@ -912,13 +918,13 @@ Figure&nbsp;5.3: Three material representations of the same elliptical part: ele
 <img src="figures/01-problem/sizing_shape_topology.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sizing-shape-topology-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.4: Sizing changes member dimensions, shape optimization moves an existing boundary, and topology optimization can nucleate, merge, or split boundaries. Count the holes: sizing and shape optimization keep the number of holes fixed (0 and 1 here), while topology optimization can change it (2 to 3). The number of holes is what “topology” refers to.
+Figure&nbsp;6.4: Sizing changes member dimensions, shape optimization moves an existing boundary, and topology optimization can nucleate, merge, or split boundaries. Count the holes: sizing and shape optimization keep the number of holes fixed (0 and 1 here), while topology optimization can change it (2 to 3). The number of holes is what “topology” refers to.
 </figcaption>
 </figure>
 </div>
 </section>
-<section id="the-standard-problem-minimum-compliance" class="level2" data-number="5.4">
-<h2 data-number="5.4" class="anchored" data-anchor-id="the-standard-problem-minimum-compliance"><span class="header-section-number">5.4</span> The standard problem: minimum compliance</h2>
+<section id="the-standard-problem-minimum-compliance" class="level2" data-number="6.4">
+<h2 data-number="6.4" class="anchored" data-anchor-id="the-standard-problem-minimum-compliance"><span class="header-section-number">6.4</span> The standard problem: minimum compliance</h2>
 <p>On a fixed finite-element mesh with element volumes <span class="math inline">\(v_e\)</span>, the most common formulation is minimum compliance with a volume limit: minimize compliance (the work of the applied loads, so a lower value means a stiffer structure) within a fixed material budget:</p>
 <p><span class="math display">\[
 \begin{aligned}
@@ -943,8 +949,8 @@ Figure&nbsp;5.4: Sizing changes member dimensions, shape optimization moves an e
 \frac{\partial c}{\partial\rho_e}=-g'(\rho_e)\,u_e^{\mathsf T}K_e^0u_e\le0,
 \]</span></p>
 <p>because <span class="math inline">\(g'\ge0\)</span> (more density, more stiffness) and <span class="math inline">\(u_e^{\mathsf T}K_e^0u_e\ge0\)</span> (strain energy is never negative). It is strictly negative wherever the element deforms. For a standard compliance problem with <span class="math inline">\(V^\ast\)</span> below the total available active volume, the volume constraint is therefore active at the optimum (it holds as an equality, or binds); if <span class="math inline">\(V^\ast\)</span> exceeds the available material, the box constraints already force the all-solid feasible design. It is common to write the volume constraint as an equality when analyzing the active case, while keeping the inequality in the formulation so that inactive constraints (those that hold with slack) and non-monotone variants (where adding material need not lower compliance) are handled correctly.</p>
-<section id="why-compliance-is-a-useful-objective" class="level3" data-number="5.4.1">
-<h3 data-number="5.4.1" class="anchored" data-anchor-id="why-compliance-is-a-useful-objective"><span class="header-section-number">5.4.1</span> Why compliance is a useful objective</h3>
+<section id="why-compliance-is-a-useful-objective" class="level3" data-number="6.4.1">
+<h3 data-number="6.4.1" class="anchored" data-anchor-id="why-compliance-is-a-useful-objective"><span class="header-section-number">6.4.1</span> Why compliance is a useful objective</h3>
 <p>Compliance is a natural objective for several reasons:</p>
 <ul>
 <li>it is a single scalar that summarizes the global stiffness of the structure;</li>
@@ -1023,13 +1029,13 @@ Figure&nbsp;5.4: Sizing changes member dimensions, shape optimization moves an e
 <img src="figures/01-problem/top88_map.png" class="img-fluid figure-img" alt="Seven pairs of code boxes joined by arrows labelled problem, element, filter, solve, gradient, volume and update. Left boxes hold excerpts of the MATLAB 88-line code; right boxes hold the TopOpt.jl calls HalfMBB, FEASolver, DensityFilterFun, ComplianceFun, Zygote.gradient, VolumeFun, and Model with optimize and MMA87.">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-top88-map-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.5: The 88-line code block by block, next to the TopOpt.jl call that replaces each block (the calls follow the <a href="../tutorials/simp.html">SIMP tutorial</a>). The element matrix, assembly pattern and SIMP interpolation move into <code>FEASolver</code>; the filter matrix into <code>DensityFilterFun</code>; the solve and the compliance into <code>ComplianceFun</code>. The hand-derived sensitivities <code>dc</code> and <code>dv</code>, including their filtering, have no counterpart: Zygote composes the reverse rules of the building blocks. The OC bisection loop becomes a call to a general optimizer with an explicit volume constraint.
+Figure&nbsp;6.5: The 88-line code block by block, next to the TopOpt.jl call that replaces each block (the calls follow the <a href="../tutorials/simp.html">SIMP tutorial</a>). The element matrix, assembly pattern and SIMP interpolation move into <code>FEASolver</code>; the filter matrix into <code>DensityFilterFun</code>; the solve and the compliance into <code>ComplianceFun</code>. The hand-derived sensitivities <code>dc</code> and <code>dv</code>, including their filtering, have no counterpart: Zygote composes the reverse rules of the building blocks. The OC bisection loop becomes a call to a general optimizer with an explicit volume constraint.
 </figcaption>
 </figure>
 </div>
 </section>
-<section id="the-dual-formulation-minimum-volume-with-a-compliance-limit" class="level3" data-number="5.4.2">
-<h3 data-number="5.4.2" class="anchored" data-anchor-id="the-dual-formulation-minimum-volume-with-a-compliance-limit"><span class="header-section-number">5.4.2</span> The dual formulation: minimum volume with a compliance limit</h3>
+<section id="the-dual-formulation-minimum-volume-with-a-compliance-limit" class="level3" data-number="6.4.2">
+<h3 data-number="6.4.2" class="anchored" data-anchor-id="the-dual-formulation-minimum-volume-with-a-compliance-limit"><span class="header-section-number">6.4.2</span> The dual formulation: minimum volume with a compliance limit</h3>
 <p>Instead of minimizing compliance for a fixed material budget, one can minimize volume subject to an upper bound on compliance (swapping the objective and the constraint):</p>
 <p><span class="math display">\[
 \begin{aligned}
@@ -1046,14 +1052,14 @@ Figure&nbsp;5.5: The 88-line code block by block, next to the TopOpt.jl call tha
 <img src="figures/01-problem/standard_problem_tradeoff.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-standard-problem-tradeoff-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.6: The volume–compliance trade-off, computed: the half-MBB beam (<span class="math inline">\(90\times30\)</span>, <span class="math inline">\(p=3\)</span>, density filter <span class="math inline">\(r_{\min}=1.5\)</span>, TopOpt.jl with the 88-line OC update) optimized at ten volume fractions, with the designs above their points. The optimal compliance falls from 1157 at <span class="math inline">\(V=0.15\)</span> to 176 at <span class="math inline">\(V=0.6\)</span>; at <span class="math inline">\(V=0.4\)</span> it is 270. Because <span class="math inline">\(C^\ast(V)\)</span> decreases along this curve, “minimize compliance with <span class="math inline">\(V\le0.4\)</span>” and “minimize volume with <span class="math inline">\(C\le270\)</span>” ask for the same point. The curve itself is a set of local optima, and a minimum-volume solver can land on a different layout with nearly the same <span class="math inline">\((C,V)\)</span>. The two formulations are not literal Lagrangian duals.
+Figure&nbsp;6.6: The volume–compliance trade-off, computed: the half-MBB beam (<span class="math inline">\(90\times30\)</span>, <span class="math inline">\(p=3\)</span>, density filter <span class="math inline">\(r_{\min}=1.5\)</span>, TopOpt.jl with the 88-line OC update) optimized at ten volume fractions, with the designs above their points. The optimal compliance falls from 1157 at <span class="math inline">\(V=0.15\)</span> to 176 at <span class="math inline">\(V=0.6\)</span>; at <span class="math inline">\(V=0.4\)</span> it is 270. Because <span class="math inline">\(C^\ast(V)\)</span> decreases along this curve, “minimize compliance with <span class="math inline">\(V\le0.4\)</span>” and “minimize volume with <span class="math inline">\(C\le270\)</span>” ask for the same point. The curve itself is a set of local optima, and a minimum-volume solver can land on a different layout with nearly the same <span class="math inline">\((C,V)\)</span>. The two formulations are not literal Lagrangian duals.
 </figcaption>
 </figure>
 </div>
 <div class="topopt-widget" data-widget="pareto" data-src="widgets/pareto.json"><em>Interactive widget (needs JavaScript in the online book): hover over or slide along the volume–compliance curve to see the optimized design at each volume fraction.</em></div>
 </section>
-<section id="general-constrained-form" class="level3" data-number="5.4.3">
-<h3 data-number="5.4.3" class="anchored" data-anchor-id="general-constrained-form"><span class="header-section-number">5.4.3</span> General constrained form</h3>
+<section id="general-constrained-form" class="level3" data-number="6.4.3">
+<h3 data-number="6.4.3" class="anchored" data-anchor-id="general-constrained-form"><span class="header-section-number">6.4.3</span> General constrained form</h3>
 <p>Most methods in this book can be written as</p>
 <p><span class="math display">\[
 \begin{aligned}
@@ -1066,11 +1072,11 @@ Figure&nbsp;5.6: The volume–compliance trade-off, computed: the half-MBB beam 
 <p>where <span class="math inline">\(J(x)\)</span> is a generic scalar objective (distinct from the load vector <span class="math inline">\(f\)</span> used above), <span class="math inline">\(g_i\)</span> and <span class="math inline">\(h_j\)</span> are generic inequality and equality constraints (the constraint <span class="math inline">\(g_i\)</span> carries an index and is unrelated to the stiffness interpolation <span class="math inline">\(g(\rho)\)</span>), and <span class="math inline">\(x^{\mathrm{L}}\)</span>, <span class="math inline">\(x^{\mathrm{U}}\)</span> are lower and upper bounds. The design vector <span class="math inline">\(x\)</span> may be element densities, filtered variables, level-set nodal values, material fractions (one per material in a multi-material problem), or truss areas. The equality constraint <span class="math inline">\(K(x)u=f\)</span> is either eliminated by solving for <span class="math inline">\(u(x)\)</span> (the nested formulation) or kept explicitly as a constraint with <span class="math inline">\(u\)</span> as an optimization variable (the simultaneous formulation). The bounds encode the physically admissible design and are usually handled specially by the optimizer.</p>
 </section>
 </section>
-<section id="nested-versus-simultaneous-formulations" class="level2" data-number="5.5">
-<h2 data-number="5.5" class="anchored" data-anchor-id="nested-versus-simultaneous-formulations"><span class="header-section-number">5.5</span> Nested versus simultaneous formulations</h2>
+<section id="nested-versus-simultaneous-formulations" class="level2" data-number="6.5">
+<h2 data-number="6.5" class="anchored" data-anchor-id="nested-versus-simultaneous-formulations"><span class="header-section-number">6.5</span> Nested versus simultaneous formulations</h2>
 <p>There are two equivalent ways to write a design problem constrained by a partial differential equation (PDE), such as the elasticity equilibrium equation. The first eliminates the state equation; the second keeps it as a constraint. Here the <em>state</em> means the physical response field (displacement <span class="math inline">\(u\)</span>, or temperature in heat conduction).</p>
-<section id="nested-analysis-and-design-nand" class="level3" data-number="5.5.1">
-<h3 data-number="5.5.1" class="anchored" data-anchor-id="nested-analysis-and-design-nand"><span class="header-section-number">5.5.1</span> Nested analysis and design (NAND)</h3>
+<section id="nested-analysis-and-design-nand" class="level3" data-number="6.5.1">
+<h3 data-number="6.5.1" class="anchored" data-anchor-id="nested-analysis-and-design-nand"><span class="header-section-number">6.5.1</span> Nested analysis and design (NAND)</h3>
 <p>In the <strong>nested</strong> formulation, the state is a function of the design, <span class="math inline">\(u(\rho) = K(\rho)^{-1}f\)</span>, and the optimization problem is written only in the design variables. For minimum compliance,</p>
 <p><span class="math display">\[
 \min_{\rho}\; c(\rho)=f^{\mathsf T}K(\rho)^{-1}f
@@ -1080,8 +1086,8 @@ Figure&nbsp;5.6: The volume–compliance trade-off, computed: the half-MBB beam 
 <p>This reduces the number of optimization variables to the number of design variables. It also means that every objective or constraint evaluation requires a linear solve, and every gradient requires the adjoint of that solve. The inverse <span class="math inline">\(K^{-1}\)</span> is never formed: the state is computed by solving a linear system, and the adjoint is computed by solving another linear system with the same matrix. NAND is the formulation used by most density-based and level-set methods in this book, and by TopOpt.jl’s <code>ComplianceFun</code>, <code>VolumeFun</code>, <code>StressPNormFun</code>, and related functions.</p>
 <p>Because the stiffness matrix must be invertible for every design evaluated by the optimizer, a completely void region would make <span class="math inline">\(K\)</span> singular (non-invertible) if it isolates a node or creates an unsupported rigid-body mode. The floor <span class="math inline">\(x_{\min}&gt;0\)</span> in the SIMP interpolation, the domain mask (cells excluded from the active design domain), and the fixed-element projector (a map that pins selected elements to solid or void and exposes only free design variables to the optimizer) all work to keep the discrete problem well posed (solvable and numerically stable). A design that still becomes singular should be reported rather than silently regularized. The <a href="./fea-solvers.html">solver failure behavior</a> explains why TopOpt.jl warns when a direct factorization fails.</p>
 </section>
-<section id="simultaneous-analysis-and-design-sand" class="level3" data-number="5.5.2">
-<h3 data-number="5.5.2" class="anchored" data-anchor-id="simultaneous-analysis-and-design-sand"><span class="header-section-number">5.5.2</span> Simultaneous analysis and design (SAND)</h3>
+<section id="simultaneous-analysis-and-design-sand" class="level3" data-number="6.5.2">
+<h3 data-number="6.5.2" class="anchored" data-anchor-id="simultaneous-analysis-and-design-sand"><span class="header-section-number">6.5.2</span> Simultaneous analysis and design (SAND)</h3>
 <p>In the <strong>simultaneous</strong> formulation, the displacement <span class="math inline">\(u\)</span> is an independent optimization variable and equilibrium is an equality constraint:</p>
 <p><span class="math display">\[
 \begin{aligned}
@@ -1105,30 +1111,30 @@ Figure&nbsp;5.6: The volume–compliance trade-off, computed: the half-MBB beam 
 <img src="figures/01-problem/nested_vs_simultaneous.png" class="img-fluid figure-img" alt="Design-displacement plane with the equilibrium curve u = 1/rho: the nested (NAND) iterates stay on the curve, while the simultaneous (SAND) iterates cut through the plane and reach the curve only at the optimum (0.5, 2).">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-nested-vs-simultaneous-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.7: <strong>Nested versus simultaneous, on a problem small enough to draw.</strong> One spring of stiffness <span class="math inline">\(k=\rho\)</span> carries a unit load; we minimize <span class="math inline">\(u+4\rho\)</span> subject to equilibrium <span class="math inline">\(\rho u=1\)</span>, whose optimum is <span class="math inline">\(\rho=0.5\)</span>, <span class="math inline">\(u=2\)</span>. Both runs start at <span class="math inline">\(\rho=0.15\)</span>. NAND (blue) has one variable: every iterate solves equilibrium first, so the path slides along the curve <span class="math inline">\(u=1/\rho\)</span> and ends at <span class="math inline">\((0.498, 2.006)\)</span> after 50 gradient steps. SAND (orange) treats <span class="math inline">\(\rho\)</span> and <span class="math inline">\(u\)</span> as two independent variables and enforces <span class="math inline">\(\rho u=1\)</span> with an augmented Lagrangian; its iterates start off the curve, cut across the plane, and reach the curve only near the end, at <span class="math inline">\((0.5001, 1.9997)\)</span> after 400 steps. Dots mark the iterates (every eighth for SAND). The circle marks a disk around a feasible point: it always leaves the curve, so the feasible set has no interior for SAND iterates to stay inside. For the <span class="math inline">\(160\times40\)</span> cantilever the same choice means 6 400 variables for NAND against <span class="math inline">\(6\,400+13\,202=19\,602\)</span> for SAND. The takeaway: NAND is always physically consistent but needs a full solve per step, while SAND is cheaper per step but is in equilibrium only at convergence.
+Figure&nbsp;6.7: <strong>Nested versus simultaneous, on a problem small enough to draw.</strong> One spring of stiffness <span class="math inline">\(k=\rho\)</span> carries a unit load; we minimize <span class="math inline">\(u+4\rho\)</span> subject to equilibrium <span class="math inline">\(\rho u=1\)</span>, whose optimum is <span class="math inline">\(\rho=0.5\)</span>, <span class="math inline">\(u=2\)</span>. Both runs start at <span class="math inline">\(\rho=0.15\)</span>. NAND (blue) has one variable: every iterate solves equilibrium first, so the path slides along the curve <span class="math inline">\(u=1/\rho\)</span> and ends at <span class="math inline">\((0.498, 2.006)\)</span> after 50 gradient steps. SAND (orange) treats <span class="math inline">\(\rho\)</span> and <span class="math inline">\(u\)</span> as two independent variables and enforces <span class="math inline">\(\rho u=1\)</span> with an augmented Lagrangian; its iterates start off the curve, cut across the plane, and reach the curve only near the end, at <span class="math inline">\((0.5001, 1.9997)\)</span> after 400 steps. Dots mark the iterates (every eighth for SAND). The circle marks a disk around a feasible point: it always leaves the curve, so the feasible set has no interior for SAND iterates to stay inside. For the <span class="math inline">\(160\times40\)</span> cantilever the same choice means 6 400 variables for NAND against <span class="math inline">\(6\,400+13\,202=19\,602\)</span> for SAND. The takeaway: NAND is always physically consistent but needs a full solve per step, while SAND is cheaper per step but is in equilibrium only at convergence.
 </figcaption>
 </figure>
 </div>
 </section>
 </section>
-<section id="continuous-relaxation-and-discretization" class="level2" data-number="5.6">
-<h2 data-number="5.6" class="anchored" data-anchor-id="continuous-relaxation-and-discretization"><span class="header-section-number">5.6</span> Continuous relaxation and discretization</h2>
-<p>The true topology problem is binary: each point or element either contains material or does not. With <span class="math inline">\(n\)</span> elements, there are <span class="math inline">\(2^n\)</span> candidate designs, which is combinatorial and intractable for realistic meshes (the candidates cannot be enumerated in practice). A tiny <span class="math inline">\(4\times3\)</span> mesh already has <span class="math inline">\(2^{12}=4096\)</span> designs; the <span class="math inline">\(160\times40\)</span> cantilever has <span class="math inline">\(2^{6400}\approx10^{1927}\)</span>, far more than the roughly <span class="math inline">\(10^{80}\)</span> atoms in the observable universe. The tiny mesh can still be enumerated, and <a href="#fig-enumeration" class="quarto-xref">Figure&nbsp;<span>5.8</span></a> does so to show what the relaxation gains and loses.</p>
+<section id="continuous-relaxation-and-discretization" class="level2" data-number="6.6">
+<h2 data-number="6.6" class="anchored" data-anchor-id="continuous-relaxation-and-discretization"><span class="header-section-number">6.6</span> Continuous relaxation and discretization</h2>
+<p>The true topology problem is binary: each point or element either contains material or does not. With <span class="math inline">\(n\)</span> elements, there are <span class="math inline">\(2^n\)</span> candidate designs, which is combinatorial and intractable for realistic meshes (the candidates cannot be enumerated in practice). A tiny <span class="math inline">\(4\times3\)</span> mesh already has <span class="math inline">\(2^{12}=4096\)</span> designs; the <span class="math inline">\(160\times40\)</span> cantilever has <span class="math inline">\(2^{6400}\approx10^{1927}\)</span>, far more than the roughly <span class="math inline">\(10^{80}\)</span> atoms in the observable universe. The tiny mesh can still be enumerated, and <a href="#fig-enumeration" class="quarto-xref">Figure&nbsp;<span>6.8</span></a> does so to show what the relaxation gains and loses.</p>
 <div id="fig-enumeration" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-enumeration-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/01-problem/enumeration.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-enumeration-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.8: Every solid–void design of a <span class="math inline">\(4\times3\)</span> cantilever (fixed left edge, load at the right), computed. Each grey dot is one of the 4096 designs, placed by its number of solid cells and its compliance; void cells keep a floor of <span class="math inline">\(10^{-3}\)</span>, so designs that do not connect the load to the support sit near <span class="math inline">\(10^4\)</span>. The orange line joins the best design at each volume. With 6 of 12 cells solid, the best of the 924 binary designs has <span class="math inline">\(c=53.03\)</span>, and it is held together only through element corners, the kind of link that the filters of <a href="./03-filters.html">Filters and Length Scale</a> forbid. The relaxed problem with <span class="math inline">\(p=1\)</span> (purple squares) is convex and gives a lower bound, <span class="math inline">\(c=21.27\)</span>; relaxed SIMP with <span class="math inline">\(p=3\)</span> (blue dots) gives <span class="math inline">\(c=41.77\)</span>, but keeping its 6 densest cells gives <span class="math inline">\(c=477.5\)</span>, nine times worse than the binary optimum. With 8 cells solid, rounding the <span class="math inline">\(p=3\)</span> design recovers the binary optimum <span class="math inline">\(c=20.04\)</span> exactly. The takeaway: relaxation turns an impossible search into a smooth one, but a gray optimum must be pushed toward 0/1 by the method itself (penalty, projection), not rounded afterwards.
+Figure&nbsp;6.8: Every solid–void design of a <span class="math inline">\(4\times3\)</span> cantilever (fixed left edge, load at the right), computed. Each grey dot is one of the 4096 designs, placed by its number of solid cells and its compliance; void cells keep a floor of <span class="math inline">\(10^{-3}\)</span>, so designs that do not connect the load to the support sit near <span class="math inline">\(10^4\)</span>. The orange line joins the best design at each volume. With 6 of 12 cells solid, the best of the 924 binary designs has <span class="math inline">\(c=53.03\)</span>, and it is held together only through element corners, the kind of link that the filters of <a href="./03-filters.html">Filters and Length Scale</a> forbid. The relaxed problem with <span class="math inline">\(p=1\)</span> (purple squares) is convex and gives a lower bound, <span class="math inline">\(c=21.27\)</span>; relaxed SIMP with <span class="math inline">\(p=3\)</span> (blue dots) gives <span class="math inline">\(c=41.77\)</span>, but keeping its 6 densest cells gives <span class="math inline">\(c=477.5\)</span>, nine times worse than the binary optimum. With 8 cells solid, rounding the <span class="math inline">\(p=3\)</span> design recovers the binary optimum <span class="math inline">\(c=20.04\)</span> exactly. The takeaway: relaxation turns an impossible search into a smooth one, but a gray optimum must be pushed toward 0/1 by the method itself (penalty, projection), not rounded afterwards.
 </figcaption>
 </figure>
 </div>
 <p>Density methods relax the binary constraint by allowing intermediate values <span class="math inline">\(\rho_e\in[0,1]\)</span> and add an interpolation law that makes intermediate densities inefficient. The relaxation is not an approximation that can be ignored: the choice of interpolation, penalty, filter, and mesh determines the relation between the relaxed continuous problem and the intended binary design. The SIMP penalty and its alternatives are developed in <a href="./02-material.html">From Density to Stiffness</a>.</p>
 <p>There are two levels of approximation to keep separate:</p>
 <ol type="1">
-<li><strong>Continuum relaxation.</strong> Even before discretizing the domain, allowing a smoothly varying density field requires a relaxation of the original material-void problem. Homogenization provides a rigorous route by optimizing microstructure: each point is filled with a tiny periodic cell (for example a square cell with a rectangular hole, or a layered “laminate” of solid and void) whose shape sets the effective stiffness, and the cell geometry becomes the design, while SIMP and related schemes use a phenomenological interpolation (a fitted formula that mimics the effect of microstructure without modeling it explicitly; <a href="#fig-microstructures" class="quarto-xref">Figure&nbsp;<span>5.9</span></a>). The continuum problem can be ill-posed (it may have no minimum) without a length scale, because finer and finer mixtures can keep lowering compliance.</li>
-<li><strong>Finite-element discretization.</strong> The continuum density field is replaced by one value per element. This introduces numerical artifacts: checkerboarding (alternating solid and void element patterns), mesh dependence (the optimal design keeps changing as the mesh is refined instead of converging), and artificial stiffness in some element patterns. Filters and projections restore a length scale and regularize the discretization (make the discrete problem well behaved). <a href="03-filters.html#fig-mesh-dependence" class="quarto-xref">Figure&nbsp;<span>7.2</span></a> in <a href="./03-filters.html">Filters and Length Scale</a> shows mesh dependence on three meshes, with and without a filter.</li>
+<li><strong>Continuum relaxation.</strong> Even before discretizing the domain, allowing a smoothly varying density field requires a relaxation of the original material-void problem. Homogenization provides a rigorous route by optimizing microstructure: each point is filled with a tiny periodic cell (for example a square cell with a rectangular hole, or a layered “laminate” of solid and void) whose shape sets the effective stiffness, and the cell geometry becomes the design, while SIMP and related schemes use a phenomenological interpolation (a fitted formula that mimics the effect of microstructure without modeling it explicitly; <a href="#fig-microstructures" class="quarto-xref">Figure&nbsp;<span>6.9</span></a>). The continuum problem can be ill-posed (it may have no minimum) without a length scale, because finer and finer mixtures can keep lowering compliance.</li>
+<li><strong>Finite-element discretization.</strong> The continuum density field is replaced by one value per element. This introduces numerical artifacts: checkerboarding (alternating solid and void element patterns), mesh dependence (the optimal design keeps changing as the mesh is refined instead of converging), and artificial stiffness in some element patterns. Filters and projections restore a length scale and regularize the discretization (make the discrete problem well behaved). <a href="03-filters.html#fig-mesh-dependence" class="quarto-xref">Figure&nbsp;<span>8.2</span></a> in <a href="./03-filters.html">Filters and Length Scale</a> shows mesh dependence on three meshes, with and without a filter.</li>
 </ol>
 <div id="fig-microstructures" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
@@ -1136,29 +1142,29 @@ Figure&nbsp;5.8: Every solid–void design of a <span class="math inline">\(4\ti
 <img src="figures/01-problem/microstructures.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-microstructures-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.9: What a gray density stands for (schematic). Left: a periodic cell with a rectangular hole, whose size and angle are the design variables in the homogenization method. Middle: a rank-2 laminate, layers made of finer layers, which is the optimal microstructure for compliance in homogenization theory. Right: SIMP replaces all geometry by one number <span class="math inline">\(\rho\)</span> and the fitted law <span class="math inline">\(E=\rho^pE_0\)</span>. The takeaway: homogenization gives intermediate densities a physical meaning, while SIMP treats them as a numerical device to be penalized away.
+Figure&nbsp;6.9: What a gray density stands for (schematic). Left: a periodic cell with a rectangular hole, whose size and angle are the design variables in the homogenization method. Middle: a rank-2 laminate, layers made of finer layers, which is the optimal microstructure for compliance in homogenization theory. Right: SIMP replaces all geometry by one number <span class="math inline">\(\rho\)</span> and the fitted law <span class="math inline">\(E=\rho^pE_0\)</span>. The takeaway: homogenization gives intermediate densities a physical meaning, while SIMP treats them as a numerical device to be penalized away.
 </figcaption>
 </figure>
 </div>
 <p>The finite-element discretization is detailed in <a href="./fea.html">Finite-Element Analysis</a>. The key point for this chapter is that the optimized design is a discrete approximation; a result on one mesh should not be compared directly with a result on another mesh without checking convergence and the filter radius.</p>
-<section id="why-the-problem-is-nonconvex" class="level3" data-number="5.6.1">
-<h3 data-number="5.6.1" class="anchored" data-anchor-id="why-the-problem-is-nonconvex"><span class="header-section-number">5.6.1</span> Why the problem is nonconvex</h3>
-<p>Even the minimum-compliance problem with a linear volume constraint is nonconvex in the density variables. A convex function curves upward so that every local minimum is a global minimum, and a convex set contains the straight segment between any two of its points; minimizing a convex function over a convex set is a convex problem. The compliance <span class="math inline">\(f^{\mathsf T}K(\rho)^{-1}f\)</span> is a convex function of <span class="math inline">\(K\)</span> (and hence of a linear stiffness interpolation), so with <span class="math inline">\(p=1\)</span> the compliance problem is convex. The scalar version shows why: a single spring of stiffness <span class="math inline">\(k\)</span> under force <span class="math inline">\(f\)</span> has <span class="math inline">\(c(k)=f^2/k\)</span>, and <span class="math inline">\(c''(k)=2f^2/k^3&gt;0\)</span> for <span class="math inline">\(k&gt;0\)</span>. For matrices, the Schur complement gives <span class="math inline">\(f^{\mathsf T}K^{-1}f\le t\iff\begin{pmatrix}K&amp;f\\f^{\mathsf T}&amp;t\end{pmatrix}\succeq0\)</span> for <span class="math inline">\(K\succ0\)</span>; the right-hand side is linear in <span class="math inline">\((K,t)\)</span>, so the set of <span class="math inline">\((K,t)\)</span> satisfying it is convex, and a function with a convex epigraph is convex. With <span class="math inline">\(p&gt;1\)</span>, <span class="math inline">\(K\)</span> is no longer linear in <span class="math inline">\(\rho\)</span>. Two parallel springs <span class="math inline">\(k_i=\rho_i^3\)</span> sharing a unit force with <span class="math inline">\(\rho_1+\rho_2=1\)</span> show what goes wrong: <span class="math inline">\(c=1/(\rho_1^3+\rho_2^3)\)</span> is <em>largest</em> at the even split <span class="math inline">\(\rho_1=\rho_2=\tfrac12\)</span> and smallest at the two binary designs, which are competing local minima. Penalization pushes toward 0/1 precisely by making the problem nonconvex (<a href="#fig-two-spring-nonconvexity" class="quarto-xref">Figure&nbsp;<span>5.10</span></a>).</p>
+<section id="why-the-problem-is-nonconvex" class="level3" data-number="6.6.1">
+<h3 data-number="6.6.1" class="anchored" data-anchor-id="why-the-problem-is-nonconvex"><span class="header-section-number">6.6.1</span> Why the problem is nonconvex</h3>
+<p>Even the minimum-compliance problem with a linear volume constraint is nonconvex in the density variables. A convex function curves upward so that every local minimum is a global minimum, and a convex set contains the straight segment between any two of its points; minimizing a convex function over a convex set is a convex problem. The compliance <span class="math inline">\(f^{\mathsf T}K(\rho)^{-1}f\)</span> is a convex function of <span class="math inline">\(K\)</span> (and hence of a linear stiffness interpolation), so with <span class="math inline">\(p=1\)</span> the compliance problem is convex. The scalar version shows why: a single spring of stiffness <span class="math inline">\(k\)</span> under force <span class="math inline">\(f\)</span> has <span class="math inline">\(c(k)=f^2/k\)</span>, and <span class="math inline">\(c''(k)=2f^2/k^3&gt;0\)</span> for <span class="math inline">\(k&gt;0\)</span>. For matrices, the Schur complement gives <span class="math inline">\(f^{\mathsf T}K^{-1}f\le t\iff\begin{pmatrix}K&amp;f\\f^{\mathsf T}&amp;t\end{pmatrix}\succeq0\)</span> for <span class="math inline">\(K\succ0\)</span>; the right-hand side is linear in <span class="math inline">\((K,t)\)</span>, so the set of <span class="math inline">\((K,t)\)</span> satisfying it is convex, and a function with a convex epigraph is convex. With <span class="math inline">\(p&gt;1\)</span>, <span class="math inline">\(K\)</span> is no longer linear in <span class="math inline">\(\rho\)</span>. Two parallel springs <span class="math inline">\(k_i=\rho_i^3\)</span> sharing a unit force with <span class="math inline">\(\rho_1+\rho_2=1\)</span> show what goes wrong: <span class="math inline">\(c=1/(\rho_1^3+\rho_2^3)\)</span> is <em>largest</em> at the even split <span class="math inline">\(\rho_1=\rho_2=\tfrac12\)</span> and smallest at the two binary designs, which are competing local minima. Penalization pushes toward 0/1 precisely by making the problem nonconvex (<a href="#fig-two-spring-nonconvexity" class="quarto-xref">Figure&nbsp;<span>6.10</span></a>).</p>
 <div id="fig-two-spring-nonconvexity" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-two-spring-nonconvexity-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="quarto-video"><video id="video_shortcode_videojs_video2" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/01-problem/two_spring_sweep.mp4"></video></div>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-two-spring-nonconvexity-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.10: <strong>Two parallel springs as <span class="math inline">\(p\)</span> grows from 1 to 3.</strong> The springs <span class="math inline">\(k_i=\rho_i^p\)</span> share a unit force. Left: compliance along the volume line <span class="math inline">\(\rho_1+\rho_2=1\)</span>. At <span class="math inline">\(p=1\)</span> the curve is flat at <span class="math inline">\(c=1\)</span>, so every split is equally good; as <span class="math inline">\(p\)</span> grows the middle rises, and at <span class="math inline">\(p=3\)</span> the even split costs <span class="math inline">\(c=1/(2\cdot0.5^3)=4\)</span>, four times the binary designs. Right: <span class="math inline">\(\log c\)</span> over the whole <span class="math inline">\((\rho_1,\rho_2)\)</span> square, with the volume line in orange; the dark (flexible) region near the origin spreads outward as <span class="math inline">\(p\)</span> grows. The takeaway: penalization makes intermediate densities expensive by making the problem nonconvex, and the two binary designs become separate local minima.
+Figure&nbsp;6.10: <strong>Two parallel springs as <span class="math inline">\(p\)</span> grows from 1 to 3.</strong> The springs <span class="math inline">\(k_i=\rho_i^p\)</span> share a unit force. Left: compliance along the volume line <span class="math inline">\(\rho_1+\rho_2=1\)</span>. At <span class="math inline">\(p=1\)</span> the curve is flat at <span class="math inline">\(c=1\)</span>, so every split is equally good; as <span class="math inline">\(p\)</span> grows the middle rises, and at <span class="math inline">\(p=3\)</span> the even split costs <span class="math inline">\(c=1/(2\cdot0.5^3)=4\)</span>, four times the binary designs. Right: <span class="math inline">\(\log c\)</span> over the whole <span class="math inline">\((\rho_1,\rho_2)\)</span> square, with the volume line in orange; the dark (flexible) region near the origin spreads outward as <span class="math inline">\(p\)</span> grows. The takeaway: penalization makes intermediate densities expensive by making the problem nonconvex, and the two binary designs become separate local minima.
 </figcaption>
 </figure>
 </div>
 <p>In a real mesh this is the general picture; the nonconvexity enters through the material interpolation <span class="math inline">\(\rho^p\)</span> with <span class="math inline">\(p&gt;1\)</span> and through the need to recover a binary design. This is why continuation methods gradually increase the penalty exponent starting at <span class="math inline">\(p=1\)</span>. For <span class="math inline">\(p&gt;1\)</span>, the landscape can have many local minima (designs that are better than all nearby designs but not the best possible), and the result depends on the initial design, the penalty path, the filter, and the optimizer. The theory of SIMP convergence is discussed in <a href="./02-material.html">From Density to Stiffness</a>; the practical implication is that a single optimization run should be checked with continuation, a second starting design (initial density distribution), or both.</p>
 </section>
 </section>
-<section id="design-variables-are-not-always-densities" class="level2" data-number="5.7">
-<h2 data-number="5.7" class="anchored" data-anchor-id="design-variables-are-not-always-densities"><span class="header-section-number">5.7</span> Design variables are not always densities</h2>
+<section id="design-variables-are-not-always-densities" class="level2" data-number="6.7">
+<h2 data-number="6.7" class="anchored" data-anchor-id="design-variables-are-not-always-densities"><span class="header-section-number">6.7</span> Design variables are not always densities</h2>
 <p>A <strong>design variable</strong> is any number the optimizer changes. In a density representation it is a raw element density. In a filtered and projected representation, the design variable is an unfiltered density and the physical density is a function of it. In a level-set representation, the design variables are nodal signed-distance values or a boundary parameterization, and the physical density is an area fraction. In a multi-material problem, the design variables are material fractions (possibly stored as transformed variables that map to fractions). In a truss problem, they are normalized cross-sectional areas.</p>
 <p>TopOpt.jl separates these roles through design representations. An <code>AbstractDesignRepresentation</code> maps a vector of design variables to a <code>PseudoDensities</code> field in the mesh’s element ordering (Ferrite cell order). The same solver, compliance function, volume function, and optimizer can then be composed with different representations. The two main representations are:</p>
 <ul>
@@ -1170,8 +1176,8 @@ Figure&nbsp;5.10: <strong>Two parallel springs as <span class="math inline">\(p\
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>ls_rep  <span class="op">=</span> TopOpt.LevelSet.<span class="fu">SignedDistanceDensityMap</span>(problem; interface_width<span class="op">=</span><span class="fl">0.5</span>)</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>den_rep <span class="op">=</span> <span class="fu">DensityRepresentation</span>(ls_rep)  <span class="co"># same problem and mask, one variable per cell</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><code>den_rep</code> optimizes element densities on the same mesh and domain mask; the nodal <span class="math inline">\(\phi\)</span> variables are not used. The physics problem is unchanged.</p>
-<section id="pseudodensities-and-stage-flags" class="level3" data-number="5.7.1">
-<h3 data-number="5.7.1" class="anchored" data-anchor-id="pseudodensities-and-stage-flags"><span class="header-section-number">5.7.1</span> PseudoDensities and stage flags</h3>
+<section id="pseudodensities-and-stage-flags" class="level3" data-number="6.7.1">
+<h3 data-number="6.7.1" class="anchored" data-anchor-id="pseudodensities-and-stage-flags"><span class="header-section-number">6.7.1</span> PseudoDensities and stage flags</h3>
 <p>The <code>PseudoDensities{I,P,F}</code> wrapper records three flags encoded in its type (so they are known at compile time):</p>
 <ul>
 <li><code>I</code>: reserved for interpolation (the solver interpolates internally);</li>
@@ -1181,8 +1187,8 @@ Figure&nbsp;5.10: <strong>Two parallel springs as <span class="math inline">\(p\
 <p>These flags are <strong>labels, not guards</strong>: they record what has been applied, but the library does not use them to prevent an operation from being applied twice: filters and projections set <code>F=true</code>, applying a penalty function sets <code>P=true</code>, projections preserve existing flags, and the library does not check whether an operation was already performed. The caller is responsible for composing the intended chain, for example <code>comp(filter(PseudoDensities(x)))</code>, and for ensuring that compliance and volume see the same physical field. <code>ComplianceFun</code> accepts any <code>PseudoDensities</code> field and applies the solver’s penalty/interpolation itself; it does not require a pre-penalized field. If the objective uses the filtered field but the volume constraint uses the raw field, the optimizer is not enforcing the intended volume. The wrapper has a reverse-mode derivative rule for automatic differentiation (AD), which propagates gradients backward through a computation, so filters and projections compose with the surrounding AD graph (the record of operations built during automatic differentiation). The <a href="./04-sensitivities.html">sensitivities chapter</a> explains the chain rule and the implementation.</p>
 </section>
 </section>
-<section id="fixed-regions-excluded-domains-and-masks" class="level2" data-number="5.8">
-<h2 data-number="5.8" class="anchored" data-anchor-id="fixed-regions-excluded-domains-and-masks"><span class="header-section-number">5.8</span> Fixed regions, excluded domains, and masks</h2>
+<section id="fixed-regions-excluded-domains-and-masks" class="level2" data-number="6.8">
+<h2 data-number="6.8" class="anchored" data-anchor-id="fixed-regions-excluded-domains-and-masks"><span class="header-section-number">6.8</span> Fixed regions, excluded domains, and masks</h2>
 <p>Practical problems often have parts of the design region that cannot change:</p>
 <ul>
 <li>a <strong>solid (black)</strong> region where a load is applied, a support is attached, or a bolt hole must remain;</li>
@@ -1199,13 +1205,13 @@ Figure&nbsp;5.10: <strong>Two parallel springs as <span class="math inline">\(p\
 <img src="figures/01-problem/fixed_regions_lbeam.png" class="img-fluid figure-img" alt="A 20 by 20 grid. The upper-right quarter is crossed out as masked. A round group of cells marked 0 sits in the upper-left arm, and a two-by-four block of cells marked 1 sits at the right edge of the lower arm where a downward load arrow acts. The top edge of the upper-left arm is clamped. A legend explains free, fixed solid, fixed void and masked cells.">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-fixed-regions-masks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.11: The three kinds of non-free cells on the L-shaped beam, built on a rectangular <span class="math inline">\(20\times20\)</span> grid (schematic). The upper-right quarter is masked out, as <code>LBeam(...; mesh = :rectangle)</code> does through its domain mask: those cells are excluded from the design domain and from the volume normalization. The clamp sits on the top edge of the remaining arm and the load at the midpoint of the right edge of the lower arm. A fixed solid pad under the load is pinned to 1 so that the load always acts on material. A fixed void keep-out hole is pinned to 0 but stays in the analysis mesh at the void floor. Only the free cells are design variables.
+Figure&nbsp;6.11: The three kinds of non-free cells on the L-shaped beam, built on a rectangular <span class="math inline">\(20\times20\)</span> grid (schematic). The upper-right quarter is masked out, as <code>LBeam(...; mesh = :rectangle)</code> does through its domain mask: those cells are excluded from the design domain and from the volume normalization. The clamp sits on the top edge of the remaining arm and the load at the midpoint of the right edge of the lower arm. A fixed solid pad under the load is pinned to 1 so that the load always acts on material. A fixed void keep-out hole is pinned to 0 but stays in the analysis mesh at the void floor. Only the free cells are design variables.
 </figcaption>
 </figure>
 </div>
 </section>
-<section id="boundary-conditions-loads-and-benchmark-problems" class="level2" data-number="5.9">
-<h2 data-number="5.9" class="anchored" data-anchor-id="boundary-conditions-loads-and-benchmark-problems"><span class="header-section-number">5.9</span> Boundary conditions, loads, and benchmark problems</h2>
+<section id="boundary-conditions-loads-and-benchmark-problems" class="level2" data-number="6.9">
+<h2 data-number="6.9" class="anchored" data-anchor-id="boundary-conditions-loads-and-benchmark-problems"><span class="header-section-number">6.9</span> Boundary conditions, loads, and benchmark problems</h2>
 <p>A well-posed (well-defined and stable) structural topology problem needs enough supports to remove all rigid-body modes and a load path (a chain of material connecting the loaded region to the supports). The canonical continuum constructor is</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>grid <span class="op">=</span> <span class="fu">RectilinearGrid</span>((<span class="fl">40</span>, <span class="fl">20</span>), (<span class="fl">1.0</span>, <span class="fl">1.0</span>))  <span class="co"># 40×20 elements of size 1×1</span></span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>E, ν <span class="op">=</span> <span class="fl">1.0</span>, <span class="fl">0.3</span></span>
@@ -1235,7 +1241,7 @@ Figure&nbsp;5.11: The three kinds of non-free cells on the L-shaped beam, built 
 <img src="figures/01-problem/benchmarks_cantilever_mbb.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-benchmarks-cantilever-mbb-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.12: Benchmark schematics (not to scale). Point-load cantilever: fixed left edge and downward point load at the right-edge midpoint. HalfMBB: the full MBB beam (top) rests on two supports and carries a load <span class="math inline">\(2F\)</span> at mid-span; it is symmetric about the dashed line, so only one half is modeled (bottom, enlarged). The cut edge becomes the left edge of the model, where rollers set <span class="math inline">\(u_x=0\)</span> (a mirror plane); the half load <span class="math inline">\(F\)</span> acts at its top-left corner and the support becomes a roller at the bottom-right node (<span class="math inline">\(u_y=0\)</span>). Halving the model halves the cost and gives the same design, mirrored.
+Figure&nbsp;6.12: Benchmark schematics (not to scale). Point-load cantilever: fixed left edge and downward point load at the right-edge midpoint. HalfMBB: the full MBB beam (top) rests on two supports and carries a load <span class="math inline">\(2F\)</span> at mid-span; it is symmetric about the dashed line, so only one half is modeled (bottom, enlarged). The cut edge becomes the left edge of the model, where rollers set <span class="math inline">\(u_x=0\)</span> (a mirror plane); the half load <span class="math inline">\(F\)</span> acts at its top-left corner and the support becomes a roller at the bottom-right node (<span class="math inline">\(u_y=0\)</span>). Halving the model halves the cost and gives the same design, mirrored.
 </figcaption>
 </figure>
 </div>
@@ -1245,35 +1251,35 @@ Figure&nbsp;5.12: Benchmark schematics (not to scale). Point-load cantilever: fi
 <img src="figures/01-problem/benchmarks_lbeam_tiebeam.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-benchmarks-lbeam-tiebeam-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.13: Benchmark schematics (not to scale). L-beam: fixed top edge of the left arm and a downward point load at the right end of the lower arm; the re-entrant corner is where stress concentrates. Tie-beam: a <span class="math inline">\(32\times3\)</span> beam fixed on the left with a <span class="math inline">\(1\times4\)</span> column near its right end; pressure <span class="math inline">\(2F\)</span> pushes on the right face and a pressure <span class="math inline">\(-F\)</span> pulls down on the bottom face under the column. The column top rests on a roller (vertical displacement fixed, horizontal free).
+Figure&nbsp;6.13: Benchmark schematics (not to scale). L-beam: fixed top edge of the left arm and a downward point load at the right end of the lower arm; the re-entrant corner is where stress concentrates. Tie-beam: a <span class="math inline">\(32\times3\)</span> beam fixed on the left with a <span class="math inline">\(1\times4\)</span> column near its right end; pressure <span class="math inline">\(2F\)</span> pushes on the right face and a pressure <span class="math inline">\(-F\)</span> pulls down on the bottom face under the column. The column top rests on a roller (vertical displacement fixed, horizontal free).
 </figcaption>
 </figure>
 </div>
-<p><a href="#fig-benchmark-gallery" class="quarto-xref">Figure&nbsp;<span>5.14</span></a> shows what each benchmark looks like after optimization with one fixed set of settings, so you know what a correct run should produce before you start changing parameters.</p>
+<p><a href="#fig-benchmark-gallery" class="quarto-xref">Figure&nbsp;<span>6.14</span></a> shows what each benchmark looks like after optimization with one fixed set of settings, so you know what a correct run should produce before you start changing parameters.</p>
 <div id="fig-benchmark-gallery" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-benchmark-gallery-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/01-problem/benchmark_gallery.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-benchmark-gallery-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.14: Reference results for the four benchmarks, computed with TopOpt.jl (script <code>manim/01-problem/benchmark_gallery.jl</code>). Settings: default constructors (plane strain, <span class="math inline">\(E=1\)</span>, <span class="math inline">\(\nu=0.3\)</span>, unit load), volume fraction 0.5, <span class="math inline">\(x_{\min}=10^{-3}\)</span>, MMA87 with penalty continuation <span class="math inline">\(p=1\to2\to3\)</span>, density filter <span class="math inline">\(r_{\min}=3\)</span> (none for the tie-beam). PointLoadCantilever <span class="math inline">\(160\times40\)</span>: <span class="math inline">\(c=394.6\)</span>. HalfMBB <span class="math inline">\(120\times40\)</span>: <span class="math inline">\(c=198.5\)</span>. LBeam (default <span class="math inline">\(100\times100\)</span> L): <span class="math inline">\(c=73.17\)</span>. TieBeam (column top on a roller): <span class="math inline">\(c=927.2\)</span>. “Grayness” is the share of cells with <span class="math inline">\(0.1&lt;\rho&lt;0.9\)</span>; the 25–41% here comes mostly from the blurred edges that a filter of radius 3 leaves, and drops when a projection is added (<a href="./03-filters.html">Filters and Length Scale</a>). The tie-beam mesh has only 100 cells and no filter, so its result is coarse; it is shown as computed. The takeaway: compare your own run with these pictures first; compliance values are comparable only with the same mesh, material, load and settings.
+Figure&nbsp;6.14: Reference results for the four benchmarks, computed with TopOpt.jl (script <code>manim/01-problem/benchmark_gallery.jl</code>). Settings: default constructors (plane strain, <span class="math inline">\(E=1\)</span>, <span class="math inline">\(\nu=0.3\)</span>, unit load), volume fraction 0.5, <span class="math inline">\(x_{\min}=10^{-3}\)</span>, MMA87 with penalty continuation <span class="math inline">\(p=1\to2\to3\)</span>, density filter <span class="math inline">\(r_{\min}=3\)</span> (none for the tie-beam). PointLoadCantilever <span class="math inline">\(160\times40\)</span>: <span class="math inline">\(c=394.6\)</span>. HalfMBB <span class="math inline">\(120\times40\)</span>: <span class="math inline">\(c=198.5\)</span>. LBeam (default <span class="math inline">\(100\times100\)</span> L): <span class="math inline">\(c=73.17\)</span>. TieBeam (column top on a roller): <span class="math inline">\(c=927.2\)</span>. “Grayness” is the share of cells with <span class="math inline">\(0.1&lt;\rho&lt;0.9\)</span>; the 25–41% here comes mostly from the blurred edges that a filter of radius 3 leaves, and drops when a projection is added (<a href="./03-filters.html">Filters and Length Scale</a>). The tie-beam mesh has only 100 cells and no filter, so its result is coarse; it is shown as computed. The takeaway: compare your own run with these pictures first; compliance values are comparable only with the same mesh, material, load and settings.
 </figcaption>
 </figure>
 </div>
-<section id="plane-stress-and-plane-strain" class="level3" data-number="5.9.1">
-<h3 data-number="5.9.1" class="anchored" data-anchor-id="plane-stress-and-plane-strain"><span class="header-section-number">5.9.1</span> Plane stress and plane strain</h3>
+<section id="plane-stress-and-plane-strain" class="level3" data-number="6.9.1">
+<h3 data-number="6.9.1" class="anchored" data-anchor-id="plane-stress-and-plane-strain"><span class="header-section-number">6.9.1</span> Plane stress and plane strain</h3>
 <p>For a two-dimensional structural problem, the out-of-plane condition is part of the model. Plane stress assumes <span class="math inline">\(\sigma_{zz}=0\)</span> and is appropriate for a thin plate; plane strain assumes <span class="math inline">\(\varepsilon_{zz}=0\)</span> and is appropriate for a long cross-section constrained in the out-of-plane direction. The two models share the same shear modulus <span class="math inline">\(\mu=E/(2(1+\nu))\)</span> and differ in the Lamé coefficient <span class="math inline">\(\lambda\)</span>, so they give different stiffnesses and different stresses for the same mesh and load. TopOpt.jl stores the choice on the problem and uses it consistently in the stiffness matrix and stress tensor. The <a href="../tutorials/problems_continuum.html">continuum problems tutorial</a> prints the difference for a uniform cantilever.</p>
 </section>
-<section id="units-and-scaling" class="level3" data-number="5.9.2">
-<h3 data-number="5.9.2" class="anchored" data-anchor-id="units-and-scaling"><span class="header-section-number">5.9.2</span> Units and scaling</h3>
+<section id="units-and-scaling" class="level3" data-number="6.9.2">
+<h3 data-number="6.9.2" class="anchored" data-anchor-id="units-and-scaling"><span class="header-section-number">6.9.2</span> Units and scaling</h3>
 <p><strong>A worked example.</strong> Steel in millimetres and newtons: <span class="math inline">\(E=210\,000\)</span> N/mm² (that is, 210 GPa), a <span class="math inline">\(160\times40\)</span> mm plate 1 mm thick, and a 1000 N tip load. Compliance then has units of N·mm (an energy). Two scaling laws follow from linearity: doubling the load quadruples the compliance (<span class="math inline">\(c\propto F^2\)</span>), and doubling <span class="math inline">\(E\)</span> halves it (<span class="math inline">\(c\propto1/E\)</span>). Compliance values can therefore range from <span class="math inline">\(10^{-3}\)</span> to <span class="math inline">\(10^{6}\)</span> depending only on units, which is why it is common to optimize <span class="math inline">\(c(\rho)/c(\rho^{(0)})\)</span>, the compliance divided by its value at the initial design. MMA in particular expects objective and constraint values of order one (see <a href="./05-optimizers.html">Optimizers</a>).</p>
 <p>TopOpt.jl uses the units supplied by the user. If the mesh coordinates are in millimeters, the element volumes have units of length to the power of the spatial dimension, the stiffness has units of force per length, and the compliance has units of energy (force times length). A filter radius <code>rmin</code> has the same units as the mesh coordinates; it is not automatically converted to an element count. The same is true for the stress limit (maximum allowed stress), the volume, and the load. Before comparing runs or reporting numbers, check that every quantity is in a consistent unit system.</p>
 <p>The density floor and the penalty are dimensionless, but they interact with the scale of the stiffness matrix. A very small <span class="math inline">\(x_{\min}\)</span> makes the ill-conditioned directions of the stiffness matrix more extreme and can slow an iterative solver; a large <span class="math inline">\(x_{\min}\)</span> makes low-density material stiffer and can leave a design with unwanted load-bearing void or shadow nodes (nodes connected only through near-void elements that still carry a small stiffness). The <a href="./02-material.html">adaptive continuous SIMP discussion</a> gives a scale-aware interpretation of <span class="math inline">\(x_{\min}\)</span> (how its choice should depend on the stiffness scale) from <span class="citation" data-cites="Tarek2021thesis">Tarek (<a href="references.html#ref-Tarek2021thesis" role="doc-biblioref">2021</a>)</span>.</p>
 </section>
 </section>
-<section id="well-posedness-and-modeling-checks" class="level2" data-number="5.10">
-<h2 data-number="5.10" class="anchored" data-anchor-id="well-posedness-and-modeling-checks"><span class="header-section-number">5.10</span> Well-posedness and modeling checks</h2>
-<p>A topology optimization result is only as meaningful as the model behind it. A well-posed model has a defined solution that is not controlled by modeling or numerical artifacts. Before optimizing, check the following (<a href="#fig-wellposedness" class="quarto-xref">Figure&nbsp;<span>5.15</span></a> draws each failure):</p>
+<section id="well-posedness-and-modeling-checks" class="level2" data-number="6.10">
+<h2 data-number="6.10" class="anchored" data-anchor-id="well-posedness-and-modeling-checks"><span class="header-section-number">6.10</span> Well-posedness and modeling checks</h2>
+<p>A topology optimization result is only as meaningful as the model behind it. A well-posed model has a defined solution that is not controlled by modeling or numerical artifacts. Before optimizing, check the following (<a href="#fig-wellposedness" class="quarto-xref">Figure&nbsp;<span>6.15</span></a> draws each failure):</p>
 <ol type="1">
 <li><strong>Support and load path.</strong> The supported degrees of freedom must remove rigid-body translations and rotations. Every loaded node must be connected to the support through material that is allowed to exist. If a point load lies in a region that the optimizer may remove, the optimizer may discover an unsupported or ill-defined load path.</li>
 <li><strong>Feasibility of the volume budget.</strong> The target volume must be at least the volume of fixed solid regions plus any minimum density allowed in the active domain, and it must not exceed the available active volume. A target at or below zero is handled by <code>VolumeFun</code>’s projection as an all-void design, but it is usually a sign of an incorrect model.</li>
@@ -1288,14 +1294,14 @@ Figure&nbsp;5.14: Reference results for the four benchmarks, computed with TopOp
 <img src="figures/01-problem/wellposedness.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-wellposedness-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5.15: Five ways a model can be ill-posed (schematic). One-node hinge: two solid cells that touch only at a corner pass force through one node in the finite-element model, but a real part would have a connection of zero width. Disconnected island: a solid piece held only by void stiffness, whose compliance grows like <span class="math inline">\(1/x_{\min}\)</span> (computed in <a href="02-material.html#fig-weak-modes" class="quarto-xref">Figure&nbsp;<span>6.13</span></a>). Load on removable material: if the cells under the load may become void, the load has no path. Point load: the stress next to it grows without bound as the mesh is refined. Volume budget: fixed solid cells that already use more volume than the target make the problem infeasible. The takeaway: each of these is a modeling error that the optimizer will exploit rather than report.
+Figure&nbsp;6.15: Five ways a model can be ill-posed (schematic). One-node hinge: two solid cells that touch only at a corner pass force through one node in the finite-element model, but a real part would have a connection of zero width. Disconnected island: a solid piece held only by void stiffness, whose compliance grows like <span class="math inline">\(1/x_{\min}\)</span> (computed in <a href="02-material.html#fig-weak-modes" class="quarto-xref">Figure&nbsp;<span>7.13</span></a>). Load on removable material: if the cells under the load may become void, the load has no path. Point load: the stress next to it grows without bound as the mesh is refined. Volume budget: fixed solid cells that already use more volume than the target make the problem infeasible. The takeaway: each of these is a modeling error that the optimizer will exploit rather than report.
 </figcaption>
 </figure>
 </div>
 <p>These checks do not replace the numerical verification in <a href="./fea.html">Finite-Element Analysis</a> and <a href="./14-reading.html">Reading a Result</a>; they catch model errors before the optimizer spends time on an ill-posed problem.</p>
 </section>
-<section id="what-the-book-optimizes-and-what-it-does-not" class="level2" data-number="5.11">
-<h2 data-number="5.11" class="anchored" data-anchor-id="what-the-book-optimizes-and-what-it-does-not"><span class="header-section-number">5.11</span> What the book optimizes, and what it does not</h2>
+<section id="what-the-book-optimizes-and-what-it-does-not" class="level2" data-number="6.11">
+<h2 data-number="6.11" class="anchored" data-anchor-id="what-the-book-optimizes-and-what-it-does-not"><span class="header-section-number">6.11</span> What the book optimizes, and what it does not</h2>
 <p>The standard problem in this chapter is linear elasticity that is quasi-static (loads applied slowly enough that inertia is neglected), deterministic (no random uncertainty in loads or material), and single-material (one solid material plus void), with a fixed load that does not depend on the design. The chapters that follow keep the same loop but change particular ingredients:</p>
 <ul>
 <li><a href="./02-material.html">From Density to Stiffness</a> changes the material interpolation and adds continuation.</li>
@@ -1310,8 +1316,8 @@ Figure&nbsp;5.15: Five ways a model can be ill-posed (schematic). One-node hinge
 </ul>
 <p>The book does not claim that any single formulation is universally best. The right formulation depends on the manufacturing process, the failure modes, the available data, and the acceptable computational cost.</p>
 </section>
-<section id="software-entry-points" class="level2" data-number="5.12">
-<h2 data-number="5.12" class="anchored" data-anchor-id="software-entry-points"><span class="header-section-number">5.12</span> Software entry points</h2>
+<section id="software-entry-points" class="level2" data-number="6.12">
+<h2 data-number="6.12" class="anchored" data-anchor-id="software-entry-points"><span class="header-section-number">6.12</span> Software entry points</h2>
 <p>In TopOpt.jl, the main objects are:</p>
 <ul>
 <li><strong>Problem:</strong> <code>PointLoadCantilever</code>, <code>HalfMBB</code>, <code>LBeam</code>, <code>TieBeam</code>, <code>ElasticityProblem</code>, <code>HeatConductionProblem</code>, <code>TrussProblem</code>, or <code>InpStiffness</code> for an imported mesh.</li>
@@ -1325,8 +1331,8 @@ Figure&nbsp;5.15: Five ways a model can be ill-posed (schematic). One-node hinge
 <p>A typical MMA script starts with <code>using TopOpt, Nonconvex</code> followed by <code>Nonconvex.@load MMA</code> (or <code>using NonconvexMMA</code>); BESO and GESO need only <code>using TopOpt</code>.</p>
 <p>A complete loop in code is shown in <a href="./15-examples.html">Examples in the Software</a>. The <a href="../tutorials/simp.html">SIMP tutorial</a> runs the standard 3D cantilever problem; the <a href="../tutorials/problems_continuum.html">problem tutorial</a> shows custom meshes and imported Abaqus files, and the <a href="../tutorials/io_workflows.html">IO workflows tutorial</a> shows Abaqus <code>.inp</code> (INP)-based optimization and VTK (Visualization Toolkit) visualization export.</p>
 </section>
-<section id="further-reading" class="level2" data-number="5.13">
-<h2 data-number="5.13" class="anchored" data-anchor-id="further-reading"><span class="header-section-number">5.13</span> Further reading</h2>
+<section id="further-reading" class="level2" data-number="6.13">
+<h2 data-number="6.13" class="anchored" data-anchor-id="further-reading"><span class="header-section-number">6.13</span> Further reading</h2>
 <ul>
 <li><span class="citation" data-cites="BendsoeKikuchi1988">Bendsøe and Kikuchi (<a href="references.html#ref-BendsoeKikuchi1988" role="doc-biblioref">1988</a>)</span> and <span class="citation" data-cites="Bendsoe1989">Bendsøe (<a href="references.html#ref-Bendsoe1989" role="doc-biblioref">1989</a>)</span>: the original homogenization and material-distribution formulations.</li>
 <li><span class="citation" data-cites="BendsoeSigmund2003">Bendsøe and Sigmund (<a href="references.html#ref-BendsoeSigmund2003" role="doc-biblioref">2003</a>)</span> and <span class="citation" data-cites="ChristensenKlarbring2008">Christensen and Klarbring (<a href="references.html#ref-ChristensenKlarbring2008" role="doc-biblioref">2008</a>)</span>: textbook treatments of the standard problem, sensitivities, filters, and structural optimization.</li>
@@ -1338,8 +1344,8 @@ Figure&nbsp;5.15: Five ways a model can be ill-posed (schematic). One-node hinge
 <li><span class="citation" data-cites="HuangXie2010">Huang and Xie (<a href="references.html#ref-HuangXie2010" role="doc-biblioref">2010</a>)</span> and <span class="citation" data-cites="LiuYiLiShen2008">Liu et al. (<a href="references.html#ref-LiuYiLiShen2008" role="doc-biblioref">2008</a>)</span>: BESO and GESO, the evolutionary methods compared with density-based optimization.</li>
 </ul>
 </section>
-<section id="notation" class="level2" data-number="5.14">
-<h2 data-number="5.14" class="anchored" data-anchor-id="notation"><span class="header-section-number">5.14</span> Notation</h2>
+<section id="notation" class="level2" data-number="6.14">
+<h2 data-number="6.14" class="anchored" data-anchor-id="notation"><span class="header-section-number">6.14</span> Notation</h2>
 <p>Symbols that other chapters use differently are listed on the book-wide <a href="./notation.html">Notation</a> page.</p>
 <table class="caption-top table">
 <colgroup>
@@ -1437,8 +1443,8 @@ Figure&nbsp;5.15: Five ways a model can be ill-posed (schematic). One-node hinge
 </div>
 </div>
 </section>
-<section id="exercises" class="level2" data-number="5.15">
-<h2 data-number="5.15" class="anchored" data-anchor-id="exercises"><span class="header-section-number">5.15</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="6.15">
+<h2 data-number="6.15" class="anchored" data-anchor-id="exercises"><span class="header-section-number">6.15</span> Exercises</h2>
 <ol type="1">
 <li><strong>Monotonicity.</strong> Show by hand that <span class="math inline">\(\partial c/\partial\rho_e\le0\)</span> for a design-independent load and homogeneous supports. Where does the argument fail if the load includes self-weight?</li>
 <li><strong>Volume budget.</strong> On a <span class="math inline">\(160\times40\)</span> mesh of unit squares with <span class="math inline">\(V_f=0.4\)</span>, what is <span class="math inline">\(V^\ast\)</span>? If a <span class="math inline">\(10\times10\)</span> block near the load is fixed solid, how much volume is left for the free elements? <em>Hint:</em> <span class="math inline">\(V^\ast=2560\)</span>.</li>
@@ -3234,13 +3240,13 @@ Zhou, M., and G. I. N. Rozvany. 2001. <span>“On the Validity of <span>ESO</spa
   </script>
 <nav class="page-navigation">
   <div class="nav-page nav-page-previous">
-      <a href="./fea-verification.html" class="pagination-link" aria-label="Finite-Element Analysis: Physics Variants and Verification">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span>
+      <a href="./fea-dynamics.html" class="pagination-link" aria-label="Time-Dependent Problems">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Time-Dependent Problems</span></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
       <a href="./02-material.html" class="pagination-link" aria-label="From Density to Stiffness">
-        <span class="nav-page-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span> <i class="bi bi-arrow-right-short"></i>
+        <span class="nav-page-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
