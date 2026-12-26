@@ -14,6 +14,7 @@ citation:
   issued: 2026
   doi: 10.5281/zenodo.7631277
   url: https://topopt.dev/v0.18.2/book/
+license: "CC BY-NC"
 ---
 
 # Preface {.unnumbered}
@@ -229,3 +230,15 @@ hints.
 The [TopOpt.jl documentation](../index.html) describes the package, and the
 [tutorials](../tutorials/index.html) run each method in code. Both are
 available from the navigation bar.
+
+## License
+
+© 2026 Mohamed Tarek. The text, figures and animations of this book are
+licensed under the [Creative Commons Attribution-NonCommercial 4.0
+International License (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/):
+you may share and adapt them for non-commercial purposes with attribution.
+The code in the book (listings, figure scripts and widget code) is under the
+MIT License of TopOpt.jl. Versions of the book published before
+December 2026 were released under the MIT License. See
+[`docs/book/LICENSE.md`](https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/LICENSE.md)
+for details.

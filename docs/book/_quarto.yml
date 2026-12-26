@@ -37,6 +37,11 @@ book:
   repo-subdir: docs/book
   repo-branch: master
   repo-actions: [issue, source]
+  page-footer:
+    center: >-
+      © 2026 Mohamed Tarek. Text, figures and animations:
+      [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+      Code: [MIT](https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/LICENSE.md).
   chapters:
     - index.qmd
     - part: "Foundations"
