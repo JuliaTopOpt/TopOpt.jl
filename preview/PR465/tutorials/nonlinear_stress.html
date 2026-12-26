@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+
+<title>Nonlinear Stress Constraints – TopOpt.jl Tutorials</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./favicon.png" rel="icon" type="image/png">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-bc179b47d1fdd70c26a22a9a6b2101e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "TopOpt.jl Tutorials",
+  "description": "Interactive, executable TopOpt.jl tutorials covering density-based, level-set, feature-mapping, stress, buckling, heat conduction, truss, and nonlinear mechanics workflows in Julia.",
+  "url": "https://topopt.dev/stable/tutorials/",
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "TopOpt.jl",
+    "url": "https://topopt.dev/stable/"
+  },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "TopOpt.jl",
+    "codeRepository": "https://github.com/JuliaTopOpt/TopOpt.jl",
+    "programmingLanguage": "Julia",
+    "license": "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/LICENSE.md"
+  }
+}
+</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="topopt-tutorials.css">
+<meta property="og:title" content="Nonlinear Stress Constraints – TopOpt.jl Tutorials">
+<meta property="og:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta property="og:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta property="og:site_name" content="TopOpt.jl Tutorials">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="Nonlinear Stress Constraints – TopOpt.jl Tutorials">
+<meta name="twitter:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta name="twitter:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://topopt.dev/stable/tutorials/nonlinear_stress.html">
+</head>
+
+<body class="floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a href="./index.html" class="navbar-brand navbar-brand-logo">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo light-content">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo dark-content">
+    </a>
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">TopOpt.jl Tutorials</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../book/index.html"> 
+<span class="menu-text">Theory book</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> <i class="bi bi-book" role="img">
+</i> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#description" id="toc-description" class="nav-link active" data-scroll-target="#description">Description</a></li>
+  <li><a href="#setup" id="toc-setup" class="nav-link" data-scroll-target="#setup">Setup</a></li>
+  <li><a href="#linear-and-finite-strain-stress-tensors" id="toc-linear-and-finite-strain-stress-tensors" class="nav-link" data-scroll-target="#linear-and-finite-strain-stress-tensors">Linear and finite-strain stress tensors</a></li>
+  <li><a href="#von-mises-stress-and-p-norm-aggregation" id="toc-von-mises-stress-and-p-norm-aggregation" class="nav-link" data-scroll-target="#von-mises-stress-and-p-norm-aggregation">Von Mises stress and p-norm aggregation</a></li>
+  <li><a href="#a-stress-constrained-sizing-problem" id="toc-a-stress-constrained-sizing-problem" class="nav-link" data-scroll-target="#a-stress-constrained-sizing-problem">A stress-constrained sizing problem</a></li>
+  <li><a href="#nonlinear-truss-stress" id="toc-nonlinear-truss-stress" class="nav-link" data-scroll-target="#nonlinear-truss-stress">Nonlinear truss stress</a></li>
+  <li><a href="#checks-and-current-limitations" id="toc-checks-and-current-limitations" class="nav-link" data-scroll-target="#checks-and-current-limitations">Checks and current limitations</a></li>
+  </ul>
+</nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+<div class="tahrir-disclaimer-banner" role="note" aria-label="How this page was produced">
+  <strong>Every output on this page was produced by the code shown, executed when the site was built.</strong>
+  <span>Found something unclear or wrong? Use the <strong>Review</strong> button at the bottom right to comment on this page or propose a change.</span>
+</div>
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Nonlinear Stress Constraints</h1>
+</div>
+
+<div>
+  <div class="description">
+    Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<blockquote class="blockquote">
+<p><strong>Theory:</strong> <a href="../book/07-stress.html">Stress Constraints</a> and <a href="../book/nonlinear-mechanics.html">Nonlinear Mechanics, Compliant Mechanisms, and Stability</a>. Prerequisite: <a href="global_stress.html">Global Stress Constraints</a>.</p>
+</blockquote>
+<section id="description" class="level2">
+<h2 class="anchored" data-anchor-id="description">Description</h2>
+<p>For linear elasticity, <code>StressTensorFun(solver)</code> evaluates the element-average small-strain stress tensor and <code>von_mises_stress_function(solver)</code> returns the elementwise von Mises values. At finite deformation, stress depends on the deformation gradient <span class="math inline">\(F\)</span> and on which measure is reported. TopOpt.jl provides:</p>
+<ul>
+<li><code>NonlinearStressTensorFun(solver; measure)</code> — differentiable elementwise 3 × 3 stress tensors for <code>:piola</code>, <code>:cauchy</code>, <code>:pk2</code>, or <code>:green_lagrange</code>.</li>
+<li><code>NonlinearVonMisesStressFun(solver; measure, stress_exponent)</code> — element von Mises stress, with optional density relaxation <span class="math inline">\(\rho_e^{q}\sigma_{\mathrm{vm},e}\)</span>.</li>
+<li><code>NonlinearStressPNormFun(solver; measure, p, weight_exponent, area_threshold)</code> — compact p-norm aggregation for a stress constraint.</li>
+<li><code>TrussStressFun(nonlinear_solver)</code> → <code>NonlinearTrussStressFun</code> — the nominal axial stress <span class="math inline">\(\partial W/\partial\lambda\)</span> for finite-deformation bars.</li>
+</ul>
+<p>The stress functions are microscopic: the base material stress is not multiplied by the SIMP density. The design enters through the nonlinear equilibrium displacement and, for relaxed von Mises stress or the p-norm weight, through the explicit density factor. This tutorial evaluates all three continuum functions, checks their adjoint gradients, runs a small stress-constrained sizing problem, and distinguishes linear from nonlinear truss stress.</p>
+<p><a href="index.html">← Back to tutorials</a></p>
+</section>
+<section id="setup" class="level2">
+<h2 class="anchored" data-anchor-id="setup">Setup</h2>
+<div id="2" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">include</span>(<span class="st">"_tutorial_helpers.jl"</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">tutorial_setup</span>()</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">TopOpt</span>, <span class="bu">LinearAlgebra</span>, <span class="bu">Zygote</span>, <span class="bu">StaticArrays</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="linear-and-finite-strain-stress-tensors" class="level2">
+<h2 class="anchored" data-anchor-id="linear-and-finite-strain-stress-tensors">Linear and finite-strain stress tensors</h2>
+<p>We use a 6 × 4 cantilever in plane stress with a moderate downward tip load. The linear and nonlinear solvers receive the same design and penalty so the two stress fields are directly comparable.</p>
+<div id="4" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>E, ν <span class="op">=</span> <span class="fl">1.0</span>, <span class="fl">0.3</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>nelx, nely <span class="op">=</span> <span class="fl">6</span>, <span class="fl">4</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>L, H <span class="op">=</span> <span class="fl">3.0</span>, <span class="fl">2.0</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>grid <span class="op">=</span> <span class="fu">RectilinearGrid</span>((nelx, nely), (L <span class="op">/</span> nelx, H <span class="op">/</span> nely))</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">ElasticityProblem</span>(</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    grid, E, ν;</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    supports<span class="op">=</span>[(x <span class="op">-&gt;</span> <span class="fu">abs</span>(x[<span class="fl">1</span>]) <span class="op">&lt;=</span> <span class="fl">1e-9</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">2</span>)],</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    loads<span class="op">=</span>[((L, H <span class="op">/</span> <span class="fl">2</span>), (<span class="fl">0.0</span>, <span class="op">-</span><span class="fl">0.01</span>))],</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    planestress<span class="op">=</span><span class="cn">true</span>,</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> <span class="fu">getncells</span>(problem)</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> <span class="fu">fill</span>(<span class="fl">0.8</span>, n)</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>xd <span class="op">=</span> <span class="fu">PseudoDensities</span>(x)</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>linear_solver <span class="op">=</span> <span class="fu">FEASolver</span>(</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    DirectSolver, problem; penalty<span class="op">=</span><span class="fu">PowerPenaltyFun</span>(<span class="fl">3.0</span>), xmin<span class="op">=</span><span class="fl">1e-3</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>linear_stress_fun <span class="op">=</span> <span class="fu">StressTensorFun</span>(linear_solver)</span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>u_linear <span class="op">=</span> <span class="fu">DisplacementFun</span>(linear_solver)(xd)</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>σ_linear <span class="op">=</span> <span class="fu">linear_stress_fun</span>(u_linear)</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"linear stress elements = "</span>, <span class="fu">length</span>(σ_linear))</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"linear σ[1] = "</span>, σ_linear[<span class="fl">1</span>])</span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>solver <span class="op">=</span> <span class="fu">NonlinearFEASolver</span>(</span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>    problem;</span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>    model<span class="op">=</span><span class="fu">StVenantKirchhoff</span>(E, ν; planestress<span class="op">=</span><span class="cn">true</span>),</span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>    penalty<span class="op">=</span><span class="fu">PowerPenaltyFun</span>(<span class="fl">3.0</span>),</span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">1e-3</span>,</span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>    load_steps<span class="op">=</span><span class="fl">4</span>,</span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>    newton_tol<span class="op">=</span><span class="fl">1e-9</span>,</span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>solver.vars <span class="op">.=</span> x</span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a><span class="fu">solver</span>()</span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"nonlinear converged = "</span>, solver.converged)</span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>stress_fun <span class="op">=</span> <span class="fu">NonlinearStressTensorFun</span>(solver; measure<span class="op">=:</span>cauchy)</span>
+<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a>σ_cauchy <span class="op">=</span> <span class="fu">stress_fun</span>(xd)</span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"nonlinear stress elements = "</span>, <span class="fu">length</span>(σ_cauchy))</span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"cauchy σ[1] = "</span>, σ_cauchy[<span class="fl">1</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>linear stress elements = 24
+linear σ[1] = [-0.059248522777830055 -0.009933776363492162 0.0; -0.009933776363492162 -0.009381921197148957 0.0; 0.0 0.0 0.0]
+nonlinear converged = true
+nonlinear stress elements = 24
+cauchy σ[1] = [-0.05631236379861038 -0.006648943111306349 0.0; -0.006648943111306348 -0.009951321267077514 0.0; 0.0 0.0 -0.017218396040077643]</code></pre>
+</div>
+</div>
+<p>For the same design, the stress tensor changes with the deformation measure. The following table shows the trace (mean normal stress scale) of each measure at the first element; <code>:green_lagrange</code> is a strain measure, not a stress, and is included because it is available from the same interface.</p>
+<div id="6" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> measure <span class="kw">in</span> (<span class="op">:</span>piola, <span class="op">:</span>cauchy, <span class="op">:</span>pk2, <span class="op">:</span>green_lagrange)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    vals <span class="op">=</span> <span class="fu">NonlinearStressTensorFun</span>(solver; measure)(xd)</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>        <span class="fu">rpad</span>(<span class="fu">string</span>(measure), <span class="fl">16</span>),</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>        <span class="st">" tr(σ[1]) = "</span>,</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>        <span class="fu">round</span>(<span class="fu">tr</span>(vals[<span class="fl">1</span>]); digits<span class="op">=</span><span class="fl">6</span>),</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">"  ‖σ[1]‖ = "</span>,</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>        <span class="fu">round</span>(<span class="fu">norm</span>(vals[<span class="fl">1</span>]); digits<span class="op">=</span><span class="fl">6</span>),</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>piola            tr(σ[1]) = -0.082481  ‖σ[1]‖ = 0.060724
+cauchy           tr(σ[1]) = -0.083482  ‖σ[1]‖ = 0.060457
+pk2              tr(σ[1]) = -0.086602  ‖σ[1]‖ = 0.064684
+green_lagrange   tr(σ[1]) = -0.049255  ‖σ[1]‖ = 0.060453</code></pre>
+</div>
+</div>
+<p>At the element level the same measures are available without building a <code>NonlinearStressTensorFun</code>, using <code>stress_measure(model, F; measure=...)</code>. For a plane-stress wrapper, <code>P[3,3]</code> vanishes:</p>
+<div id="8" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>F <span class="op">=</span> [<span class="fl">1.05</span> <span class="fl">0.03</span>; <span class="op">-</span><span class="fl">0.02</span> <span class="fl">0.98</span>]</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>model_ps <span class="op">=</span> <span class="fu">PlaneStressHyperelastic</span>(<span class="fu">NeoHookean</span>(<span class="fl">0.5</span>, <span class="fl">1.2</span>))</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"plane-stress P33 = "</span>, <span class="fu">stress_measure</span>(model_ps, F; measure<span class="op">=:</span>piola)[<span class="fl">3</span>, <span class="fl">3</span>])</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> measure <span class="kw">in</span> (<span class="op">:</span>piola, <span class="op">:</span>cauchy, <span class="op">:</span>pk2, <span class="op">:</span>green_lagrange)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    S <span class="op">=</span> <span class="fu">stress_measure</span>(model_ps, F; measure)</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="fu">rpad</span>(<span class="fu">string</span>(measure), <span class="fl">16</span>), <span class="st">" S[3,3] = "</span>, <span class="fu">round</span>(S[<span class="fl">3</span>, <span class="fl">3</span>]; sigdigits<span class="op">=</span><span class="fl">3</span>))</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>plane-stress P33 = 2.5326962749261384e-16
+piola            S[3,3] = 2.53e-16
+cauchy           S[3,3] = 2.46e-16
+pk2              S[3,3] = 2.57e-16
+green_lagrange   S[3,3] = -0.0133</code></pre>
+</div>
+</div>
+</section>
+<section id="von-mises-stress-and-p-norm-aggregation" class="level2">
+<h2 class="anchored" data-anchor-id="von-mises-stress-and-p-norm-aggregation">Von Mises stress and p-norm aggregation</h2>
+<p><code>NonlinearVonMisesStressFun</code> converts each element stress tensor to its von Mises scalar. With <code>stress_exponent=q&gt;0</code> it multiplies by the physical density <span class="math inline">\(\rho_e^q\)</span>, where <span class="math inline">\(\rho_e=\text{density}(x_e, x_{\min})\)</span>. This is the qp-relaxed stress used in stress-constrained optimization to remove singular optima.</p>
+<div id="10" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>vm_micro <span class="op">=</span> <span class="fu">NonlinearVonMisesStressFun</span>(solver; measure<span class="op">=:</span>cauchy)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>vm_relaxed <span class="op">=</span> <span class="fu">NonlinearVonMisesStressFun</span>(</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    solver; measure<span class="op">=:</span>cauchy, stress_exponent<span class="op">=</span><span class="fl">0.5</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>σ_micro <span class="op">=</span> <span class="fu">vm_micro</span>(xd)</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>σ_relaxed <span class="op">=</span> <span class="fu">vm_relaxed</span>(xd)</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"microscopic von Mises range: "</span>, <span class="fu">extrema</span>(σ_micro))</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"relaxed von Mises range:     "</span>, <span class="fu">extrema</span>(σ_relaxed))</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>pnorm_fun <span class="op">=</span> <span class="fu">NonlinearStressPNormFun</span>(</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>    solver;</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>    measure<span class="op">=:</span>cauchy,</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    p<span class="op">=</span><span class="fl">8.0</span>,</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>    weight_exponent<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>    area_threshold<span class="op">=</span><span class="fl">0.1</span>,</span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"p-norm stress aggregate = "</span>, <span class="fu">pnorm_fun</span>(xd))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>microscopic von Mises range: (0.00800120732393101, 0.05471904253372008)
+relaxed von Mises range:     (0.007157391897622338, 0.04894831690026548)
+p-norm stress aggregate = 0.04698946161218097</code></pre>
+</div>
+</div>
+<p>The p-norm is a smooth upper approximation of the maximum <span class="math inline">\(\rho_e^{\text{weight}}\sigma_{\mathrm{vm},e}\)</span> over elements whose density exceeds <code>area_threshold</code>. Verify its equilibrium adjoint before adding it to an optimization model:</p>
+<div id="12" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">check_gradient</span>(z <span class="op">-&gt;</span> <span class="fu">pnorm_fun</span>(<span class="fu">PseudoDensities</span>(z)), x; h<span class="op">=</span><span class="fl">1e-4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code> entry     adjoint/AD        finite diff.      rel. error
+     1   -2.20210639e-02   -2.20210638e-02    4.52e-09
+     7   -3.81970842e-03   -3.81970842e-03    2.27e-10
+    12    3.98480380e-04    3.98480350e-04    7.45e-08
+    18   -9.05311714e-04   -9.05311871e-04    1.73e-07
+    24   -3.67400532e-05   -3.67400503e-05    8.09e-08
+largest relative error: 1.73e-07</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<pre><code>1.730136903072882e-7</code></pre>
+</div>
+</div>
+<p>The gradient solves the nonlinear equilibrium adjoint once; the relative errors above should be around <span class="math inline">\(10^{-6}\)</span>–<span class="math inline">\(10^{-8}\)</span> at this step size.</p>
+<p>The stress field corresponding to the microscopic von Mises values is shown below. Larger stresses concentrate near the clamped root and around the load path, as expected for a cantilever in bending.</p>
+<div id="cell-fig-nonlinear-von-mises" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>σ_field <span class="op">=</span> <span class="fu">vm_micro</span>(xd)</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="fu">show_design</span>(</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    problem,</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    σ_field;</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    title<span class="op">=</span><span class="st">"Nonlinear von Mises stress"</span>,</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    colormap<span class="op">=:</span>inferno,</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>    colorrange<span class="op">=</span>(<span class="fl">0.0</span>, <span class="fu">maximum</span>(σ_field)),</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-nonlinear-von-mises" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-nonlinear-von-mises-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="nonlinear_stress_files/figure-html/fig-nonlinear-von-mises-output-1.png" width="600" height="489" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-nonlinear-von-mises-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: Microscopic von Mises stress from NonlinearVonMisesStressFun on the 6 × 4 plane-stress cantilever at the uniform design x = 0.8.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="a-stress-constrained-sizing-problem" class="level2">
+<h2 class="anchored" data-anchor-id="a-stress-constrained-sizing-problem">A stress-constrained sizing problem</h2>
+<p>We minimize volume subject to an upper bound on the nonlinear p-norm stress. The load is reduced and the lower density bound is kept positive (<span class="math inline">\(x_e \ge 0.2\)</span>). This is deliberate: <code>NonlinearStressTensorFun</code> currently does not support <code>StrainEnergyInterpolation</code>, and without void-element stabilization very low densities can make the Newton solve fail. The example is therefore a sizing/redistribution demonstration, not a full void-forming topology optimization.</p>
+<div id="16" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>opt_problem <span class="op">=</span> <span class="fu">ElasticityProblem</span>(</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    grid, E, ν;</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    supports<span class="op">=</span>[(x <span class="op">-&gt;</span> <span class="fu">abs</span>(x[<span class="fl">1</span>]) <span class="op">&lt;=</span> <span class="fl">1e-9</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">2</span>)],</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    loads<span class="op">=</span>[((L, H <span class="op">/</span> <span class="fl">2</span>), (<span class="fl">0.0</span>, <span class="op">-</span><span class="fl">0.005</span>))],</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    planestress<span class="op">=</span><span class="cn">true</span>,</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>opt_solver <span class="op">=</span> <span class="fu">NonlinearFEASolver</span>(</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>    opt_problem;</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>    model<span class="op">=</span><span class="fu">StVenantKirchhoff</span>(E, ν; planestress<span class="op">=</span><span class="cn">true</span>),</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>    penalty<span class="op">=</span><span class="fu">PowerPenaltyFun</span>(<span class="fl">3.0</span>),</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">0.05</span>,</span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>    load_steps<span class="op">=</span><span class="fl">5</span>,</span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>    newton_tol<span class="op">=</span><span class="fl">1e-6</span>,</span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>    max_cutbacks<span class="op">=</span><span class="fl">12</span>,</span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>opt_pnorm <span class="op">=</span> <span class="fu">NonlinearStressPNormFun</span>(</span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>    opt_solver;</span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>    measure<span class="op">=:</span>cauchy,</span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a>    p<span class="op">=</span><span class="fl">8.0</span>,</span>
+<span id="cb14-20"><a href="#cb14-20" aria-hidden="true" tabindex="-1"></a>    weight_exponent<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a>    area_threshold<span class="op">=</span><span class="fl">0.1</span>,</span>
+<span id="cb14-22"><a href="#cb14-22" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb14-23"><a href="#cb14-23" aria-hidden="true" tabindex="-1"></a>opt_vol <span class="op">=</span> <span class="fu">VolumeFun</span>(opt_solver)</span>
+<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a>x0 <span class="op">=</span> <span class="fu">fill</span>(<span class="fl">0.8</span>, n)</span>
+<span id="cb14-25"><a href="#cb14-25" aria-hidden="true" tabindex="-1"></a>stress_limit <span class="op">=</span> <span class="fl">1.02</span> <span class="op">*</span> <span class="fu">opt_pnorm</span>(<span class="fu">PseudoDensities</span>(x0))</span>
+<span id="cb14-26"><a href="#cb14-26" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"initial volume = "</span>, <span class="fu">round</span>(<span class="fu">opt_vol</span>(<span class="fu">PseudoDensities</span>(x0)); digits<span class="op">=</span><span class="fl">4</span>))</span>
+<span id="cb14-27"><a href="#cb14-27" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"initial p-norm = "</span>, <span class="fu">round</span>(<span class="fu">opt_pnorm</span>(<span class="fu">PseudoDensities</span>(x0)); digits<span class="op">=</span><span class="fl">6</span>))</span>
+<span id="cb14-28"><a href="#cb14-28" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"stress limit   = "</span>, <span class="fu">round</span>(stress_limit; digits<span class="op">=</span><span class="fl">6</span>))</span>
+<span id="cb14-29"><a href="#cb14-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-30"><a href="#cb14-30" aria-hidden="true" tabindex="-1"></a>opt_model <span class="op">=</span> <span class="fu">Model</span>(z <span class="op">-&gt;</span> <span class="fu">opt_vol</span>(<span class="fu">PseudoDensities</span>(z)))</span>
+<span id="cb14-31"><a href="#cb14-31" aria-hidden="true" tabindex="-1"></a><span class="fu">addvar!</span>(opt_model, <span class="fu">fill</span>(<span class="fl">0.2</span>, n), <span class="fu">ones</span>(n))</span>
+<span id="cb14-32"><a href="#cb14-32" aria-hidden="true" tabindex="-1"></a><span class="fu">add_ineq_constraint!</span>(opt_model, z <span class="op">-&gt;</span> <span class="fu">opt_pnorm</span>(<span class="fu">PseudoDensities</span>(z)) <span class="op">-</span> stress_limit)</span>
+<span id="cb14-33"><a href="#cb14-33" aria-hidden="true" tabindex="-1"></a><span class="fu">add_ineq_constraint!</span>(opt_model, z <span class="op">-&gt;</span> <span class="fu">opt_vol</span>(<span class="fu">PseudoDensities</span>(z)) <span class="op">-</span> <span class="fl">0.8</span>)</span>
+<span id="cb14-34"><a href="#cb14-34" aria-hidden="true" tabindex="-1"></a>opt_result <span class="op">=</span> <span class="fu">optimize</span>(</span>
+<span id="cb14-35"><a href="#cb14-35" aria-hidden="true" tabindex="-1"></a>    opt_model,</span>
+<span id="cb14-36"><a href="#cb14-36" aria-hidden="true" tabindex="-1"></a>    <span class="fu">MMA87</span>(),</span>
+<span id="cb14-37"><a href="#cb14-37" aria-hidden="true" tabindex="-1"></a>    x0;</span>
+<span id="cb14-38"><a href="#cb14-38" aria-hidden="true" tabindex="-1"></a>    options<span class="op">=</span><span class="fu">MMAOptions</span>(;</span>
+<span id="cb14-39"><a href="#cb14-39" aria-hidden="true" tabindex="-1"></a>        verbose<span class="op">=</span><span class="cn">false</span>,</span>
+<span id="cb14-40"><a href="#cb14-40" aria-hidden="true" tabindex="-1"></a>        maxiter<span class="op">=</span><span class="fl">10</span>,</span>
+<span id="cb14-41"><a href="#cb14-41" aria-hidden="true" tabindex="-1"></a>        tol<span class="op">=</span><span class="fu">Tolerance</span>(; kkt<span class="op">=</span><span class="fl">1e-3</span>, f<span class="op">=</span><span class="fl">1e-4</span>, x<span class="op">=</span><span class="fl">1e-4</span>),</span>
+<span id="cb14-42"><a href="#cb14-42" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb14-43"><a href="#cb14-43" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb14-44"><a href="#cb14-44" aria-hidden="true" tabindex="-1"></a>x_opt <span class="op">=</span> opt_result.minimizer</span>
+<span id="cb14-45"><a href="#cb14-45" aria-hidden="true" tabindex="-1"></a>opt_solver.vars <span class="op">.=</span> x_opt</span>
+<span id="cb14-46"><a href="#cb14-46" aria-hidden="true" tabindex="-1"></a><span class="fu">opt_solver</span>()</span>
+<span id="cb14-47"><a href="#cb14-47" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"optimization converged = "</span>, opt_solver.converged,</span>
+<span id="cb14-48"><a href="#cb14-48" aria-hidden="true" tabindex="-1"></a>        <span class="st">"  (function evaluations: "</span>, opt_result.fcalls, <span class="st">")"</span>)</span>
+<span id="cb14-49"><a href="#cb14-49" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"final volume   = "</span>, <span class="fu">round</span>(<span class="fu">opt_vol</span>(<span class="fu">PseudoDensities</span>(x_opt)); digits<span class="op">=</span><span class="fl">4</span>))</span>
+<span id="cb14-50"><a href="#cb14-50" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"final p-norm   = "</span>, <span class="fu">round</span>(<span class="fu">opt_pnorm</span>(<span class="fu">PseudoDensities</span>(x_opt)); digits<span class="op">=</span><span class="fl">6</span>))</span>
+<span id="cb14-51"><a href="#cb14-51" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"density range  = "</span>, <span class="fu">round</span>.(<span class="fu">extrema</span>(x_opt); digits<span class="op">=</span><span class="fl">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>initial volume = 0.8
+initial p-norm = 0.022083
+stress limit   = 0.022525
+optimization converged = true  (function evaluations: 11)
+final volume   = 0.5299
+final p-norm   = 0.021226
+density range  = (0.2, 1.0)</code></pre>
+</div>
+</div>
+<div id="cell-fig-nonlinear-stress-sizing" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">design_strip</span>(opt_problem, [x0, x_opt], [<span class="st">"initial x = 0.8"</span>, <span class="st">"optimized sizing"</span>]; ncols<span class="op">=</span><span class="fl">2</span>, width<span class="op">=</span><span class="fl">800</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-nonlinear-stress-sizing" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-nonlinear-stress-sizing-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="nonlinear_stress_files/figure-html/fig-nonlinear-stress-sizing-output-1.png" width="800" height="346" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-nonlinear-stress-sizing-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: Initial uniform sizing and the volume-minimized design under the nonlinear p-norm stress limit.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The optimizer removes material away from the most stressed regions while keeping the p-norm constraint below its limit; the lower bound remains active where the sizing cannot go below 0.2. In a full topology optimization with strain-energy interpolation, the same function composes with a density filter and <code>VolumeFun</code>, subject to the current fail-fast restriction that stress functions reject <code>strain_energy_interpolation=true</code>.</p>
+</section>
+<section id="nonlinear-truss-stress" class="level2">
+<h2 class="anchored" data-anchor-id="nonlinear-truss-stress">Nonlinear truss stress</h2>
+<p>For a <code>TrussProblem</code> with a <code>NonlinearFEASolver</code>, <code>TrussStressFun</code> returns a <code>NonlinearTrussStressFun</code>. It evaluates the nominal (first Piola) axial stress <span class="math inline">\(\sigma_e=\partial W_e(\lambda)/\partial\lambda\)</span> at the solved stretch <span class="math inline">\(\lambda=l/L_0\)</span>, with tension positive and compression negative.</p>
+<div id="20" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>a, h, E_bar, A_bar <span class="op">=</span> <span class="fl">1.0</span>, <span class="fl">1.0</span>, <span class="fl">2.0</span>, <span class="fl">1.0</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>nodes <span class="op">=</span> <span class="fu">Dict</span>(</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    <span class="fl">1</span> <span class="op">=&gt;</span> <span class="fu">SVector</span><span class="dt">{2}</span>(<span class="op">-</span>a, <span class="fl">0.0</span>),</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    <span class="fl">2</span> <span class="op">=&gt;</span> <span class="fu">SVector</span><span class="dt">{2}</span>(a, <span class="fl">0.0</span>),</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    <span class="fl">3</span> <span class="op">=&gt;</span> <span class="fu">SVector</span><span class="dt">{2}</span>(<span class="fl">0.0</span>, h),</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>elems <span class="op">=</span> <span class="fu">Dict</span>(<span class="fl">1</span> <span class="op">=&gt;</span> (<span class="fl">1</span>, <span class="fl">3</span>), <span class="fl">2</span> <span class="op">=&gt;</span> (<span class="fl">2</span>, <span class="fl">3</span>))</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>loads <span class="op">=</span> <span class="fu">Dict</span>(<span class="fl">3</span> <span class="op">=&gt;</span> <span class="fu">SVector</span><span class="dt">{2}</span>(<span class="fl">0.0</span>, <span class="op">-</span><span class="fl">0.05</span>))</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>supports <span class="op">=</span> <span class="fu">Dict</span>(</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>    <span class="fl">1</span> <span class="op">=&gt;</span> <span class="fu">SVector</span><span class="dt">{2}</span>(<span class="cn">true</span>, <span class="cn">true</span>),</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>    <span class="fl">2</span> <span class="op">=&gt;</span> <span class="fu">SVector</span><span class="dt">{2}</span>(<span class="cn">true</span>, <span class="cn">true</span>),</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>truss <span class="op">=</span> <span class="fu">TrussProblem</span>(</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>    nodes, elems, loads, supports,</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>    <span class="fu">TrussFEAMaterial</span>(E_bar, <span class="fl">0.3</span>),</span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>    <span class="fu">TrussFEACrossSec</span>(A_bar),</span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a>truss_solver <span class="op">=</span> <span class="fu">NonlinearFEASolver</span>(</span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a>    truss;</span>
+<span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a>    load_steps<span class="op">=</span><span class="fl">5</span>,</span>
+<span id="cb17-21"><a href="#cb17-21" aria-hidden="true" tabindex="-1"></a>    newton_tol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb17-22"><a href="#cb17-22" aria-hidden="true" tabindex="-1"></a>    penalty<span class="op">=</span><span class="fu">PowerPenaltyFun</span>(<span class="fl">1.0</span>),</span>
+<span id="cb17-23"><a href="#cb17-23" aria-hidden="true" tabindex="-1"></a>    xmin<span class="op">=</span><span class="fl">0.0</span>,</span>
+<span id="cb17-24"><a href="#cb17-24" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb17-25"><a href="#cb17-25" aria-hidden="true" tabindex="-1"></a>xt <span class="op">=</span> [<span class="fl">0.9</span>, <span class="fl">1.1</span>]</span>
+<span id="cb17-26"><a href="#cb17-26" aria-hidden="true" tabindex="-1"></a>truss_solver.vars <span class="op">.=</span> xt</span>
+<span id="cb17-27"><a href="#cb17-27" aria-hidden="true" tabindex="-1"></a><span class="fu">truss_solver</span>()</span>
+<span id="cb17-28"><a href="#cb17-28" aria-hidden="true" tabindex="-1"></a>truss_stress <span class="op">=</span> <span class="fu">TrussStressFun</span>(truss_solver)</span>
+<span id="cb17-29"><a href="#cb17-29" aria-hidden="true" tabindex="-1"></a>σ_bar <span class="op">=</span> <span class="fu">truss_stress</span>(<span class="fu">PseudoDensities</span>(xt))</span>
+<span id="cb17-30"><a href="#cb17-30" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"stress function type = "</span>, <span class="fu">typeof</span>(truss_stress).name.name)</span>
+<span id="cb17-31"><a href="#cb17-31" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"axial nominal stresses = "</span>, σ_bar)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>stress function type = NonlinearTrussStressFun
+axial nominal stresses = [-0.040137986283988944, -0.03271868362725621]</code></pre>
+</div>
+</div>
+<p>Both bars are in compression under the downward apex load, so both stresses are negative. Check the adjoint gradient of a scalar stress response:</p>
+<div id="22" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>g_truss <span class="op">=</span> Zygote.<span class="fu">gradient</span>(z <span class="op">-&gt;</span> <span class="fu">sum</span>(<span class="fu">truss_stress</span>(<span class="fu">PseudoDensities</span>(z))), xt)[<span class="fl">1</span>]</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>h <span class="op">=</span> <span class="fl">1e-6</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>fd_truss <span class="op">=</span> [</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    (<span class="fu">sum</span>(<span class="fu">truss_stress</span>(<span class="fu">PseudoDensities</span>(xt <span class="op">.+</span> h <span class="op">.*</span> [<span class="fl">1.0</span>, <span class="fl">0.0</span>]))) <span class="op">-</span></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>     <span class="fu">sum</span>(<span class="fu">truss_stress</span>(<span class="fu">PseudoDensities</span>(xt <span class="op">.-</span> h <span class="op">.*</span> [<span class="fl">1.0</span>, <span class="fl">0.0</span>])))) <span class="op">/</span> (<span class="fl">2</span>h),</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    (<span class="fu">sum</span>(<span class="fu">truss_stress</span>(<span class="fu">PseudoDensities</span>(xt <span class="op">.+</span> h <span class="op">.*</span> [<span class="fl">0.0</span>, <span class="fl">1.0</span>]))) <span class="op">-</span></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>     <span class="fu">sum</span>(<span class="fu">truss_stress</span>(<span class="fu">PseudoDensities</span>(xt <span class="op">.-</span> h <span class="op">.*</span> [<span class="fl">0.0</span>, <span class="fl">1.0</span>])))) <span class="op">/</span> (<span class="fl">2</span>h),</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"adjoint gradient = "</span>, g_truss)</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"finite-difference  = "</span>, fd_truss)</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"relative error     = "</span>, <span class="fu">norm</span>(g_truss <span class="op">-</span> fd_truss) <span class="op">/</span> <span class="fu">norm</span>(fd_truss))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>adjoint gradient = [0.04565244328299812, 0.03033168170360374]
+finite-difference  = [0.04565244328402773, 0.03033168197164038]
+relative error     = 4.890306606069128e-9</code></pre>
+</div>
+</div>
+<p>Use <code>TrussStressFun(nonlinear_solver)</code> for the finite-deformation nominal stress; the linear <code>TrussStressFun(linear_solver)</code> remains the small-strain axial stress used in the <a href="truss_stress.html">truss stress tutorial</a>.</p>
+</section>
+<section id="checks-and-current-limitations" class="level2">
+<h2 class="anchored" data-anchor-id="checks-and-current-limitations">Checks and current limitations</h2>
+<ul>
+<li>Report which stress measure was used (<code>:cauchy</code> is common for physical stress; <code>:piola</code> is work-conjugate to <span class="math inline">\(F\)</span>; <code>:pk2</code> is the symmetric second Piola–Kirchhoff stress).</li>
+<li>For true plane stress, wrap the model in <code>PlaneStressHyperelastic</code> and verify <span class="math inline">\(P_{33}\approx0\)</span>; for the plane-strain embedding, <span class="math inline">\(F_{33}=1\)</span>.</li>
+<li>Verify the adjoined gradient of whatever scalar constraint you optimize, especially after changing <code>stress_exponent</code>, <code>p</code>, or <code>weight_exponent</code>.</li>
+<li><code>NonlinearStressTensorFun</code> rejects truss problems (use <code>TrussStressFun</code>) and rejects solvers constructed with <code>strain_energy_interpolation=true</code>; it fails fast instead of silently returning an unrelaxed stress field.</li>
+<li>The nonlinear stress functions are unpenalized microscopic stress; apply <code>stress_exponent</code> or <code>epsilon_relaxed</code> only where the formulation requires relaxation, and remember that <code>epsilon_relaxed</code> returns signed values meant for a smooth maximum such as Kreisselmeier–Steinhauser, not a positive p-norm.</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+  window.TahrirReviewConfig = {
+    projectId: "topopt-tutorials",
+    title: "Review: TopOpt.jl Tutorials",
+    manifestUrl: "review/manifest.json",
+    gatewayUrl: "https://gateway.topopt.dev"
+  };
+</script>
+<script src="review/tahrir-review.js" onerror="window.__tahrirReviewMissing = true;"></script>
+<script>
+(function () {
+  function installReviewFallback() {
+    if (document.getElementById("review-fallback-fab")) return;
+    var page = window.location.pathname.split("/").pop() || "index.html";
+    var qmd = page.replace(/\.html$/, ".qmd") || "index.qmd";
+    var pageTitle = document.title || "TopOpt.jl Tutorials";
+    var editUrl = "https://github.com/JuliaTopOpt/TopOpt.jl/edit/master/docs/tutorials/" + qmd;
+    var issueUrl = "https://github.com/JuliaTopOpt/TopOpt.jl/issues/new?title=" +
+      encodeURIComponent("[Tutorial] " + pageTitle) +
+      "&body=" + encodeURIComponent("Page: " + window.location.href + "\n\nDescribe the issue or suggestion:\n");
+
+    var fab = document.createElement("button");
+    fab.id = "review-fallback-fab";
+    fab.type = "button";
+    fab.textContent = "Review";
+    fab.setAttribute("aria-controls", "review-fallback-panel");
+    fab.setAttribute("aria-expanded", "false");
+
+    var panel = document.createElement("div");
+    panel.id = "review-fallback-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", "Review this page");
+    var h = document.createElement("h2");
+    h.textContent = "Review this page";
+    var p = document.createElement("p");
+    p.textContent = "The full review widget is built in CI. Locally, you can edit this tutorial or report an issue on GitHub.";
+    var actions = document.createElement("div");
+    actions.className = "review-actions";
+    var edit = document.createElement("a");
+    edit.href = editUrl;
+    edit.target = "_blank";
+    edit.rel = "noopener";
+    edit.textContent = "Edit this tutorial on GitHub";
+    var issue = document.createElement("a");
+    issue.href = issueUrl;
+    issue.target = "_blank";
+    issue.rel = "noopener";
+    issue.textContent = "Report an issue with this page";
+    actions.appendChild(edit);
+    actions.appendChild(issue);
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "review-close";
+    close.textContent = "Close";
+    panel.appendChild(h);
+    panel.appendChild(p);
+    panel.appendChild(actions);
+    panel.appendChild(close);
+    document.body.appendChild(fab);
+    document.body.appendChild(panel);
+
+    function setOpen(open) {
+      panel.classList.toggle("open", open);
+      fab.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    fab.addEventListener("click", function () {
+      setOpen(!panel.classList.contains("open"));
+    });
+    close.addEventListener("click", function () {
+      setOpen(false);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") setOpen(false);
+    });
+  }
+
+  window.__installReviewFallback = installReviewFallback;
+  if (window.__tahrirReviewMissing) installReviewFallback();
+  window.addEventListener("load", function () {
+    if (window.__tahrirReviewMissing) installReviewFallback();
+  });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/topopt\.dev\/stable\/tutorials");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

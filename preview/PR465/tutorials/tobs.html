@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+
+<title>TOBS: Topology Optimization of Binary Structures – TopOpt.jl Tutorials</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./favicon.png" rel="icon" type="image/png">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-bc179b47d1fdd70c26a22a9a6b2101e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "TopOpt.jl Tutorials",
+  "description": "Interactive, executable TopOpt.jl tutorials covering density-based, level-set, feature-mapping, stress, buckling, heat conduction, truss, and nonlinear mechanics workflows in Julia.",
+  "url": "https://topopt.dev/stable/tutorials/",
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "TopOpt.jl",
+    "url": "https://topopt.dev/stable/"
+  },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "TopOpt.jl",
+    "codeRepository": "https://github.com/JuliaTopOpt/TopOpt.jl",
+    "programmingLanguage": "Julia",
+    "license": "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/LICENSE.md"
+  }
+}
+</script>
+
+
+<link rel="stylesheet" href="topopt-tutorials.css">
+<meta property="og:title" content="TOBS: Topology Optimization of Binary Structures – TopOpt.jl Tutorials">
+<meta property="og:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta property="og:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta property="og:site_name" content="TopOpt.jl Tutorials">
+<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="TOBS: Topology Optimization of Binary Structures – TopOpt.jl Tutorials">
+<meta name="twitter:description" content="Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.">
+<meta name="twitter:image" content="https://topopt.dev/stable/tutorials/preview.png">
+<meta name="twitter:image-height" content="630">
+<meta name="twitter:image-width" content="1200">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://topopt.dev/stable/tutorials/tobs.html">
+</head>
+
+<body class="floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a href="./index.html" class="navbar-brand navbar-brand-logo">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo light-content">
+    <img src="./logo.png" alt="TopOpt.jl Logo" class="navbar-logo dark-content">
+    </a>
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">TopOpt.jl Tutorials</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../book/index.html"> 
+<span class="menu-text">Theory book</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./../index.html"> <i class="bi bi-book" role="img">
+</i> 
+<span class="menu-text">Documentation</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#description" id="toc-description" class="nav-link active" data-scroll-target="#description">Description</a></li>
+  <li><a href="#setup" id="toc-setup" class="nav-link" data-scroll-target="#setup">Setup</a></li>
+  <li><a href="#problem-definition" id="toc-problem-definition" class="nav-link" data-scroll-target="#problem-definition">Problem definition</a></li>
+  <li><a href="#run-tobs-and-record-the-iterations" id="toc-run-tobs-and-record-the-iterations" class="nav-link" data-scroll-target="#run-tobs-and-record-the-iterations">Run TOBS and record the iterations</a></li>
+  <li><a href="#watching-the-flips" id="toc-watching-the-flips" class="nav-link" data-scroll-target="#watching-the-flips">Watching the flips</a></li>
+  <li><a href="#the-final-design" id="toc-the-final-design" class="nav-link" data-scroll-target="#the-final-design">The final design</a></li>
+  <li><a href="#a-larger-target-relaxation" id="toc-a-larger-target-relaxation" class="nav-link" data-scroll-target="#a-larger-target-relaxation">A larger target relaxation</a></li>
+  <li><a href="#comparison-with-simp-on-the-same-mesh" id="toc-comparison-with-simp-on-the-same-mesh" class="nav-link" data-scroll-target="#comparison-with-simp-on-the-same-mesh">Comparison with SIMP on the same mesh</a></li>
+  <li><a href="#try-this" id="toc-try-this" class="nav-link" data-scroll-target="#try-this">Try this</a></li>
+  </ul>
+</nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+<div class="tahrir-disclaimer-banner" role="note" aria-label="How this page was produced">
+  <strong>Every output on this page was produced by the code shown, executed when the site was built.</strong>
+  <span>Found something unclear or wrong? Use the <strong>Review</strong> button at the bottom right to comment on this page or propose a change.</span>
+</div>
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">TOBS: Topology Optimization of Binary Structures</h1>
+</div>
+
+<div>
+  <div class="description">
+    Executable TopOpt.jl tutorial: a complete topology optimization example in Julia with problem setup, optimization, and visualization.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<blockquote class="blockquote">
+<p><strong>Theory:</strong> <a href="../book/06-tobs.html">Binary Optimization with TOBS</a> (sequential linearization, target relaxation, move caps). Prerequisite: <a href="simp.html">SIMP</a>.</p>
+</blockquote>
+<section id="description" class="level2">
+<h2 class="anchored" data-anchor-id="description">Description</h2>
+<p>TOBS (Topology Optimization of Binary Structures; Sivapuram and Picelli 2018) keeps every design variable at exactly 0 or 1 throughout the run. At each iteration it linearizes the objective and constraints around the current binary design and solves a small integer linear program (with HiGHS) that decides which variables to flip, subject to caps on how many may flip. It is a heuristic: there is no optimality guarantee, but every iterate is a binary design.</p>
+<p>NonconvexTOBS provides two algorithms. <code>TOBSAlg</code>, the original method, is used here. It requires every inequality constraint to have a nonzero bound (right-hand side) and a positive constraint value. <code>GTOBSAlg</code> generalizes it to other binary nonlinear programs and is not covered here.</p>
+<p>This tutorial runs TOBS on a 2D cantilever with 80×50 elements (4,000 binary variables), records its iterations, shows the flips, varies the target relaxation and compares the result with SIMP on the same mesh.</p>
+<p><a href="index.html">← Back to tutorials</a></p>
+</section>
+<section id="setup" class="level2">
+<h2 class="anchored" data-anchor-id="setup">Setup</h2>
+<div id="2" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">include</span>(<span class="st">"_tutorial_helpers.jl"</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">tutorial_setup</span>()</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">NonconvexTOBS</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="problem-definition" class="level2">
+<h2 class="anchored" data-anchor-id="problem-definition">Problem definition</h2>
+<div id="4" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>E, ν, f <span class="op">=</span> <span class="fl">1.0</span>, <span class="fl">0.3</span>, <span class="fl">1.0</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>rmin <span class="op">=</span> <span class="fl">3.0</span>    <span class="co"># sensitivity-filter radius (elements)</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>xmin <span class="op">=</span> <span class="fl">0.001</span>  <span class="co"># stiffness floor of void elements</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>V <span class="op">=</span> <span class="fl">0.5</span>       <span class="co"># volume fraction bound</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>p <span class="op">=</span> <span class="fl">3.0</span>       <span class="co"># penalty exponent</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>nels <span class="op">=</span> (<span class="fl">80</span>, <span class="fl">50</span>)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>N <span class="op">=</span> <span class="fu">prod</span>(nels)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>problem <span class="op">=</span> <span class="fu">PointLoadCantilever</span>(nels, (<span class="fl">1.0</span>, <span class="fl">1.0</span>), E, ν, f)</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>solver <span class="op">=</span> <span class="fu">FEASolver</span>(DirectSolver, problem; xmin<span class="op">=</span>xmin, penalty<span class="op">=</span><span class="fu">PowerPenaltyFun</span>(p))</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>sfilt <span class="op">=</span> <span class="fu">SensFilterFun</span>(solver; rmin<span class="op">=</span>rmin)          <span class="co"># filters the gradient only; the analysis sees x itself</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>comp <span class="op">=</span> <span class="fu">ComplianceFun</span>(solver)</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="fu">obj</span>(x) <span class="op">=</span> <span class="fu">comp</span>(<span class="fu">sfilt</span>(<span class="fu">PseudoDensities</span>(x)))          <span class="co"># compliance c = fᵀu of the binary design</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="fu">vol</span>(x) <span class="op">=</span> <span class="fu">sum</span>(x) <span class="op">/</span> N                               <span class="co"># volume fraction (positive, as TOBSAlg requires)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="cell-fig-tobs-setup" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">show_problems</span>([problem], [<span class="st">"cantilever, 80 × 50"</span>]; width<span class="op">=</span><span class="fl">520</span>, height<span class="op">=</span><span class="fl">380</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-tobs-setup" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-tobs-setup-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="tobs_files/figure-html/fig-tobs-setup-output-1.png" width="520" height="380" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-tobs-setup-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: The cantilever on an 80 × 50 mesh: the left edge is clamped and a unit downward point load acts at the middle of the right edge.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p><strong>Why a sensitivity filter?</strong> TOBS analyzes the binary design itself and filters only the sensitivities, as in the original method (Sivapuram and Picelli 2018) and the 101-line TOBS code (Picelli et al.&nbsp;2021). The filter averages each element’s sensitivity over a radius of rmin elements. This removes checkerboards and makes the result independent of the mesh, while every analyzed design stays exactly 0/1. Filtering the design instead (a <code>DensityFilterFun</code> inside <code>obj</code> and <code>vol</code>) makes the analyzed field gray, and on this problem TOBS then ends in a much cruder layout (binary compliance about 42 instead of 34) whose compliance oscillates between two states; see <em>Try this</em> below and <a href="../book/06-tobs.html">Binary Optimization with TOBS</a>.</p>
+</section>
+<section id="run-tobs-and-record-the-iterations" class="level2">
+<h2 class="anchored" data-anchor-id="run-tobs-and-record-the-iterations">Run TOBS and record the iterations</h2>
+<blockquote class="blockquote">
+<p><strong>Theory:</strong> <a href="../book/06-tobs.html#the-tobs-loop">Binary Optimization with TOBS, <em>The TOBS loop</em></a>.</p>
+</blockquote>
+<p><code>TOBSAlg</code> has no callback, so the iterates are recorded by wrapping the objective: TOBS evaluates the objective and its gradient once per iteration, at the current design. <code>Zygote.ignore_derivatives</code> keeps the recording out of the derivative computation.</p>
+<div id="8" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">run_tobs</span>(; eps1<span class="op">=</span><span class="fl">0.01</span>, beta<span class="op">=</span><span class="fl">0.1</span>, maxiter<span class="op">=</span><span class="fl">150</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    xs <span class="op">=</span> <span class="fu">Vector</span><span class="dt">{Vector{Float64}}</span>()</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    rec_obj <span class="op">=</span> x <span class="op">-&gt;</span> <span class="cf">begin</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>        Zygote.<span class="fu">ignore_derivatives</span>() <span class="cf">do</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>            <span class="fu">push!</span>(xs, <span class="fu">copy</span>(x))</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">end</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>        <span class="fu">obj</span>(x)</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    m <span class="op">=</span> <span class="fu">Model</span>(rec_obj)</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    <span class="fu">addvar!</span>(m, <span class="fu">zeros</span>(N), <span class="fu">ones</span>(N))</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    <span class="fu">setinteger!</span>(m, <span class="fl">1</span><span class="op">:</span>N, <span class="fu">trues</span>(N))  <span class="co"># binary design variables</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">add_ineq_constraint!</span>(m, vol, V) <span class="co"># vol(x) ≤ V; the bound V is the right-hand side</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    <span class="co"># timeLimit: seconds per integer subproblem. These knapsack-like subproblems</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    <span class="co"># usually solve in well under a second, but on a busy machine the default 1 s</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    <span class="co"># can expire before HiGHS has a feasible point, which stops the run early.</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>    options <span class="op">=</span> <span class="fu">TOBSOptions</span>(; maxiter<span class="op">=</span>maxiter, eps1<span class="op">=</span>eps1, eps2<span class="op">=</span><span class="fl">0.01</span>, betaAdd<span class="op">=</span>beta, betaRemove<span class="op">=</span>beta, timeLimit<span class="op">=</span><span class="fl">10.0</span>)</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> <span class="pp">@elapsed</span> r <span class="op">=</span> <span class="fu">optimize</span>(m, <span class="fu">TOBSAlg</span>(), <span class="fu">ones</span>(N); options<span class="op">=</span>options)</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>    <span class="co"># TOBS evaluates the objective at the start design more than once and once more</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>    <span class="co"># for the final report. Every accepted step changes the design, so dropping</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>    <span class="co"># consecutive repeats leaves one entry per iterate.</span></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>    xs <span class="op">=</span> [xs[k] for k <span class="kw">in</span> <span class="fu">eachindex</span>(xs) if k <span class="op">==</span> <span class="fl">1</span> <span class="op">||</span> xs[k] <span class="op">!=</span> xs[k <span class="op">-</span> <span class="fl">1</span>]]</span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> r, xs, t</span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>r, xs, t <span class="op">=</span> <span class="fu">run_tobs</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="10" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"iterations: "</span>, <span class="fu">length</span>(xs) <span class="op">-</span> <span class="fl">1</span>, <span class="st">", wall time "</span>, <span class="fu">round</span>(t; digits<span class="op">=</span><span class="fl">1</span>), <span class="st">" s ("</span>, <span class="fu">round</span>(t <span class="op">/</span> (<span class="fu">length</span>(xs) <span class="op">-</span> <span class="fl">1</span>); digits<span class="op">=</span><span class="fl">2</span>), <span class="st">" s per iteration)"</span>)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Where the time goes: one analysis plus its gradient, timed on its own (best of 3).</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co"># The rest of each iteration is the integer subproblem (HiGHS) and bookkeeping.</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>t_fe <span class="op">=</span> <span class="fu">minimum</span>(<span class="pp">@elapsed</span>(Zygote.<span class="fu">gradient</span>(obj, r.minimizer)) <span class="cf">for</span> _ <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fl">3</span>)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>t_it <span class="op">=</span> t <span class="op">/</span> (<span class="fu">length</span>(xs) <span class="op">-</span> <span class="fl">1</span>)</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"per iteration: analysis + gradient "</span>, <span class="fu">round</span>(t_fe; digits<span class="op">=</span><span class="fl">3</span>), <span class="st">" s, integer subproblem and the rest ≈ "</span>,</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">round</span>(<span class="fu">max</span>(t_it <span class="op">-</span> t_fe, <span class="fl">0.0</span>); digits<span class="op">=</span><span class="fl">3</span>), <span class="st">" s ("</span>, <span class="fu">round</span>(<span class="fl">100</span> <span class="op">*</span> <span class="fu">max</span>(t_it <span class="op">-</span> t_fe, <span class="fl">0.0</span>) <span class="op">/</span> t_it; digits<span class="op">=</span><span class="fl">0</span>), <span class="st">" %)"</span>)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"final compliance "</span>, <span class="fu">round</span>(<span class="fu">obj</span>(r.minimizer); digits<span class="op">=</span><span class="fl">2</span>), <span class="st">", volume "</span>, <span class="fu">round</span>(<span class="fu">vol</span>(r.minimizer); digits<span class="op">=</span><span class="fl">4</span>), <span class="st">", constraint violation "</span>, r.error)</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_history</span>([<span class="st">"compliance"</span> <span class="op">=&gt;</span> <span class="fu">obj</span>.(xs), <span class="st">"volume fraction"</span> <span class="op">=&gt;</span> <span class="fu">vol</span>.(xs)])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>iterations: 150, wall time 73.5 s (0.49 s per iteration)
+per iteration: analysis + gradient 0.013 s, integer subproblem and the rest ≈ 0.477 s (97.0 %)
+final compliance 34.3, volume 0.5, constraint violation 0.0</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div>
+<figure class="figure">
+<p><img src="tobs_files/figure-html/cell-6-output-2.png" width="800" height="440" class="figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The run starts from the fully solid design, which violates the volume bound by 50%. The options cap additions and removals at <code>betaAdd = betaRemove = 0.1</code> (400 elements) per iteration, but that cap is not what sets the pace. The <strong>target relaxation</strong> ε₁ = 0.01 limits the constraint target of each subproblem to about 1% of the current volume, so the volume falls by about 1% of its current value per iteration and reaches V after roughly 70 iterations. TOBS then switches to balanced additions and removals: each step swaps a few dozen elements along the boundary, and the compliance settles to within a fraction of a percent of its final value. <code>TOBSAlg</code> stops only when a subproblem returns no change, which these small swaps never allow, so the run ends at <code>maxiter</code> and NonconvexTOBS warns that no fixed point was reached. The published method instead stops when the compliance has stopped changing over the last several iterations; by that test this run has converged about ten iterations after the volume reaches V. Read the history, not the warning, to judge convergence here.</p>
+</section>
+<section id="watching-the-flips" class="level2">
+<h2 class="anchored" data-anchor-id="watching-the-flips">Watching the flips</h2>
+<div id="cell-fig-tobs-flips" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>its <span class="op">=</span> <span class="fu">unique</span>(<span class="fu">clamp</span>.([<span class="fl">2</span>, <span class="fl">10</span>, <span class="fl">30</span>, <span class="fu">length</span>(xs) <span class="op">÷</span> <span class="fl">2</span>, <span class="fu">length</span>(xs)], <span class="fl">2</span>, <span class="fu">length</span>(xs)))</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> <span class="fu">Figure</span>(; size<span class="op">=</span>(<span class="fl">1000</span>, <span class="fl">200</span>))</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (k, it) <span class="kw">in</span> <span class="fu">enumerate</span>(its)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    code <span class="op">=</span> <span class="fu">copy</span>(xs[it])                       <span class="co"># 0 void, 1 solid</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    code[(xs[it <span class="op">-</span> <span class="fl">1</span>] <span class="op">.==</span> <span class="fl">1</span>) <span class="op">.&amp;</span> (xs[it] <span class="op">.==</span> <span class="fl">0</span>)] <span class="op">.=</span> <span class="fl">2</span>  <span class="co"># removed</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    code[(xs[it <span class="op">-</span> <span class="fl">1</span>] <span class="op">.==</span> <span class="fl">0</span>) <span class="op">.&amp;</span> (xs[it] <span class="op">.==</span> <span class="fl">1</span>)] <span class="op">.=</span> <span class="fl">3</span>  <span class="co"># added</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">design_axis!</span>(fig[<span class="fl">1</span>, k], problem, code; title<span class="op">=</span><span class="st">"iteration </span><span class="sc">$</span>it<span class="st">"</span>, colormap<span class="op">=</span><span class="fu">cgrad</span>([<span class="op">:</span>white, <span class="op">:</span>black, <span class="op">:</span>red, <span class="op">:</span>green]; categorical<span class="op">=</span><span class="cn">true</span>), colorrange<span class="op">=</span>(<span class="fl">0</span>, <span class="fl">3</span>))</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-tobs-flips" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-tobs-flips-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="tobs_files/figure-html/fig-tobs-flips-output-1.png" width="1000" height="200" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-tobs-flips-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: Flips at selected iterations: solid (black), elements removed in that iteration (red), elements added (green).
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Early iterations remove material in thin layers from the low-sensitivity regions (paced by ε₁); late iterations swap a few dozen elements along the boundary without changing the layout.</p>
+</section>
+<section id="the-final-design" class="level2">
+<h2 class="anchored" data-anchor-id="the-final-design">The final design</h2>
+<div id="cell-fig-tobs" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"binary x: "</span>, <span class="fu">grayness</span>(r.minimizer))</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="fu">design_strip</span>(problem, [r.minimizer], [<span class="st">"TOBS design, compliance </span><span class="sc">$</span>(<span class="fu">round</span>(<span class="fu">obj</span>(r.minimizer); digits<span class="op">=</span><span class="fl">2</span>))<span class="st">"</span>]; ncols<span class="op">=</span><span class="fl">1</span>, width<span class="op">=</span><span class="fl">520</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>binary x: (gray = 0.0, Mnd = 0.0)</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div id="fig-tobs" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-tobs-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="tobs_files/figure-html/fig-tobs-output-2.png" width="520" height="385" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-tobs-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: The final TOBS design. The analysis uses this binary design directly, so the reported compliance belongs to exactly this picture.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Because the filter acts on the sensitivities, not on the design, there is no gray band to interpret: the design that is analyzed, reported and manufactured is the same 0/1 field.</p>
+</section>
+<section id="a-larger-target-relaxation" class="level2">
+<h2 class="anchored" data-anchor-id="a-larger-target-relaxation">A larger target relaxation</h2>
+<blockquote class="blockquote">
+<p><strong>Theory:</strong> <a href="../book/06-tobs.html#target-relaxation">Binary Optimization with TOBS, <em>Target relaxation</em></a>.</p>
+</blockquote>
+<div id="16" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>r5, xs5, t5 <span class="op">=</span> <span class="fu">run_tobs</span>(; eps1<span class="op">=</span><span class="fl">0.05</span>)</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"ε₁ = 0.05: "</span>, <span class="fu">length</span>(xs5) <span class="op">-</span> <span class="fl">1</span>, <span class="st">" iterations, "</span>, <span class="fu">round</span>(t5; digits<span class="op">=</span><span class="fl">1</span>), <span class="st">" s, compliance "</span>, <span class="fu">round</span>(<span class="fu">obj</span>(r5.minimizer); digits<span class="op">=</span><span class="fl">2</span>))</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"ε₁ = 0.01: "</span>, <span class="fu">length</span>(xs) <span class="op">-</span> <span class="fl">1</span>, <span class="st">" iterations, "</span>, <span class="fu">round</span>(t; digits<span class="op">=</span><span class="fl">1</span>), <span class="st">" s, compliance "</span>, <span class="fu">round</span>(<span class="fu">obj</span>(r.minimizer); digits<span class="op">=</span><span class="fl">2</span>))</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="fu">design_strip</span>(problem, [r.minimizer, r5.minimizer], [<span class="st">"ε₁ = 0.01"</span>, <span class="st">"ε₁ = 0.05"</span>]; ncols<span class="op">=</span><span class="fl">2</span>, width<span class="op">=</span><span class="fl">900</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<div class="ansi-escaped-output">
+<pre><span class="ansi-yellow-fg ansi-bold">┌ </span><span class="ansi-yellow-fg ansi-bold">Warning: </span>TOBS reached maxiter without a fixed point; the design may not be converged.
+<span class="ansi-yellow-fg ansi-bold">└ </span><span class="ansi-bright-black-fg">@ NonconvexTOBS ~/.julia/packages/NonconvexTOBS/0ePY4/src/NonconvexTOBS.jl:702</span>
+ε₁ = 0.05: 150 iterations, 55.9 s, compliance 34.13
+ε₁ = 0.01: 150 iterations, 73.5 s, compliance 34.3
+</pre>
+</div>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="1">
+<div>
+<figure class="figure">
+<p><img src="tobs_files/figure-html/cell-9-output-2.png" width="900" height="341" class="figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>A larger ε₁ lets each subproblem remove more material, so TOBS reaches the volume bound sooner; the larger, less accurate linear steps can give a rougher design or a higher compliance (compare the printed values). Both runs end at the iteration limit here, so their total iteration counts are equal and say nothing about convergence speed.</p>
+</section>
+<section id="comparison-with-simp-on-the-same-mesh" class="level2">
+<h2 class="anchored" data-anchor-id="comparison-with-simp-on-the-same-mesh">Comparison with SIMP on the same mesh</h2>
+<div id="18" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>dfilt <span class="op">=</span> <span class="fu">DensityFilterFun</span>(solver; rmin<span class="op">=</span>rmin)       <span class="co"># SIMP needs the true gradient, so it uses a density filter</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="fu">obj_simp</span>(x) <span class="op">=</span> <span class="fu">comp</span>(<span class="fu">dfilt</span>(<span class="fu">PseudoDensities</span>(x)))</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="fu">vol_simp</span>(x) <span class="op">=</span> <span class="fu">sum</span>(<span class="fu">dfilt</span>(<span class="fu">PseudoDensities</span>(x)).x) <span class="op">/</span> N</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>m_simp <span class="op">=</span> <span class="fu">Model</span>(obj_simp)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="fu">addvar!</span>(m_simp, <span class="fu">zeros</span>(N), <span class="fu">ones</span>(N))</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="fu">add_ineq_constraint!</span>(m_simp, x <span class="op">-&gt;</span> <span class="fu">vol_simp</span>(x) <span class="op">-</span> V)</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>t_simp <span class="op">=</span> <span class="pp">@elapsed</span> r_simp <span class="op">=</span> <span class="fu">optimize</span>(m_simp, <span class="fu">MMA87</span>(), <span class="fu">fill</span>(V, N); options<span class="op">=</span><span class="fu">MMAOptions</span>(; verbose<span class="op">=</span><span class="cn">false</span>, maxiter<span class="op">=</span><span class="fl">300</span>, tol<span class="op">=</span><span class="fu">Tolerance</span>(; kkt<span class="op">=</span><span class="fl">1e-3</span>)))</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"SIMP (MMA): "</span>, r_simp.fcalls, <span class="st">" evaluations, "</span>, <span class="fu">round</span>(t_simp; digits<span class="op">=</span><span class="fl">1</span>), <span class="st">" s, compliance "</span>, <span class="fu">round</span>(<span class="fu">obj_simp</span>(r_simp.minimizer); digits<span class="op">=</span><span class="fl">2</span>),</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">", gray(x) "</span>, <span class="fu">round</span>(<span class="fu">grayness</span>(r_simp.minimizer).gray; digits<span class="op">=</span><span class="fl">3</span>))</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"TOBS:       "</span>, <span class="fu">length</span>(xs) <span class="op">-</span> <span class="fl">1</span>, <span class="st">" iterations, "</span>, <span class="fu">round</span>(t; digits<span class="op">=</span><span class="fl">1</span>), <span class="st">" s, compliance "</span>, <span class="fu">round</span>(<span class="fu">obj</span>(r.minimizer); digits<span class="op">=</span><span class="fl">2</span>), <span class="st">", gray(x) 0"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>SIMP (MMA): 37 evaluations, 14.8 s, compliance 39.93, gray(x) 0.011
+TOBS:       150 iterations, 73.5 s, compliance 34.3, gray(x) 0</code></pre>
+</div>
+</div>
+<p>Compare the printed values with care: SIMP’s compliance belongs to its filtered density field, which keeps some gray at the boundaries, while TOBS’s compliance belongs to an exactly binary design. SIMP gets there in fewer iterations and less time on this mesh. The cost per iteration of TOBS is one analysis plus one integer program over all N = 4,000 binary variables; the split printed after the TOBS run shows how much of each iteration the integer program takes on this mesh. Whether TOBS is faster overall depends on the problem and on the MILP time limit (<code>timeLimit</code>, 1 s per subproblem by default, 10 s here). This small problem does not show how TOBS scales: the integer program grows with the number of elements, so report the per-iteration split and the SIMP wall time whenever you compare the two on a larger mesh.</p>
+</section>
+<section id="try-this" class="level2">
+<h2 class="anchored" data-anchor-id="try-this">Try this</h2>
+<ul>
+<li><strong>Filter the design instead of the sensitivities:</strong> use <code>DensityFilterFun(solver; rmin=6.0)</code> inside <code>obj</code> and <code>vol</code>. The analyzed field becomes gray, and the run ends in a cruder layout whose compliance oscillates between two states.</li>
+<li><strong>Lower the flip caps</strong> with <code>run_tobs(; beta=0.02)</code> (80 flips of each kind per iteration). With the sensitivity filter the result hardly changes, because the steps after the volume phase are far below either cap.</li>
+<li><strong>Change the filter radius</strong> (<code>rmin = 2</code> or <code>6</code>) and compare the member sizes.</li>
+<li><strong>Replace HiGHS</strong> with another MILP solver through <code>TOBSOptions(; optimizer=...)</code>.</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+  window.TahrirReviewConfig = {
+    projectId: "topopt-tutorials",
+    title: "Review: TopOpt.jl Tutorials",
+    manifestUrl: "review/manifest.json",
+    gatewayUrl: "https://gateway.topopt.dev"
+  };
+</script>
+<script src="review/tahrir-review.js" onerror="window.__tahrirReviewMissing = true;"></script>
+<script>
+(function () {
+  function installReviewFallback() {
+    if (document.getElementById("review-fallback-fab")) return;
+    var page = window.location.pathname.split("/").pop() || "index.html";
+    var qmd = page.replace(/\.html$/, ".qmd") || "index.qmd";
+    var pageTitle = document.title || "TopOpt.jl Tutorials";
+    var editUrl = "https://github.com/JuliaTopOpt/TopOpt.jl/edit/master/docs/tutorials/" + qmd;
+    var issueUrl = "https://github.com/JuliaTopOpt/TopOpt.jl/issues/new?title=" +
+      encodeURIComponent("[Tutorial] " + pageTitle) +
+      "&body=" + encodeURIComponent("Page: " + window.location.href + "\n\nDescribe the issue or suggestion:\n");
+
+    var fab = document.createElement("button");
+    fab.id = "review-fallback-fab";
+    fab.type = "button";
+    fab.textContent = "Review";
+    fab.setAttribute("aria-controls", "review-fallback-panel");
+    fab.setAttribute("aria-expanded", "false");
+
+    var panel = document.createElement("div");
+    panel.id = "review-fallback-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", "Review this page");
+    var h = document.createElement("h2");
+    h.textContent = "Review this page";
+    var p = document.createElement("p");
+    p.textContent = "The full review widget is built in CI. Locally, you can edit this tutorial or report an issue on GitHub.";
+    var actions = document.createElement("div");
+    actions.className = "review-actions";
+    var edit = document.createElement("a");
+    edit.href = editUrl;
+    edit.target = "_blank";
+    edit.rel = "noopener";
+    edit.textContent = "Edit this tutorial on GitHub";
+    var issue = document.createElement("a");
+    issue.href = issueUrl;
+    issue.target = "_blank";
+    issue.rel = "noopener";
+    issue.textContent = "Report an issue with this page";
+    actions.appendChild(edit);
+    actions.appendChild(issue);
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "review-close";
+    close.textContent = "Close";
+    panel.appendChild(h);
+    panel.appendChild(p);
+    panel.appendChild(actions);
+    panel.appendChild(close);
+    document.body.appendChild(fab);
+    document.body.appendChild(panel);
+
+    function setOpen(open) {
+      panel.classList.toggle("open", open);
+      fab.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    fab.addEventListener("click", function () {
+      setOpen(!panel.classList.contains("open"));
+    });
+    close.addEventListener("click", function () {
+      setOpen(false);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") setOpen(false);
+    });
+  }
+
+  window.__installReviewFallback = installReviewFallback;
+  if (window.__tahrirReviewMissing) installReviewFallback();
+  window.addEventListener("load", function () {
+    if (window.__tahrirReviewMissing) installReviewFallback();
+  });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/topopt\.dev\/stable\/tutorials");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
