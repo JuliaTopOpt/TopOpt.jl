@@ -1517,3 +1517,81 @@ class MeshRefinementStatic(Scene):
         allg = Group(head, body, note)
         allg.scale(min(config.frame_width / (allg.width + 0.4), config.frame_height / (allg.height + 0.4))).move_to(ORIGIN)
         self.add(allg)
+
+
+class GalerkinProjection(Scene):
+    """The Galerkin solution as an energy projection; compliance converges from below (TopOpt.jl)."""
+
+    def construct(self):
+        import json
+
+        self.camera.background_color = BG
+        d = json.loads((Path(__file__).resolve().parent / "julia_out" / "galerkin.json").read_text())
+        head = header(
+            "The finite-element solution is the best fit in energy, so the model is too stiff",
+            "Galerkin's method projects the exact solution onto the finite-element space; the error is orthogonal to it",
+        )
+        # left: projection picture
+        left = rounded_panel([-3.75, -0.55], 6.3, 5.75)
+        p0 = np.array([-6.3, -2.9, 0])
+        a = np.array([3.9, 0.0, 0])
+        b = np.array([1.4, 1.0, 0])
+        plane = Polygon(p0, p0 + a, p0 + a + b, p0 + b, fill_color="#DBEAFE", fill_opacity=0.8,
+                        stroke_color=BLUE, stroke_width=2.5)
+        tv = M("V<sub>h</sub>: displacements the mesh can represent", 15, BLUE).move_to([-3.75, -3.17, 0])
+        o = p0 + 0.2 * a + 0.3 * b
+        uh = p0 + 0.7 * a + 0.55 * b
+        u = uh + np.array([0, 2.75, 0])
+        vec_u = Arrow(o, u, buff=0, color=INK, stroke_width=5, max_tip_length_to_length_ratio=0.08)
+        vec_uh = Arrow(o, uh, buff=0, color=BLUE, stroke_width=5, max_tip_length_to_length_ratio=0.1)
+        err = DashedLine(uh, u, color=ROSE, stroke_width=4, dash_length=0.1)
+        ra = VGroup(Line(uh + np.array([0, 0.28, 0]), uh + np.array([0.28, 0.28, 0]), color=ROSE, stroke_width=2.5),
+                    Line(uh + np.array([0.28, 0.28, 0]), uh + np.array([0.28, 0.0, 0]), color=ROSE, stroke_width=2.5))
+        tu = M("exact u", 19, INK).next_to(u, UP, buff=0.1)
+        tuh = M("u<sub>h</sub>", 19, BLUE).next_to(uh, DR, buff=0.06)
+        te = M("error u − u<sub>h</sub>", 18, ROSE).next_to(err, RIGHT, buff=0.12)
+        eqs = VGroup(
+            M("a(u − u<sub>h</sub>, v<sub>h</sub>) = 0 for every v<sub>h</sub> in V<sub>h</sub>", 17, INK),
+            M("‖u‖²<sub>E</sub> = ‖u<sub>h</sub>‖²<sub>E</sub> + ‖u − u<sub>h</sub>‖²<sub>E</sub>   (Pythagoras)", 17, INK),
+            M("compliance:  c = c<sub>h</sub> + ‖u − u<sub>h</sub>‖²<sub>E</sub>  ≥  c<sub>h</sub>", 17, ROSE),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([-3.75, 1.55, 0])
+        if eqs.width > 5.9:
+            eqs.scale_to_fit_width(5.9)
+
+        # right: computed convergence
+        right = rounded_panel([3.2, -0.55], 7.4, 5.75)
+        runs = d["runs"]
+        ns = np.array([r["n_through_depth"] for r in runs], dtype=float)
+        err_rel = np.array([1 - r["ratio"] for r in runs])
+        lx = np.log2(ns)
+        ly = np.log10(err_rel)
+        c2p, ax = make_plot_axes(
+            (0.85, -2.65), 3.75, 4.1, (0, 5), (-3.5, 0),
+            [0, 1, 2, 3, 4, 5], [-3, -2, -1, 0],
+            xtick_labels=["1", "2", "4", "8", "16", "32"], ytick_labels=["10⁻³", "10⁻²", "10⁻¹", "1"],
+            x_label="elements through the depth", y_label="(c − c<sub>h</sub>) / c", y_label_buff=0.9,
+        )
+        line = _poly([c2p(x, y) for x, y in zip(lx, ly)], ORANGE)
+        dots = VGroup(*[Dot(c2p(x, y), radius=0.06, color=ORANGE) for x, y in zip(lx, ly)])
+        # slope reference: error ∝ h², i.e. −2 log10(2) per halving
+        s0x, s0y = 2.6, -1.35
+        tri = VGroup(
+            Line(c2p(s0x, s0y), c2p(s0x + 1, s0y), color=MUTED, stroke_width=2),
+            Line(c2p(s0x + 1, s0y), c2p(s0x + 1, s0y - 2 * np.log10(2)), color=MUTED, stroke_width=2),
+            Line(c2p(s0x, s0y), c2p(s0x + 1, s0y - 2 * np.log10(2)), color=MUTED, stroke_width=2),
+        )
+        tt = M("÷4 per halving: O(h²)", 15, MUTED).next_to(tri, UP, buff=0.08)
+        rows = [M("c<sub>h</sub> / c", 17, INK, BOLD)] + [
+            M(f"{int(r['n_through_depth']):>2d}:  {r['ratio']:.4f}", 17, INK) for r in runs
+        ]
+        table = VGroup(*rows).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([5.85, -0.45, 0])
+        cap = M(f"pure bending of a 4 × 1 beam, exact c = M²L/(EI) = {d['c_exact']:g}; Q4, plane stress, TopOpt.jl", 15, MUTED)
+        if cap.width > 7.0:
+            cap.scale_to_fit_width(7.0)
+        cap.move_to([3.2, 1.95, 0])
+        self.add(head, left, plane, tv, vec_u, vec_uh, err, ra, tu, tuh, te, eqs, right, ax, line, dots, tri, tt,
+                 table, cap)
+
+
+def _poly(points, color, width=4.2):
+    return VMobject(color=color, stroke_width=width).set_points_as_corners([np.asarray(p) for p in points])
