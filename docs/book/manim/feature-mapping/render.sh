@@ -35,6 +35,9 @@ fi
 if [ "${RECOMPUTE:-0}" = 1 ] || [ ! -f "$HERE/julia_out/compare.txt" ]; then
     $JULIA_CMD "$HERE/compare.jl" "$HERE/julia_out"
 fi
+if [ "${RECOMPUTE:-0}" = 1 ] || [ ! -f "$HERE/julia_out/sens.json" ]; then
+    $JULIA_CMD "$HERE/combine_sens.jl" "$HERE/julia_out"
+fi
 
 render_static() {
     local name="$1" scene="$2" file="${3:-figures.py}" res="${4:-$RESOLUTION}"
@@ -47,6 +50,8 @@ render_static() {
 }
 
 render_static capsule_map CapsuleMap
+render_static capsule_combine CapsuleCombine
+render_static capsule_sensitivity CapsuleSensitivity
 render_static mmc_component MMCComponent
 render_static mmc_run MMCRun
 render_static mmv_run MMVRun
