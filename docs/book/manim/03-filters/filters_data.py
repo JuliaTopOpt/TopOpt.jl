@@ -10,7 +10,8 @@
   through ``manim/topopt_simp.py`` (DensityFilterFun, ThresholdProjectionFun,
   ComplianceFun, with the 88-line OC update).
 
-Element order and plane-stress Q4 element are those of ``manim/simp88.py``.
+Element order is that of the 88-line code (``manim/simp88.py``, whose hat
+filter matrix ``classic_P`` uses); compliances come from TopOpt.jl.
 Run this file to print the numbers used in the chapter.
 Set TOPOPT_BOOK_CACHE=/some/dir to cache runs between renders.
 """
@@ -24,7 +25,6 @@ from pathlib import Path
 
 import numpy as np
 import scipy.sparse as sp
-import scipy.sparse.linalg as spla
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import simp88  # noqa: E402
@@ -144,10 +144,10 @@ def mesh_dependence():
     def run():
         out = []
         for k, (nx, ny) in enumerate([(60, 20), (120, 40), (240, 80)]):
-            s, c = topopt_simp.simp(nx, ny, volfrac=0.5, penal=3.0, rmin=0, bc=simp88.halfmbb_bc,
+            s, c = topopt_simp.simp(nx, ny, volfrac=0.5, penal=3.0, rmin=0, bc=topopt_simp.halfmbb_bc,
                                maxit=300, filt="none")
             s2, c2 = topopt_simp.simp(nx, ny, volfrac=0.5, penal=3.0, rmin=1.5 * 2 ** k,
-                                 bc=simp88.halfmbb_bc, maxit=300)
+                                 bc=topopt_simp.halfmbb_bc, maxit=300)
             out.append(dict(mesh=(nx, ny), raw=s[-1][1], raw_c=c[-1], raw_it=len(c),
                             filt=s2[-1][1], filt_c=c2[-1], filt_it=len(c2), r=1.5 * 2 ** k))
         return out
@@ -166,34 +166,24 @@ def density_vs_sensitivity():
     """Half-MBB 120 x 40 with the density filter and the 88-line sensitivity filter."""
     def run():
         sd, cd, infod = topopt_simp.simp(120, 40, volfrac=0.5, penal=3.0, rmin=2.5,
-                                    bc=simp88.halfmbb_bc, maxit=300, return_info=True)
+                                    bc=topopt_simp.halfmbb_bc, maxit=300, return_info=True)
         ss, cs, infos = topopt_simp.simp(120, 40, volfrac=0.5, penal=3.0, rmin=2.5,
-                                    bc=simp88.halfmbb_bc, maxit=300, filt="sensitivity",
+                                    bc=topopt_simp.halfmbb_bc, maxit=300, filt="sensitivity",
                                     return_info=True)
         return dict(dens=sd[-1][1], dens_c=cd[-1], dens_it=len(cd),
                     sens=ss[-1][1], sens_c=cs[-1], sens_it=len(cs))
     return _cached("density_vs_sensitivity", run)
 
 
-def compliance_of(xphys_flat, nelx, nely, penal=3.0, emin=1e-9, bc=simp88.halfmbb_bc):
-    KE = simp88.element_stiffness()
-    edof = simp88._edof(nelx, nely)
-    iK = np.kron(edof, np.ones((8, 1), dtype=int)).ravel()
-    jK = np.kron(edof, np.ones((1, 8), dtype=int)).ravel()
-    fixed, F = bc(nelx, nely)
-    ndof = F.size
-    free = np.setdiff1d(np.arange(ndof), fixed)
-    E = emin + xphys_flat ** penal * (1 - emin)
-    K = sp.coo_matrix(((KE.ravel()[None, :] * E[:, None]).ravel(), (iK, jK)),
-                      shape=(ndof, ndof)).tocsc()
-    u = np.zeros(ndof)
-    u[free] = spla.spsolve(K[free][:, free], F[free])
-    ue = u[edof]
-    ce = np.einsum("ij,jk,ik->i", ue, KE, ue)
-    return float(F @ u), ce
+def compliances(fields, nelx, nely, penal=3.0, emin=1e-9, bc=topopt_simp.halfmbb_bc):
+    """Compliance and solid element energies u_eᵀK_e⁰u_e of each physical field
+    (88-line element order), in one TopOpt.jl run."""
+    C, CE = topopt_simp.compliance([np.asarray(f, float) for f in fields], nelx, nely,
+                                   [topopt_simp.penalty_spec("power", penal)], emin=emin, bc=bc)
+    return C[0], CE[0]
 
 
-def gradient_check(nelx=30, nely=10, rmin=1.5, seed=0, h=1e-6):
+def gradient_check(nelx=30, nely=10, rmin=1.5, seed=0, h=1e-4):
     """Directional derivatives of c(x) = c(P x) at a random design.
 
     Compares a central finite difference with (a) the density-filter chain rule
@@ -207,17 +197,16 @@ def gradient_check(nelx=30, nely=10, rmin=1.5, seed=0, h=1e-6):
     d /= np.linalg.norm(d)
     P = classic_P(nelx, nely, rmin)
     H, Hs = simp88._filter_matrix(nelx, nely, rmin)
+    # all six compliances in one TopOpt.jl run
+    C, CE = compliances([P @ x, P @ (x + h * d), P @ (x - h * d), x, x + h * d, x - h * d], nelx, nely)
     # density filter: objective c(P x)
-    c0, ce = compliance_of(P @ x, nelx, nely)
-    g_rt = -3 * (P @ x) ** 2 * ce
+    g_rt = -3 * (P @ x) ** 2 * CE[0]
     g_dens = P.T @ g_rt
-    fd_dens = (compliance_of(P @ (x + h * d), nelx, nely)[0]
-               - compliance_of(P @ (x - h * d), nelx, nely)[0]) / (2 * h)
+    fd_dens = (C[1] - C[2]) / (2 * h)
     # sensitivity filter: objective c(x), modified gradient
-    c1, ce1 = compliance_of(x, nelx, nely)
-    g_true = -3 * x ** 2 * ce1
+    g_true = -3 * x ** 2 * CE[3]
     g_sens = (H @ (x * g_true)) / Hs / np.maximum(1e-3, x)
-    fd_raw = (compliance_of(x + h * d, nelx, nely)[0] - compliance_of(x - h * d, nelx, nely)[0]) / (2 * h)
+    fd_raw = (C[4] - C[5]) / (2 * h)
     cos = float(g_sens @ g_true / np.linalg.norm(g_sens) / np.linalg.norm(g_true))
     return dict(fd_dens=fd_dens, chain_dens=float(g_dens @ d), fd_raw=fd_raw,
                 true_raw=float(g_true @ d), sens=float(g_sens @ d), cos=cos)
