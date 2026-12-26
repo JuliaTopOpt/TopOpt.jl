@@ -104,6 +104,8 @@ div.csl-indent {
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script src="site_libs/quarto-contrib/videojs/video.min.js"></script>
+<link href="site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -858,6 +860,17 @@ Figure&nbsp;9.1: The computational graph of <span class="math inline">\(f=x^2\si
 </figcaption>
 </figure>
 </div>
+<p><a href="#fig-ad-passes" class="quarto-xref">Figure&nbsp;<span>9.2</span></a> runs both modes on the same graph, one step at a time.</p>
+<div id="fig-ad-passes" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-ad-passes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/ad/ad_passes.mp4"></video></div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-ad-passes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;9.2: <strong>Forward mode, then reverse mode, on <span class="math inline">\(f=x^2\sin x\)</span> at <span class="math inline">\(x=2\)</span> (animation, 18 s).</strong> Watch the blue dual numbers first: each step carries a value and an <span class="math inline">\(\varepsilon\)</span> part, and the <span class="math inline">\(\varepsilon\)</span> part of <span class="math inline">\(f\)</span> is <span class="math inline">\(f'(2)=1.9726\)</span>. Then watch the orange cotangents. The reverse pass reuses the stored values <span class="math inline">\(a\)</span> and <span class="math inline">\(b\)</span>, starts from <span class="math inline">\(\bar f=1\)</span> at the output, and the two contributions that reach <span class="math inline">\(x\)</span> add up to the same 1.9726.
+</figcaption>
+</figure>
+</div>
 <div class="callout callout-style-default callout-note callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -868,7 +881,7 @@ Figure&nbsp;9.1: The computational graph of <span class="math inline">\(f=x^2\si
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>For <span class="math inline">\(y=f(x)\)</span> with <span class="math inline">\(x\in\mathbb R^n\)</span> and <span class="math inline">\(y\in\mathbb R^m\)</span>, the Jacobian is <span class="math inline">\(m\times n\)</span>. Forward mode fills it <strong>one column per pass</strong> (<span class="math inline">\(n\)</span> passes); reverse mode fills it <strong>one row per pass</strong> (<span class="math inline">\(m\)</span> passes). (In <a href="#fig-jacobian-columns-rows" class="quarto-xref">Figure&nbsp;<span>9.2</span></a> the Jacobian is labelled <span class="math inline">\(J\)</span>; everywhere else in the book <span class="math inline">\(J\)</span> is the objective and Jacobians carry a subscript, <span class="math inline">\(J_h\)</span>.) Topology optimization has <span class="math inline">\(m\)</span> = a handful of objectives and constraints and <span class="math inline">\(n\)</span> = up to millions of design variables, so reverse mode wins by orders of magnitude. Forward mode wins for small maps with few inputs, such as a scalar penalty <span class="math inline">\(g(\rho)\)</span> or a constitutive law evaluated at one quadrature point.</p>
+<p>For <span class="math inline">\(y=f(x)\)</span> with <span class="math inline">\(x\in\mathbb R^n\)</span> and <span class="math inline">\(y\in\mathbb R^m\)</span>, the Jacobian is <span class="math inline">\(m\times n\)</span>. Forward mode fills it <strong>one column per pass</strong> (<span class="math inline">\(n\)</span> passes); reverse mode fills it <strong>one row per pass</strong> (<span class="math inline">\(m\)</span> passes). (In <a href="#fig-jacobian-columns-rows" class="quarto-xref">Figure&nbsp;<span>9.3</span></a> the Jacobian is labelled <span class="math inline">\(J\)</span>; everywhere else in the book <span class="math inline">\(J\)</span> is the objective and Jacobians carry a subscript, <span class="math inline">\(J_h\)</span>.) Topology optimization has <span class="math inline">\(m\)</span> = a handful of objectives and constraints and <span class="math inline">\(n\)</span> = up to millions of design variables, so reverse mode wins by orders of magnitude. Forward mode wins for small maps with few inputs, such as a scalar penalty <span class="math inline">\(g(\rho)\)</span> or a constitutive law evaluated at one quadrature point.</p>
 </div>
 </div>
 <div id="fig-jacobian-columns-rows" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -877,7 +890,7 @@ Figure&nbsp;9.1: The computational graph of <span class="math inline">\(f=x^2\si
 <img src="figures/ad/jacobian_columns_rows.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jacobian-columns-rows-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;9.2: Forward mode fills the <span class="math inline">\(m\times n\)</span> Jacobian one column per pass (a Jacobian-vector product); reverse mode fills it one row per pass (a vector-Jacobian product). With a handful of responses and up to millions of densities, reverse mode is the only practical choice.
+Figure&nbsp;9.3: Forward mode fills the <span class="math inline">\(m\times n\)</span> Jacobian one column per pass (a Jacobian-vector product); reverse mode fills it one row per pass (a vector-Jacobian product). With a handful of responses and up to millions of densities, reverse mode is the only practical choice.
 </figcaption>
 </figure>
 </div>
@@ -895,6 +908,17 @@ dJ=\bar u^{\mathsf T}du=-\bar u^{\mathsf T}K^{-1}dK\,u=-\lambda^{\mathsf T}dK\,u
 \qquad\text{where } K^{\mathsf T}\lambda=\bar u .
 \]</span></p>
 <p>That is one linear solve with <span class="math inline">\(K^{\mathsf T}\)</span>, the <strong>adjoint solve</strong>, independent of the number of design variables. Pushing <span class="math inline">\(\bar K\)</span> through the assembly gives the element sensitivities <span class="math inline">\(\bar\rho_e=-g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0u_e\)</span>, the formula in <a href="./04-sensitivities.html">Sensitivities</a>. For compliance <span class="math inline">\(\bar u=f\)</span>, so <span class="math inline">\(\lambda=K^{-1}f=u\)</span> and no extra solve is needed at all: compliance is <em>self-adjoint</em>.</p>
+<p><a href="#fig-adjoint-pullback" class="quarto-xref">Figure&nbsp;<span>9.4</span></a> lays the whole compliance graph out this way. Every forward step has its pullback directly underneath. Each pullback needs only what its own step stored: the filter needs <span class="math inline">\(P\)</span>, the assembly needs <span class="math inline">\(\tilde\rho\)</span> and <span class="math inline">\(u\)</span>, and the solve needs <span class="math inline">\(u\)</span> and (to save work) the factorization of <span class="math inline">\(K\)</span>.</p>
+<div id="fig-adjoint-pullback" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Two rows of five boxes. Top row, left to right: design, filter, assemble, solve, compliance. Bottom row, right to left: the seed, the adjoint solve, the element sensitivity, the filter transpose, and the gradient. Dashed lines connect each step to its pullback.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-adjoint-pullback-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/ad/adjoint_pullback.png" class="img-fluid figure-img" alt="Two rows of five boxes. Top row, left to right: design, filter, assemble, solve, compliance. Bottom row, right to left: the seed, the adjoint solve, the element sensitivity, the filter transpose, and the gradient. Dashed lines connect each step to its pullback.">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-adjoint-pullback-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;9.4: The compliance graph of <a href="#tbl-ad-graph" class="quarto-xref">Table&nbsp;<span>9.1</span></a> as a diagram. Top, blue: the forward pass from the design <span class="math inline">\(x\)</span> to the compliance <span class="math inline">\(c\)</span>. Bottom, orange: the reverse pass, which starts from the seed <span class="math inline">\(\bar c=1\)</span> and runs right to left. Each pullback sits under the step it differentiates, and the dashed lines show what it reuses from the forward pass. Because <span class="math inline">\(K\)</span> is symmetric, the adjoint solve <span class="math inline">\(K^{\mathsf T}\lambda=\bar u\)</span> can reuse the factorization of <span class="math inline">\(K\)</span>; for compliance it needs no solve at all.
+</figcaption>
+</figure>
+</div>
 <p>The geometric picture behind this is the <strong>implicit function theorem</strong>. The equilibrium equation <span class="math inline">\(R(u,\rho)=0\)</span> defines the solution <span class="math inline">\(u(\rho)\)</span> as a curve (in general a surface) in <span class="math inline">\((\rho,u)\)</span> space. Moving along it keeps <span class="math inline">\(R=0\)</span>, so <span class="math inline">\(\partial_uR\,du+\partial_\rho R\,d\rho=0\)</span> and its tangent is <span class="math inline">\(du/d\rho=-(\partial R/\partial u)^{-1}\partial R/\partial\rho\)</span>. The direct method applies this tangent to one <span class="math inline">\(d\rho\)</span> at a time (one solve per design variable). The adjoint method applies its <em>transpose</em> to the single output cotangent <span class="math inline">\(\bar u\)</span> (one solve in total). Neither ever differentiates the solver itself.</p>
 </section>
 <section id="why-topopt.jl-writes-its-own-rules" class="level2" data-number="9.5">
@@ -1006,17 +1030,17 @@ dJ=\bar u^{\mathsf T}du=-\bar u^{\mathsf T}K^{-1}dK\,u=-\lambda^{\mathsf T}dK\,u
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p><a href="#fig-gradient-check" class="quarto-xref">Figure&nbsp;<span>9.3</span></a> repeats the check on a real compliance. Will the best step be larger or smaller than the <span class="math inline">\(6\times10^{-6}\)</span> of a function computed to full precision, and will the best error be better or worse than <span class="math inline">\(10^{-10}\)</span>?</p>
+<p><a href="#fig-gradient-check" class="quarto-xref">Figure&nbsp;<span>9.5</span></a> repeats the check on a real compliance. Will the best step be larger or smaller than the <span class="math inline">\(6\times10^{-6}\)</span> of a function computed to full precision, and will the best error be better or worse than <span class="math inline">\(10^{-10}\)</span>?</p>
 </div>
 </div>
-<p><a href="#fig-gradient-check" class="quarto-xref">Figure&nbsp;<span>9.3</span></a> shows a real check on a <span class="math inline">\(20\times10\)</span> SIMP cantilever, with the compliance and its adjoint gradient from TopOpt.jl (<code>ComplianceFun</code> after <code>DensityFilterFun</code>, differentiated by Zygote). The noise in <span class="math inline">\(c\)</span> is about <span class="math inline">\(300\,\epsilon_{\mathrm{mach}}\)</span>, the best central-difference error is <span class="math inline">\(6\times10^{-9}\)</span> at <span class="math inline">\(h\approx3\times10^{-4}\)</span>, and forward differences bottom out near <span class="math inline">\(1.4\times10^{-6}\)</span>. Errors of <span class="math inline">\(10^{-6}\)</span> to <span class="math inline">\(10^{-9}\)</span> are a pass for a finite-element gradient.</p>
+<p><a href="#fig-gradient-check" class="quarto-xref">Figure&nbsp;<span>9.5</span></a> shows a real check on a <span class="math inline">\(20\times10\)</span> SIMP cantilever, with the compliance and its adjoint gradient from TopOpt.jl (<code>ComplianceFun</code> after <code>DensityFilterFun</code>, differentiated by Zygote). The noise in <span class="math inline">\(c\)</span> is about <span class="math inline">\(300\,\epsilon_{\mathrm{mach}}\)</span>, the best central-difference error is <span class="math inline">\(6\times10^{-9}\)</span> at <span class="math inline">\(h\approx3\times10^{-4}\)</span>, and forward differences bottom out near <span class="math inline">\(1.4\times10^{-6}\)</span>. Errors of <span class="math inline">\(10^{-6}\)</span> to <span class="math inline">\(10^{-9}\)</span> are a pass for a finite-element gradient.</p>
 <div id="fig-gradient-check" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-gradient-check-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/ad/gradient_check.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-gradient-check-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;9.3: A gradient check on the compliance of a 20×10 SIMP cantilever with random densities, along a random unit direction (computed with TopOpt.jl: the adjoint gradient by Zygote, the differences from the same <code>ComplianceFun</code>). Central differences (blue) fall with slope 2 to a best relative error of <span class="math inline">\(6\times10^{-9}\)</span> near <span class="math inline">\(h=3\times10^{-4}\)</span>, then rise with slope <span class="math inline">\(-1\)</span> as round-off from the linear solve takes over. Forward differences (orange) fall only with slope 1.
+Figure&nbsp;9.5: A gradient check on the compliance of a 20×10 SIMP cantilever with random densities, along a random unit direction (computed with TopOpt.jl: the adjoint gradient by Zygote, the differences from the same <code>ComplianceFun</code>). Central differences (blue) fall with slope 2 to a best relative error of <span class="math inline">\(6\times10^{-9}\)</span> near <span class="math inline">\(h=3\times10^{-4}\)</span>, then rise with slope <span class="math inline">\(-1\)</span> as round-off from the linear solve takes over. Forward differences (orange) fall only with slope 1.
 </figcaption>
 </figure>
 </div>
@@ -1139,7 +1163,7 @@ Figure&nbsp;9.3: A gradient check on the compliance of a 20×10 SIMP cantilever 
 <li>Each term passes back <span class="math inline">\(\bar x_i=2\tanh(w_ix_i)(1-\tanh^2(w_ix_i))\,w_i\)</span>.</li>
 <li>Write <span class="math inline">\(u=K^{-1}f\)</span>, so <span class="math inline">\(du=d(K^{-1})f=-K^{-1}dK\,u\)</span>. Then <span class="math inline">\(dJ=\bar u^{\mathsf T}du=-\lambda^{\mathsf T}dK\,u=\langle-\lambda u^{\mathsf T},dK\rangle\)</span> with <span class="math inline">\(\lambda=K^{-\mathsf T}\bar u\)</span>.</li>
 <li>Spring 1 joins the wall to node 1 and spring 2 joins node 1 to node 2, so <span class="math inline">\(u_1=F/k_1\)</span>, <span class="math inline">\(u_2=F/k_1+F/k_2\)</span>, <span class="math inline">\(c=F^2(1/k_1+1/k_2)\)</span>, and <span class="math inline">\(\partial c/\partial k_1=-F^2/k_1^2\)</span>. The adjoint formula with <span class="math inline">\(\lambda=u\)</span> gives <span class="math inline">\(-(\text{extension of spring 1})^2=-(F/k_1)^2\)</span>, the same.</li>
-<li>Use a random unit direction <span class="math inline">\(d\)</span> and compare <code>dot(g, d)</code> with the central difference. Expect the picture in <a href="#fig-gradient-check" class="quarto-xref">Figure&nbsp;<span>9.3</span></a>: slope 2 on the right, slope <span class="math inline">\(-1\)</span> on the left, and a best <span class="math inline">\(h\)</span> around <span class="math inline">\(10^{-4}\)</span>.</li>
+<li>Use a random unit direction <span class="math inline">\(d\)</span> and compare <code>dot(g, d)</code> with the central difference. Expect the picture in <a href="#fig-gradient-check" class="quarto-xref">Figure&nbsp;<span>9.5</span></a>: slope 2 on the right, slope <span class="math inline">\(-1\)</span> on the left, and a best <span class="math inline">\(h\)</span> around <span class="math inline">\(10^{-4}\)</span>.</li>
 <li><span class="math inline">\(\bar f=1\)</span> gives <span class="math inline">\(\bar a=x\)</span> and a direct contribution <span class="math inline">\(a\)</span> to <span class="math inline">\(\bar x\)</span>; the path through <span class="math inline">\(a\)</span> adds <span class="math inline">\(e^x\bar a=x\,e^x\)</span>. So <span class="math inline">\(\bar x=e^x+x\,e^x=2e\)</span> at <span class="math inline">\(x=1\)</span>. <span class="math inline">\(x\)</span> fans out to both <span class="math inline">\(a\)</span> and the product.</li>
 <li><span class="math inline">\(\nabla J=Ax+4x^3\)</span> (elementwise cube). On <span class="math inline">\(x+v\varepsilon\)</span> it gives <span class="math inline">\(Ax+4x^3+(Av+12x^2\odot v)\varepsilon\)</span>, so <span class="math inline">\(\nabla^2J\,v=Av+12x^2\odot v\)</span>, which matches <span class="math inline">\(\nabla^2J=A+\operatorname{diag}(12x_i^2)\)</span>.</li>
 </ol>
@@ -2917,6 +2941,7 @@ Revels, J., M. Lubin, and T. Papamarkou. 2016. <span>“Forward-Mode Automatic D
     </div>
   </div>
 </footer>
+<script>videojs(video_shortcode_videojs_video1);</script>
 
 
 
