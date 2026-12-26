@@ -11,6 +11,14 @@ from manim import *
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from book_style import *  # noqa: E402,F403
 
+import json  # noqa: E402
+
+DATA = Path(__file__).resolve().parent / "julia_out"  # TopOpt.jl results (truss_topopt.jl)
+
+
+def _data(name):
+    return json.loads((DATA / name).read_text())
+
 
 def support_marker(point, side="left"):
     x, y = point[0], point[1]
@@ -494,7 +502,7 @@ class TrussConvexity(Scene):
     """Two-bar compliance contours for p = 1 (convex) and p = 3 (nonconvex)."""
 
     def construct(self):
-        from truss_data import compliance_contour, two_bar_compliance
+        conv = _data("convexity.json")
         self.camera.background_color = BG
         self.add(header("Linear truss compliance is convex; penalization breaks it",
                         "two bars meeting at a loaded node; compliance c(ρ<sub>1</sub>, ρ<sub>2</sub>) with stiffness ∝ ρ<sup>p</sup> (computed)"))
@@ -506,15 +514,14 @@ class TrussConvexity(Scene):
                                        xticks=[0, 0.5, 1], yticks=[0, 0.5, 1], x_label="ρ<sub>1</sub>", y_label="ρ<sub>2</sub>",
                                        tick_font=12, label_font=15, x_label_buff=0.4, y_label_buff=0.55)
             self.add(axes)
-            cmin = two_bar_compliance(1, 1, p)
-            for lv in cmin * np.array([1.25, 1.6, 2.2, 3.2, 5.0, 8.0]):
-                pts = compliance_contour(lv, p)
+            dp = conv[str(int(p))]
+            for contour in dp["contours"]:
+                pts = contour["points"]
                 if len(pts) > 1:
                     self.add(VMobject(color=MUTED, stroke_width=2).set_points_smoothly([c2p(a, b) for a, b in pts]))
             self.add(DashedLine(c2p(0.05, 0.95), c2p(0.95, 0.05), color=ORANGE, stroke_width=3))
             # compliance along the volume line rho1 + rho2 = 1
-            t = np.linspace(0.02, 0.98, 97)
-            cl = np.array([two_bar_compliance(a, 1 - a, p) for a in t])
+            t, cl = np.array(dp["t"]), np.array(dp["c_line"])
             q2p, ax2 = make_plot_axes(origin=(cx + 1.0, -2.2), width=1.85, height=3.3, xlim=(0, 1),
                                       ylim=(0, float(np.percentile(cl, 90))), xticks=[0, 0.5, 1], yticks=[],
                                       x_label="ρ<sub>1</sub> on the line", y_label="c", tick_font=12, label_font=14,
@@ -564,15 +571,13 @@ class TrussMechanism(Scene):
 
 
 def _threshold():
-    import os
-    import tempfile
-    path = Path(os.environ.get("TOPO_OPT_CACHE", tempfile.gettempdir())) / "topopt-book-10-threshold.npz"
-    if path.exists():
-        return dict(np.load(path, allow_pickle=True))
-    from truss_data import threshold_study
-    d = threshold_study()
-    np.savez(path, **d)
-    return d
+    d = _data("threshold.json")
+    out = {k: np.array(v, dtype=float) for k, v in d.items() if k not in ("bars", "c_thr", "n_thr")}
+    out["bars"] = np.array(d["bars"], dtype=int)
+    out["n_thr"] = np.array(d["n_thr"], dtype=int)
+    out["c_thr"] = np.array([np.inf if c is None else c for c in d["c_thr"]])  # None: mechanism
+    out["c"] = float(d["c"])
+    return out
 
 
 class TrussThreshold(Scene):

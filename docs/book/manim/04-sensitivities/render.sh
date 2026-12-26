@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Re-render the Chapter 8 (Sensitivities) figures.
-# Override the Manim executable with MANIM=/path/to/manim if needed.
+# Override the Manim executable with MANIM=/path/to/manim and the Julia command
+# with JULIA="julia --project=/path/to/env" if needed.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
 
@@ -9,9 +10,16 @@ OUT="$HERE/../../figures/04-sensitivities"
 MEDIA="${TOPO_OPT_MANIM_MEDIA:-/tmp/topopt-book-manim-04-sensitivities}"
 MANIM_BIN="${MANIM:-manim}"
 FFMPEG_BIN="${FFMPEG:-ffmpeg}"
+JULIA_CMD="${JULIA:-julia --project=$HERE/../../../..}"
 RESOLUTION="1600,900"
 
 mkdir -p "$OUT" "$MEDIA"
+
+# The TopOpt.jl data in julia_out/ are committed; set RECOMPUTE=1 to recompute
+# them (about a minute).
+if [ "${RECOMPUTE:-0}" = 1 ] || [ ! -f "$HERE/julia_out/hutchinson.json" ]; then
+    $JULIA_CMD "$HERE/sens_topopt.jl" "$HERE/julia_out"
+fi
 
 render_static() {
     local name="$1" scene="$2"
@@ -41,6 +49,8 @@ render_static compliance_energy ComplianceEnergy
 render_static selfweight_split SelfWeightSplit
 render_static adjoint_graph AdjointGraph
 render_static implicit_function ImplicitFunction
+# gradcost.json holds TopOpt.jl timings from gradient_cost.jl (machine dependent,
+# so not rerun here): $JULIA_CMD gradient_cost.jl .
 render_static gradient_cost GradientCost
 render_static lowrank_loads LowRankLoads
 render_static gradient_check GradientCheck

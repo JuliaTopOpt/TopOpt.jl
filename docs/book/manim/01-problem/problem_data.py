@@ -1,8 +1,8 @@
 """Computed data for the Chapter "The Standard Problem" figures.
 
-SIMP runs use TopOpt.jl with the 88-line OC update (``manim/topopt_simp.py``);
-the brute-force enumeration uses the NumPy reference ``manim/simp88.py``
-(plane stress Q4, OC, penalty-first floor). Run this file to print the numbers quoted in the text.
+SIMP runs and the compliances of the brute-force enumeration use TopOpt.jl
+(``manim/topopt_simp.py``: plane stress Q4, the 88-line OC update,
+penalty-first floor). Run this file to print the numbers quoted in the text.
 Set TOPOPT_BOOK_CACHE=/some/dir to cache runs between renders.
 """
 
@@ -15,11 +15,8 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import scipy.sparse as sp
-import scipy.sparse.linalg as spla
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import simp88  # noqa: E402
 import topopt_simp  # noqa: E402
 
 
@@ -36,19 +33,11 @@ def _cached(name, fn):
     return val
 
 
-def compliance(xflat, nelx, nely, penal=3.0, emin=1e-3, bc=simp88.cantilever_bc):
-    KE = simp88.element_stiffness()
-    edof = simp88._edof(nelx, nely)
-    iK = np.kron(edof, np.ones((8, 1), dtype=int)).ravel()
-    jK = np.kron(edof, np.ones((1, 8), dtype=int)).ravel()
-    fixed, F = bc(nelx, nely)
-    ndof = F.size
-    free = np.setdiff1d(np.arange(ndof), fixed)
-    E = emin + np.asarray(xflat, float) ** penal * (1 - emin)
-    K = sp.coo_matrix(((KE.ravel()[None, :] * E[:, None]).ravel(), (iK, jK)), shape=(ndof, ndof)).toarray()
-    Kf = K[np.ix_(free, free)]
-    u = np.linalg.solve(Kf, F[free])
-    return float(F[free] @ u)
+def compliance(fields, nelx, nely, penal=3.0, emin=1e-3, bc=topopt_simp.cantilever_grid_bc):
+    """Compliance of each density field (88-line element order) by TopOpt.jl."""
+    C, _ = topopt_simp.compliance([np.asarray(f, float) for f in fields], nelx, nely,
+                                  [topopt_simp.penalty_spec("power", penal)], emin=emin, bc=bc)
+    return C[0]
 
 
 # ---------------------------------------------------------------------------
@@ -62,7 +51,7 @@ def enumerate_designs():
     def run():
         n = ENX * ENY
         designs = np.array(list(itertools.product([0, 1], repeat=n)), dtype=float)
-        cs = np.array([compliance(d, ENX, ENY, 1.0, 1e-3) for d in designs])
+        cs = compliance(designs, ENX, ENY, 1.0, 1e-3)
         vols = designs.sum(axis=1).astype(int)
         best = {}
         for k in range(n + 1):
@@ -73,16 +62,14 @@ def enumerate_designs():
         for k in (4, 6, 8):
             out = {}
             for p in (1.0, 3.0):
-                # Kept on the NumPy port: the relaxed runs must use the same FE model as the
-                # brute-force `compliance` above, and TopOpt.jl's PointLoadCantilever needs an
-                # even number of elements in y (this toy grid is 4 x 3).
-                _, comps, info = simp88.simp(ENX, ENY, volfrac=k / n, penal=p, rmin=0, filt="none",
-                                             emin=1e-3, maxit=500, tol=1e-4, return_info=True)
+                _, comps, info = topopt_simp.simp(ENX, ENY, volfrac=k / n, penal=p, rmin=0, filt="none",
+                                                  emin=1e-3, maxit=500, tol=1e-4, return_info=True,
+                                                  bc=topopt_simp.cantilever_grid_bc)
                 x = info["x"]
-                c_cont = compliance(x, ENX, ENY, p, 1e-3)
                 top = np.zeros(n)
                 top[np.argsort(-x)[:k]] = 1
-                out[p] = dict(x=x, c=c_cont, rounded=compliance(top, ENX, ENY, 1.0, 1e-3), top=top)
+                c_cont = compliance([x], ENX, ENY, p, 1e-3)[0]
+                out[p] = dict(x=x, c=c_cont, rounded=compliance([top], ENX, ENY, 1.0, 1e-3)[0], top=top)
             relaxed[k] = out
         return dict(cs=cs, vols=vols, best=best, relaxed=relaxed)
     return _cached("enumerate", run)
@@ -100,7 +87,7 @@ def pareto():
     def run():
         out = []
         for v in PVOLS:
-            s, c = topopt_simp.simp(PNX, PNY, volfrac=v, penal=3.0, rmin=1.5, bc=simp88.halfmbb_bc, maxit=300)
+            s, c = topopt_simp.simp(PNX, PNY, volfrac=v, penal=3.0, rmin=1.5, bc=topopt_simp.halfmbb_bc, maxit=300)
             out.append(dict(v=v, c=c[-1], it=len(c), x=s[-1][1]))
         return out
     return _cached("pareto", run)

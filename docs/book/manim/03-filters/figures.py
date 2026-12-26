@@ -44,7 +44,7 @@ class Checkerboard(Scene):
         import sys as _sys
         from pathlib import Path as _P
         _sys.path.insert(0, str(_P(__file__).resolve().parents[1]))
-        from simp88 import halfmbb_bc
+        from topopt_simp import halfmbb_bc
         from topopt_simp import simp
 
         runs = [
@@ -459,7 +459,7 @@ class ProjectionMaps(Scene):
 class ProjectionContinuation(Scene):
     def construct(self):
         import filters_data as fd
-        import simp88
+        import topopt_simp
 
         self.camera.background_color = BG
         p = fd.projection_continuation()
@@ -471,7 +471,7 @@ class ProjectionContinuation(Scene):
         ctr = (-2.6, 1.25)
         its = [h[0] for h in hist]
         cs = [h[2] for h in hist]
-        gs = [simp88.grayness(h[5]) for h in hist]
+        gs = [topopt_simp.grayness(h[5]) for h in hist]
         n_it = its[-1]
         c2p, ax = make_plot_axes(origin=(-5.7, -3.35), width=5.0, height=1.9, xlim=(0, n_it), ylim=(180, 260),
                                  xticks=[0, n_it // 2, n_it], yticks=[180, 220, 260],
@@ -832,7 +832,7 @@ class GradientGate(Scene):
 class PlotVsAnalysis(Scene):
     def construct(self):
         import filters_data as fd
-        import simp88
+        import topopt_simp
 
         self.camera.background_color = BG
         p = fd.projection_continuation()
@@ -846,7 +846,7 @@ class PlotVsAnalysis(Scene):
                                 (0.0, -1.85, xp, "projected ρ̂ = Π(ρ̃)", "what the stiffness, volume and plots must use")]:
             self.add(framed(f, w, (cx, cy), scale=4))
             self.add(T(t, 19, INK, BOLD).move_to([cx, cy + 1.3, 0]))
-            self.add(T(f"{s};  grayness {100 * simp88.grayness(f):.0f}%,  mean {f.mean():.3f}", 15, MUTED)
+            self.add(T(f"{s};  grayness {100 * topopt_simp.grayness(f):.0f}%,  mean {f.mean():.3f}", 15, MUTED)
                      .move_to([cx, cy - 1.3, 0]))
 
 

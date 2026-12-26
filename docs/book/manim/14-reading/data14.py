@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from simp88 import cantilever_bc  # noqa: E402
+from topopt_simp import cantilever_bc  # noqa: E402
 from topopt_simp import grayness, simp  # noqa: E402
 
 CACHE = Path(os.environ.get("TOPO_OPT_CACHE", tempfile.gettempdir())) / "topopt-book-14-reading.npz"

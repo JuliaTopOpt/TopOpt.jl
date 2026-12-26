@@ -39,10 +39,18 @@ def halfmbb_bc(nelx, nely):
     return "halfmbb"
 
 
+def cantilever_grid_bc(nelx, nely):
+    """Marker for a clamped-left cantilever with the unit load at the right-edge node
+    nely // 2 below the top (simp88.cantilever_bc); any nely."""
+    return "cantilever_grid"
+
+
 def _bc_name(bc):
     if isinstance(bc, str):
         return bc
     name = getattr(bc, "__name__", "")
+    if name.startswith("cantilever_grid"):
+        return "cantilever_grid"
     if name.startswith("cantilever"):
         return "cantilever"
     if name.startswith("halfmbb"):
@@ -153,6 +161,32 @@ def filter_columns(nelx, nely, rmin, kernels, elements, bc=cantilever_bc):
                rmin=float(rmin), kernels=[str(k) for k in kernels], elements=[int(e) for e in elements])
     r = _run(job, script="topopt_eval.jl")
     return {k: [np.asarray(c, float) for c in v] for k, v in r["columns"].items()}
+
+
+def filter_matrix(nelx, nely, rmin, kernel="two_stage", bc=cantilever_bc):
+    """TopOpt.jl's density-filter matrix P (scipy CSR, 88-line element order),
+    the operator topopt_simp.simp uses for filt="density"."""
+    import scipy.sparse as sp
+    job = dict(mode="filter_matrix", nelx=int(nelx), nely=int(nely), bc=_bc_name(bc), emin=1e-9,
+               rmin=float(rmin), kernel=str(kernel))
+    r = _run(job, script="topopt_eval.jl")
+    n = int(r["n"])
+    return sp.csr_matrix((np.asarray(r["vals"], float), (np.asarray(r["rows"], int), np.asarray(r["cols"], int))),
+                         shape=(n, n))
+
+
+def stiffness(x, nelx, nely, emin=1e-9, penal=3.0, bc=cantilever_bc):
+    """TopOpt.jl's stiffness matrix K (scipy CSC) and load vector f of the
+    density field x ((nely, nelx) array, row 0 at the top), restricted to the
+    free DOFs, which keep the 88-line DOF order."""
+    import scipy.sparse as sp
+    job = dict(mode="stiffness", nelx=int(nelx), nely=int(nely), bc=_bc_name(bc), emin=float(emin),
+               penal=float(penal), x=_vec(np.asarray(x, float).ravel(order="F")))
+    r = _run(job, script="topopt_eval.jl")
+    n = int(r["n"])
+    K = sp.csc_matrix((np.asarray(r["vals"], float), (np.asarray(r["rows"], int), np.asarray(r["cols"], int))),
+                      shape=(n, n))
+    return K, np.asarray(r["f"], float)
 
 
 def gradcheck(x, d, hs, nelx, nely, rmin, penal=3.0, emin=1e-9, bc=cantilever_bc):

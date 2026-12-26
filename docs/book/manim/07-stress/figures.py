@@ -393,25 +393,28 @@ class StressCalibration(Scene):
 
 
 # ===========================================================================
-# Computed figures (data from stress_data.py and the TopOpt.jl run in
-# lbracket_stress.jl). Shared helpers first.
+# Computed figures (TopOpt.jl data from lbracket_stress.jl and stress_fields.jl;
+# the three-bar truss in stress_data.py is closed form). Shared helpers first.
 # ===========================================================================
-
-import os
-import tempfile
 
 import stress_data as sd
 
-CACHE = Path(os.environ.get("TOPO_OPT_CACHE", tempfile.gettempdir()))
-
-
 def cached(name, fn):
-    path = CACHE / f"topopt-book-07-{name}.npz"
-    if path.exists():
-        return dict(np.load(path, allow_pickle=True))
-    d = fn()
-    np.savez(path, **d)
-    return d
+    """The data are read from committed TopOpt.jl output; nothing to cache."""
+    return fn()
+
+
+def _fe(name):
+    """TopOpt.jl finite-element results written by stress_fields.jl."""
+    import json
+    raw = json.loads((sd.JULIA_OUT / name).read_text())
+
+    def arr(v):
+        return np.array([[np.nan if x is None else x for x in r] for r in v], float) if v and isinstance(v[0], list) \
+            else np.array([np.nan if x is None else x for x in v], float)
+
+    return {k: (arr(v) if isinstance(v, list) else ({kk: arr(vv) for kk, vv in v.items()} if isinstance(v, dict) else v))
+            for k, v in raw.items()}
 
 
 def _hex_rgb(h):
@@ -603,8 +606,8 @@ class StressSingularOptimum(Scene):
 
 
 def _corner_data():
-    tab, (cent, vm) = sd.lbracket_solid((20, 40, 80, 160, 320))
-    return dict(tab=tab, cent=cent, vm=vm)
+    d = _fe("corner.json")
+    return dict(tab=d["tab"], img80=d["images"]["80"])
 
 
 def lshape_image(cent, val, n, size=1.0):
@@ -621,10 +624,10 @@ class StressCornerConvergence(Scene):
         d = cached("corner", _corner_data)
         tab = d["tab"]
         self.add(header("The stress at a re-entrant corner has no converged peak",
-                        "solid L-bracket, plane strain, unit load spread over the arm end (computed, Q4 elements)"))
+                        "solid L-bracket, plane strain, unit load spread over the arm end (computed with TopOpt.jl, Q4 elements)"))
         self.add(rounded_panel([-3.55, -0.45, 0], 6.4, 5.6), rounded_panel([3.45, -0.45, 0], 6.6, 5.6))
         self.add(T("von Mises stress, 80 × 80 mesh", 19, INK, BOLD).move_to([-3.55, 2.0, 0]))
-        img = lshape_image(d["cent"], d["vm"], 80)
+        img = d["img80"]
         lo, hi = np.log10(0.1), np.log10(20.0)
         tnorm = lambda v: (np.log10(v) - lo) / (hi - lo)
         self.add(field_img(tnorm(np.maximum(img, 0.1)), HEAT, 4.0, scale=3).move_to([-3.55, -0.35, 0]))
@@ -795,8 +798,7 @@ class StressLBracketJulia(Scene):
 
 
 def _porous():
-    import stress_extras as se
-    return se.porous_sweep()
+    return _fe("porous.json")
 
 
 class PorousCellStress(Scene):
@@ -894,13 +896,7 @@ class GrayLayerLine(Scene):
 
 
 def _sens():
-    d = sd.load_julia("stress")
-    m = sd.LMesh(50, size=50.0, load_frac=0.2)
-    key = {(round(a, 3), round(b, 3)): i for i, (a, b) in enumerate(zip(d["cx"], d["cy"]))}
-    idx = np.array([key[(round(a, 3), round(b, 3))] for a, b in m.cent])
-    rho = d["rho"][idx]
-    m, ex, ad, tot, sr = sd.pnorm_sensitivity_split(rho)
-    return dict(cent=m.cent, rho=rho, ex=ex, ad=ad, tot=tot, sr=sr)
+    return _fe("sens.json")
 
 
 class StressSensitivityFields(Scene):
@@ -934,11 +930,11 @@ class StressSensitivityFields(Scene):
 
 
 def _calib():
-    import stress_extras as se
-    cf = se.corner_fields()
-    out = {f"img{n}": img for n, img, _ in cf}
-    out["ns"] = np.array([n for n, _, _ in cf])
-    out["peaks"] = np.array([p for _, _, p in cf])
+    cor = _fe("corner.json")
+    ns = [20, 40, 80, 160]
+    out = {f"img{n}": cor["images"][str(n)] for n in ns}
+    out["ns"] = np.array(ns)
+    out["peaks"] = np.array([np.nanmax(out[f"img{n}"]) for n in ns])
     st, co = sd.load_julia("stress"), sd.load_julia("compliance")
     out["rho"] = sd.to_grid(st, "rho")
     sm = st["micro"] / st["slim"]
@@ -957,7 +953,7 @@ class StressCalibrationComputed(Scene):
         self.camera.background_color = BG
         d = cached("calib", _calib)
         self.add(header("Calibrating and checking a stress limit",
-                        "computed: NumPy Q4 solid L-bracket (acts 1–2), TopOpt.jl 50 × 50 run (acts 3–4)"))
+                        "computed with TopOpt.jl: solid L-bracket (acts 1–2), 50 × 50 stress design (acts 3–4)"))
         lo, hi = np.log10(0.1), np.log10(20.0)
         tn = lambda v: (np.log10(np.maximum(v, 0.1)) - lo) / (hi - lo)
 
@@ -1153,7 +1149,7 @@ class StressCalibrationStatic(Scene):
                         title="σ<sub>micro</sub> / σ<sub>lim</sub> on ρ &gt; 0.5", size=16))
 
         head = header("Calibrating and checking a stress limit",
-                      "computed: NumPy Q4 solid L-bracket (panels 1–2), TopOpt.jl 50 × 50 run (panels 3–4)")
+                      "computed with TopOpt.jl: solid L-bracket (panels 1–2), 50 × 50 stress design (panels 3–4)")
         grid = Group(p1, p2, p3, p4)
         head.next_to(grid, UP, buff=0.3)
         allg = Group(head, grid)

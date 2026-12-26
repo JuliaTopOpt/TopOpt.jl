@@ -13,6 +13,13 @@ RESOLUTION="1600,900"
 
 mkdir -p "$OUT" "$MEDIA"
 
+# The weak-design sweep in julia_out/ comes from TopOpt.jl and is committed;
+# set RECOMPUTE=1 to recompute it (about a minute).
+JULIA_CMD="${JULIA:-julia --project=$HERE/../../../..}"
+if [ "${RECOMPUTE:-0}" = 1 ] || [ ! -f "$HERE/julia_out/weak.json" ]; then
+    $JULIA_CMD "$HERE/weak_sweep.jl" "$HERE/julia_out"
+fi
+
 render_static() {
     local name="$1" scene="$2" file="${3:-figures.py}"
     local media="$MEDIA/static-$scene"

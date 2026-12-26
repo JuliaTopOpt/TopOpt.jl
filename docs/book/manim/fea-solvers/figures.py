@@ -244,7 +244,8 @@ class PreconditioningSpectrum(Scene):
 
 
 # ---------------------------------------------------------------------------
-# Review follow-up figures. Data: solver_data.py (NumPy/SciPy computations).
+# Review follow-up figures. Data: solver_data.py (TopOpt.jl stiffness matrices and
+# designs, SciPy solver experiments).
 # ---------------------------------------------------------------------------
 import json  # noqa: E402
 

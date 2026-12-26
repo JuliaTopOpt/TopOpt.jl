@@ -81,7 +81,7 @@ class AdjointWorkflow(Scene):
 
 
 # ---------------------------------------------------------------------------
-# Computed figures (data from sens_data.py, a NumPy Q4 plane-stress model)
+# Computed figures (TopOpt.jl data from sens_topopt.jl, read by sens_data.py)
 # ---------------------------------------------------------------------------
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -114,7 +114,7 @@ class AdjointMeaning(Scene):
     def construct(self):
         self.camera.background_color = BG
         d = SD.adjoint_meaning()
-        nelx, nely = d["fe"].nelx, d["fe"].nely
+        nelx, nely = d["nelx"], d["nely"]
         self.add(header("The adjoint is a displacement under a virtual load",
                         "solid cantilever; J = downward deflection at the top of mid-span (computed)"))
         w = 4.15
@@ -288,7 +288,7 @@ class GradientCost(Scene):
         n = np.array([r[0] for r in rows], float)
         fwd, adj, dr, fd = (np.array([r[k] for r in rows]) for k in (1, 2, 3, 4))
         self.add(header("Measured cost of one compliance gradient",
-                        "SciPy sparse LU on cantilever meshes from 50 to 51 200 elements; one CPU core (computed)"))
+                        "TopOpt.jl (Cholesky, Zygote) on cantilever meshes from 50 to 51 200 elements; one CPU core (computed)"))
         lx = np.log10(n); xl = (1.5, 5.0)
         ys = [fwd, fwd + adj, fwd + dr, fwd + fd]
         ylo = np.floor(np.log10(min(y.min() for y in ys))); yhi = np.ceil(np.log10(max(y.max() for y in ys)))
@@ -464,9 +464,6 @@ class SensitivityRoutesComputed(Scene):
     """Element, boundary and nodal compliance sensitivities from one FE solve on a SIMP design."""
 
     def construct(self):
-        import scipy.sparse as sps
-        import scipy.sparse.linalg as spla
-        import simp88
         import topopt_simp  # noqa: E402
         from plotkit import field_rgb
 
@@ -474,14 +471,9 @@ class SensitivityRoutesComputed(Scene):
         nelx, nely, p, emin = 60, 30, 3.0, 1e-9
         _, _, info = topopt_simp.simp(nelx, nely, volfrac=0.5, maxit=120, return_info=True)
         xP = info["xPhys"]
-        KE = simp88.element_stiffness(); edof = simp88._edof(nelx, nely)
-        iK = np.kron(edof, np.ones((8, 1), int)).ravel(); jK = np.kron(edof, np.ones((1, 8), int)).ravel()
-        fixed, F = simp88.cantilever_bc(nelx, nely)
-        free = np.setdiff1d(np.arange(F.size), fixed)
-        E = emin + (1 - emin) * xP ** p
-        K = sps.coo_matrix(((KE.ravel()[None] * E[:, None]).ravel(), (iK, jK)), shape=(F.size,) * 2).tocsc()
-        U = np.zeros(F.size); U[free] = spla.spsolve(K[free][:, free], F[free])
-        ce = np.einsum("ij,jk,ik->i", U[edof], KE, U[edof])          # u_e^T K_e^0 u_e (adjoint lambda = -u)
+        # u_e^T K_e^0 u_e from a TopOpt.jl solve (for compliance the adjoint is lambda = -u)
+        C, CE = topopt_simp.compliance([xP], nelx, nely, [topopt_simp.penalty_spec("power", p)], emin=emin)
+        ce = CE[0][0]
         g_rho = p * xP ** (p - 1) * ce                                # -dc/drho_e
         G = lambda v: v.reshape(nelx, nely).T                         # (nely, nelx), row 0 = top
         rho = G(xP)
@@ -549,7 +541,7 @@ class SensitivityRoutesComputed(Scene):
                  ("blue = negative (adding material", "lowers c); only a band near Γ")]
         for (a, b_), x in zip(notes, xs):
             self.add(VGroup(M(a, 13, INK), M(b_, 13, INK)).arrange(DOWN, buff=0.05).move_to([x, -1.8, 0]))
-        self.add(M(f"φ = (nodal average of ρ) − 0.5, 2×2 Gauss points, H_b′ = (1 − tanh²(φ/b))/(2b);  c = {float(F @ U):.1f}", 13, MUTED).move_to([0, -2.6, 0]))
+        self.add(M(f"φ = (nodal average of ρ) − 0.5, 2×2 Gauss points, H_b′ = (1 − tanh²(φ/b))/(2b);  c = {float(C[0][0]):.1f}", 13, MUTED).move_to([0, -2.6, 0]))
         self.add(M("Same strain-energy information, three different supports: all elements, the boundary curve, the nodes in a band around it.", 15, INK).move_to([0, -3.25, 0]))
 
 

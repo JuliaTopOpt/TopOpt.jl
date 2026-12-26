@@ -991,7 +991,6 @@ class OCBisection(Scene):
     """One optimality-criteria update of the 88-line code, with the bisection on λ."""
 
     def construct(self):
-        import simp88
         import topopt_simp  # noqa: E402
         from plotkit import colorbar
         self.camera.background_color = BG
@@ -999,15 +998,15 @@ class OCBisection(Scene):
         _, _, i9 = topopt_simp.simp(nelx, nely, volfrac=vf, maxit=it - 1, tol=0, return_info=True)
         _, _, i10 = topopt_simp.simp(nelx, nely, volfrac=vf, maxit=it, tol=0, return_info=True)
         x, dc = i9["x"], i10["dc"]
-        H, Hs = simp88._filter_matrix(nelx, nely, 1.5)
-        dv = H @ (np.ones_like(x) / Hs)
+        P = topopt_simp.filter_matrix(nelx, nely, 1.5)   # the run's density filter (TopOpt.jl)
+        dv = P.T @ np.ones_like(x)
         move = 0.2
 
         def update(l):
             return np.clip(x * np.sqrt(np.maximum(-dc, 0) / dv / l), np.maximum(0, x - move), np.minimum(1, x + move))
 
         def vol(l):
-            return float(((H @ update(l)) / Hs).mean())
+            return float((P @ update(l)).mean())
         l1, l2 = 0.0, 1e9; mids = []
         while (l2 - l1) / (l1 + l2) > 1e-3:
             lm = 0.5 * (l1 + l2); mids.append((lm, vol(lm)))
@@ -1021,7 +1020,7 @@ class OCBisection(Scene):
                         f"88-line code, 60 × 30 cantilever, V = 0.5, update {it}: ρ ← clip(ρ·B^½, ρ ± 0.2), B = −∂c/∂ρ / (λ ∂V/∂ρ) (computed)"))
         sh = lambda v: v.reshape(nelx, nely).T
         w = 3.3
-        self.add(field_image(sh((H @ x) / Hs), w, (-5.0, 1.0), cmap="density", vmin=0, vmax=1, scale=4))
+        self.add(field_image(sh(P @ x), w, (-5.0, 1.0), cmap="density", vmin=0, vmax=1, scale=4))
         self.add(field_image(sh(np.log10(B)), w, (-1.5, 1.0), cmap="div", vmin=-1, vmax=1, scale=4))
         self.add(field_image(sh(update(lam) - x), w, (-5.0, -1.55), cmap="div", vmin=-0.2, vmax=0.2, scale=4))
         self.add(colorbar((-5.0, -2.85), 2.4, "−0.2", "+0.2", cmap="div", size=13))

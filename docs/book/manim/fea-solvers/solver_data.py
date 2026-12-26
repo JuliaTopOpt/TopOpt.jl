@@ -1,4 +1,5 @@
-"""Computed data for the linear-solver chapter figures (NumPy/SciPy).
+"""Computed data for the linear-solver chapter figures: stiffness matrices
+and designs from TopOpt.jl, solver experiments with NumPy/SciPy.
 
 Run `python solver_data.py` to regenerate solver_data.json.
 """
@@ -16,8 +17,7 @@ import scipy.sparse.linalg as spla
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from simp88 import _edof, cantilever_bc, element_stiffness  # noqa: E402
-from topopt_simp import simp  # noqa: E402
+from topopt_simp import simp, stiffness  # noqa: E402
 
 
 def laplacian(n, dim):
@@ -104,18 +104,9 @@ def fill_data(n=7):
 
 
 def cantilever_K(nelx, nely, x, xmin, p=3.0):
-    KE = element_stiffness()
-    edof = _edof(nelx, nely)
-    ndof = 2 * (nelx + 1) * (nely + 1)
-    E = xmin + x.flatten(order="F") ** p * (1 - xmin)
-    iK = np.kron(edof, np.ones((8, 1), int)).ravel()
-    jK = np.kron(edof, np.ones((1, 8), int)).ravel()
-    sK = (KE.ravel()[np.newaxis].T * E).ravel(order="F")
-    K = sp.coo_matrix((sK, (iK, jK)), shape=(ndof, ndof)).tocsc()
-    K = (K + K.T) / 2
-    fixed, F = cantilever_bc(nelx, nely)
-    free = np.setdiff1d(np.arange(ndof), fixed)
-    return K[free][:, free].tocsc(), F[free]
+    """TopOpt.jl's stiffness matrix and load of the cantilever on the free DOFs
+    (88-line DOF order) for the density field x, E = xmin + (1 - xmin) x^p."""
+    return stiffness(np.asarray(x, float), nelx, nely, emin=xmin, penal=p)
 
 
 def design(nelx, nely, rmin, maxit=80):
@@ -124,11 +115,15 @@ def design(nelx, nely, rmin, maxit=80):
 
 
 def ic0(A):
-    """Zero-fill incomplete Cholesky (dense loop, small matrices only)."""
+    """Zero-fill incomplete Cholesky (dense loop, small matrices only). The
+    fill pattern is the stored sparsity pattern of A (the mesh connectivity),
+    so entries that happen to cancel to zero still count."""
+    P = sp.csr_matrix(A, copy=True)
+    P.data[:] = 1.0
+    mask = np.tril(P.toarray()) != 0
     A = A.toarray()
     n = A.shape[0]
     L = np.tril(A).copy()
-    mask = L != 0
     for k in range(n):
         L[k, k] = np.sqrt(L[k, k])
         L[k + 1:, k] /= L[k, k]

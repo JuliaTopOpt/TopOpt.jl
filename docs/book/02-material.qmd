@@ -544,7 +544,7 @@ that is held only by void.
 ::: {#fig-weak-modes}
 {{< video figures/02-material/weak_modes.mp4 >}}
 
-**What the void floor punishes (computed animation).** A $24\times12$ plate clamped on the left (plane stress, unit load in orange) is solved while $x_{\min}$ sweeps from $10^{-1}$ to $10^{-5}$. The deformed shapes are normalized to the same maximum displacement, so only their form changes: the motion localizes in the shadow node, the floating island (a rigid-body motion, translation plus rotation) and the hinged island (a rigid rotation about the hinge node). The plot is not normalized: at $x_{\min}=10^{-3}$ the compliances are 521, 294 and 213, and at $10^{-5}$ they are about a hundred times larger. Each weak design costs a compliance proportional to $1/x_{\min}$, which is exactly how the floor keeps the optimizer away from them.
+**What the void floor punishes (computed animation, TopOpt.jl).** A $24\times12$ plate clamped on the left (plane stress, unit load in orange) is solved while $x_{\min}$ sweeps from $10^{-1}$ to $10^{-5}$. The deformed shapes are normalized to the same maximum displacement, so only their form changes: the motion localizes in the shadow node, the floating island (a rigid-body motion, translation plus rotation) and the hinged island (a rigid rotation about the hinge node). The plot is not normalized: at $x_{\min}=10^{-3}$ the compliances are 521, 294 and 213, and at $10^{-5}$ they are about a hundred times larger. Each weak design costs a compliance proportional to $1/x_{\min}$, which is exactly how the floor keeps the optimizer away from them.
 :::
 
 Suppose an optimal continuous design has some elements at zero density. Let

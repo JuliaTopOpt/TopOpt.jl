@@ -592,7 +592,6 @@ def density_image(x, scale=8):
 
 class CantileverEvolution(Scene):
     def construct(self):
-        import simp88
         import topopt_simp  # noqa: E402
 
         self.camera.background_color = BG

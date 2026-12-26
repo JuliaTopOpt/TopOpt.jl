@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Re-render the Chapter 22 (Stress Constraints) static figures.
-# Override the Manim executable with MANIM=/path/to/manim if needed.
+# Override the Manim executable with MANIM=/path/to/manim and the Julia command
+# with JULIA="julia --project=/path/to/env" if needed.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
 
@@ -9,9 +10,17 @@ OUT="$HERE/../../figures/07-stress"
 MEDIA="${TOPO_OPT_MANIM_MEDIA:-/tmp/topopt-book-manim-07-stress}"
 MANIM_BIN="${MANIM:-manim}"
 FFMPEG_BIN="${FFMPEG:-ffmpeg}"
+JULIA_CMD="${JULIA:-julia --project=$HERE/../../../..}"
 RESOLUTION="1600,900"
 
 mkdir -p "$OUT" "$MEDIA"
+
+# The TopOpt.jl stress fields in julia_out/ are committed; set RECOMPUTE=1 to
+# recompute them (a few minutes; the L-bracket designs themselves come from
+# lbracket_stress.jl).
+if [ "${RECOMPUTE:-0}" = 1 ] || [ ! -f "$HERE/julia_out/sens.json" ]; then
+    $JULIA_CMD "$HERE/stress_fields.jl" "$HERE/julia_out"
+fi
 
 render_static() {
     local name="$1" scene="$2"
