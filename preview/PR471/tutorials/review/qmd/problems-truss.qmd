@@ -1,0 +1,185 @@
+---
+title: "Truss Problem Types"
+toc: true
+---
+
+> **Theory:** [Truss Optimization](../book/10-truss.html) (ground structures and the truss compliance problem).
+
+## Description
+
+Truss topology optimization starts from a *ground structure*: a set of nodes and many candidate bars connecting them. The design variable of each bar scales its cross-sectional area (0 = remove the bar, 1 = the reference area). This tutorial builds truss problems from JSON files and directly in Julia, and draws them so you can check supports and loads before optimizing. It is the reference for the JSON format used by all truss tutorials.
+
+[← Back to tutorials](index.html)
+
+## Setup
+
+```{julia}
+#| output: false
+include("_tutorial_helpers.jl")
+tutorial_setup()
+using StaticArrays
+```
+
+## Loading Truss from JSON
+
+Truss data (nodes, connectivity, materials, supports, loads) is stored in
+JSON files. Download the sample file: [tim_2d.json](tim_2d.json).
+
+```{julia}
+#| output: true
+path_to_file = joinpath(@__DIR__, "tim_2d.json")
+node_points, elements, mats, crosssecs, fixities, load_cases = load_truss_json(path_to_file)
+loads = load_cases["0"]
+problem = TrussProblem(node_points, elements, loads, fixities, mats, crosssecs)
+println("Loaded truss: $(length(node_points)) nodes, $(length(elements)) elements, load cases $(sort!(collect(keys(load_cases))))")
+```
+
+```{julia}
+#| label: fig-tim2d-ground
+#| fig-cap: "The `tim_2d.json` ground structure for load cases \"0\" and \"1\": 19 nodes, 42 candidate bars. Blue triangles mark fixed displacement components, red arrows the loads."
+fig = Figure(; size=(900, 300))
+for (k, lc) in enumerate(("0", "1"))
+    p = TrussProblem(node_points, elements, load_cases[lc], fixities, mats, crosssecs)
+    truss_axis!(fig[1, k], p; title="load case \"$lc\"")
+end
+png(fig)
+```
+
+The `load_truss_json` function parses all required data structures and returns
+`node_points`, `elements`, `mats`, `crosssecs`, `fixities`, and `load_cases`.
+The loaded `mats` and `crosssecs` are vectors of `TrussFEAMaterial` and
+`TrussFEACrossSec` objects, respectively, and can be passed directly to
+`TrussProblem`. To override the material or cross-section, pass a single
+`TrussFEAMaterial(E, ν)` or `TrussFEACrossSec(A)` instead of the loaded vectors.
+
+## JSON File Structure
+
+A minimal valid 2D truss JSON file with 4 nodes and 5 members:
+
+```json
+{
+  "dimension": 2,
+  "node_num": 4,
+  "element_num": 5,
+  "nodes": [
+    {"node_ind": 0, "point": [0.0, 0.0]},
+    {"node_ind": 1, "point": [0.0, 1.0]},
+    {"node_ind": 2, "point": [2.0, 0.0]},
+    {"node_ind": 3, "point": [2.0, 1.0]}
+  ],
+  "elements": [
+    {"end_node_inds": [0, 1], "elem_tag": "bar"},
+    {"end_node_inds": [0, 2], "elem_tag": "bar"},
+    {"end_node_inds": [1, 3], "elem_tag": "bar"},
+    {"end_node_inds": [0, 3], "elem_tag": "bar"},
+    {"end_node_inds": [1, 2], "elem_tag": "bar"}
+  ],
+  "supports": [
+    {"node_ind": 0, "condition": [true, true]},
+    {"node_ind": 1, "condition": [true, true]}
+  ],
+  "loadcases": {
+    "0": {
+      "lc_ind": 0,
+      "ploads": [
+        {"node_ind": 3, "force": [0.0, -1.0], "loadcase": 0}
+      ]
+    }
+  },
+  "materials": [
+    {"name": "steel", "elem_tags": ["bar"], "E": 1.0, "mu": 0.3}
+  ],
+  "cross_secs": [
+    {"name": "bar", "elem_tags": ["bar"], "A": 1.0}
+  ]
+}
+```
+
+**Critical:** All indices are **zero-based** (Python convention), not
+Julia's one-based indexing. The parser handles conversion. The `node_num` and
+`element_num` counts must match the lengths of the `nodes` and `elements`
+arrays, and each element's `elem_tag` selects matching entries in `materials`
+and `cross_secs` (empty `elem_tags` lists define a default for unmatched tags).
+
+## Required JSON Fields
+
+- `"dimension"`: model dimension (2 or 3)
+- `"node_num"`: total number of nodes (must match `nodes`)
+- `"element_num"`: total number of elements (must match `elements`)
+- `"nodes"`: list of `{node_ind, point}` dictionaries, with `point` a
+  2- or 3-element coordinate vector
+- `"elements"`: list of `{end_node_inds, elem_tag}` dictionaries, with
+  `end_node_inds` containing the two zero-based end-node indices
+- `"supports"`: list of `{node_ind, condition}` dictionaries, where
+  `condition` has one boolean per displacement component (`true` = fixed)
+- `"loadcases"`: dictionary mapping load case labels to objects with
+  `lc_ind` and `ploads`, where each entry of `ploads` is
+  `{node_ind, force, loadcase}`
+- `"materials"`: list of `{name, elem_tags, E, mu}` dictionaries; `E` is
+  Young's modulus and `mu` is **Poisson's ratio** (optional; defaults to `0.0`).
+  Beware the name: in elasticity μ usually denotes the shear modulus. The
+  reader only looks for the key `"mu"`. A bar carries only axial force, with
+  stiffness EA/L, so Poisson's ratio does not affect a truss analysis at all.
+- `"cross_secs"`: list of `{name, elem_tags, A}` dictionaries
+
+## Optional JSON Fields
+
+- `"unit"`: units string (e.g., "meter", "mm")
+- `"model_type"`: "truss"
+- `"generate_time"`: generation timestamp
+- `"TO_model_type"`: "ground_mesh"
+- `"model_name"`: model name
+- `"_info"`: additional information
+
+## Programmatic Truss Definition
+
+For small trusses, define the dictionaries directly. The example is a 1 × 1 square with both diagonals, clamped at the two left nodes and loaded downward at the bottom-right node:
+
+```{julia}
+# 2D cantilever truss
+node_points = Dict(
+    1 => SVector(0.0, 0.0),   # node 1: fixed
+    2 => SVector(0.0, 1.0),   # node 2: fixed
+    3 => SVector(1.0, 1.0),   # node 3
+    4 => SVector(1.0, 0.0),   # node 4: load applied
+)
+
+elements = Dict(
+    1 => (1, 2), 2 => (1, 3), 3 => (1, 4),
+    4 => (2, 3), 5 => (2, 4), 6 => (3, 4),
+)
+
+mats = [TrussFEAMaterial(1.0, 0.3) for _ in 1:length(elements)]
+crosssecs = [TrussFEACrossSec(1.0) for _ in 1:length(elements)]
+
+# Fix DOFs at nodes 1 and 2 (x and y)
+fixities = Dict(
+    1 => SVector(true, true),
+    2 => SVector(true, true),
+)
+
+# Downward force at node 4
+loads = Dict(4 => SVector(0.0, -1.0))
+
+problem = TrussProblem(node_points, elements, loads, fixities, mats, crosssecs)
+println("Programmatic truss: $(length(node_points)) nodes, $(length(elements)) elements")
+```
+
+```{julia}
+#| label: fig-truss-programmatic
+#| fig-cap: "The programmatic truss with node numbers (black) and bar numbers (green). Bar 1 joins the two clamped nodes and carries no force; bars 3 and 5 are the crossing diagonals."
+fig = Figure(; size=(420, 400))
+truss_axis!(fig[1, 1], problem; node_labels=true, bar_labels=true)
+png(fig)
+```
+
+The dictionary keys are the node and bar numbers, and bar `i` is design variable `i`. For 3D trusses, use 3-element coordinate vectors; each node then has 3 DOFs and `fixities` entries need three booleans.
+
+## Next
+
+[Truss Topology Optimization](truss.html) optimizes the `tim_2d` ground structure; [3D Truss](truss_3d.html) does the same in 3D.
+
+## Try this
+
+- **Add a node and two bars** to the programmatic truss and draw it with `truss_axis!` before solving.
+- **Change a `fixities` entry** from `SVector(true, true)` to `SVector(false, true)` (a roller) and check the support markers in the figure.
