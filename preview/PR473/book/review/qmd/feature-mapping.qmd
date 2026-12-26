@@ -1,0 +1,487 @@
+---
+title: "Feature Mapping: Foundations and Capsules"
+---
+
+Density-based topology optimization gives every element its own design
+variable. That is flexible, but it means thousands of variables, gray
+transition zones, and a geometry that exists only implicitly in the density
+field and has to be extracted afterwards. **Feature mapping** takes a
+different route: describe the structure as a union of a few geometric
+primitives, here straight capsules ("pills": a bar with rounded ends), and
+map their parameters to element densities with a differentiable formula. The
+optimizer then moves endpoints and changes radii instead of changing
+individual element densities.
+
+This part of the book has three chapters. This one sets out the idea with
+the simplest primitive; [Moving Morphable Components and
+Voids](feature-mapping-mmc.qmd) covers the most widely used feature-mapping
+method and reproduces its literature benchmark; and [Densities, Level Sets
+and Features Compared](feature-mapping-compare.qmd) runs all of TopOpt.jl's
+representations on one problem.
+
+This chapter explains the capsule map implemented by `CapsuleDensityMap`,
+works one element through by hand, derives the derivatives, and shows how the
+map plugs into TopOpt.jl's design-representation interface. The capsule
+formulation is inspired by openCFS's `FeatureMappingDesign` (openCFS is an
+open-source multiphysics finite-element package; see
+<https://www.opencfs.org/>) and belongs to the family of feature-mapping
+methods reviewed by @WeinDunningNorato2020, such as the geometry projection
+of @NoratoBellTortorelli2015 and the moving morphable components of
+@GuoZhangZhong2014. It is reimplemented here in Julia around TopOpt.jl's
+`AbstractDesignRepresentation` and `ChainRulesCore` conventions.
+
+::: {.callout-tip}
+## After this chapter you can
+
+- compute the signed distance from a point to a capsule and the element
+  density that `CapsuleDensityMap` assigns to it;
+- explain why a smooth transition band is needed for gradient-based
+  optimization, and choose between the linear and quintic profiles;
+- combine overlapping features with the maximum or the $p$-norm and predict
+  the result;
+- derive the derivative of an element density with respect to a capsule's
+  endpoints, radius and existence variable;
+- set up and differentiate a capsule design in TopOpt.jl.
+:::
+
+## Why feature mapping
+
+The standard density representation of [The Standard Problem](01-problem.qmd)
+has one variable per element. Its strengths are generality and simplicity:
+any topology the mesh can resolve can be represented. Its costs are a
+high-dimensional design space, element-scale gray or checkerboard artifacts
+unless filters and projections are added
+([Filters and Projections](03-filters.qmd)), and a final design whose
+boundary must be extracted by post-processing.
+
+A geometric parameterization reduces the design dimension dramatically. A
+$40\times20$ mesh has 800 elements, but three 2D capsules have only
+$3\times5=15$ parameters (two endpoints with two coordinates each, and a
+radius). The geometry is explicit, since the design *is* a union of capsules,
+and the output is still an ordinary element density field that composes with
+filters, compliance, volume, stress and any other `AbstractFunction`. The
+trade-off is expressiveness: the optimum is restricted to shapes the feature
+family can produce. Capsules cannot form arbitrary holes or branches unless
+enough features (and, optionally, existence variables) are provided. Feature
+mapping therefore complements the element-density and level-set
+representations ([The Level-Set Method](12-levelset.qmd)) rather than
+replacing them.
+
+## Capsule geometry and signed distance
+
+A capsule in spatial dimension $d$ (2 or 3) is the set of points within
+distance $r$ of the line segment joining the endpoints $P,Q\in\mathbb{R}^d$.
+To decide how much of an element lies in the capsule, TopOpt.jl measures how
+far the element's centroid is from the segment. In this chapter $x$ denotes
+that centroid, a position in space, not the design vector.
+
+First find the point $c$ of the segment closest to $x$: project $x$ onto the
+line through $P$ and $Q$, and clamp the projection parameter $t$ to the
+segment, so that $t=0$ is $P$ and $t=1$ is $Q$:
+
+$$
+t = \operatorname{clamp}\!\left(
+\frac{(x-P)\cdot(Q-P)}{\lVert Q-P\rVert^2},\,0,\,1
+\right), \qquad
+c = P + t(Q-P),
+$$
+
+where $\operatorname{clamp}(z,0,1)$ limits $z$ to $[0,1]$. For a degenerate
+segment ($P=Q$, a disk) the code sets $t=0$ and $c=P$. The distance from the
+centroid to the segment is $\delta=\lVert x-c\rVert$, and the **signed
+distance** to the capsule boundary is
+
+$$
+s(x;P,Q,r) = r - \delta .
+$$
+
+Points with $s>0$ are inside the capsule, $s=0$ is its boundary, and $s<0$ is
+outside. Using the centroid means each element receives one density value,
+which is what the finite-element solver expects.
+
+## Boundary transition and density
+
+A hard indicator (density 1 if $s\ge0$, else 0) has zero derivative almost
+everywhere and jumps when the boundary crosses a centroid, so a
+gradient-based optimizer would learn nothing from it. TopOpt.jl instead
+ramps the density from 0 to 1 across a band of half-width $w$ (the
+`interface_width` keyword, in the mesh's length units) around the boundary, that
+is, for $-w\le s\le w$. The normalized position in the band is
+
+$$
+\tau = \operatorname{clamp}\!\left(\frac{s+w}{2w},\,0,\,1\right),
+$$
+
+which is 0 at the outer edge of the band, $1/2$ on the capsule boundary and
+1 at the inner edge. A boundary profile $\psi$ turns $\tau$ into a density
+(keyword `boundary`, default `:quintic`):
+
+$$
+\psi_{\mathrm{linear}}(\tau) = \tau,
+\qquad
+\psi_{\mathrm{quintic}}(\tau) = \tau^3(10 - 15\tau + 6\tau^2)
+= 10\tau^3 - 15\tau^4 + 6\tau^5 .
+$$
+
+The quintic is the "smootherstep" polynomial of computer graphics
+[@Perlin2002]: it is the lowest-degree polynomial that goes from 0 to 1 with
+zero first and second derivatives at both ends, so the density and its
+gradient have no kinks where the band begins and ends. Outside the band the
+profile saturates at 0 ($\tau=0$) or 1 ($\tau=1$).
+
+Each feature can also carry an optional **existence variable**
+$a_f\in[0,1]$ (enabled with the keyword `alpha = true`) that scales the
+whole feature, so the optimizer can fade a feature out instead of having to
+shrink it to nothing. With the exponent $q\ge1$ (keyword `alpha_power`,
+default 1), feature $f$ contributes
+
+$$
+\rho_f(x) = a_f^{\,q}\, \psi(\tau) \in [0,1]
+$$
+
+to the element with centroid $x$; without existence variables $a_f=1$.
+@fig-capsule-map shows the result on a coarse mesh.
+
+![One capsule mapped to element densities by `CapsuleDensityMap` (computed). Left: a 16 × 8 mesh, capsule $P=(3,2)$, $Q=(13,6)$, $r=1.5$, transition half-width $w=1$, quintic profile. The solid outline is the capsule boundary ($s=0$) and the dashed outlines are the edges of the transition band ($s=\pm w$); elements whose centroids lie inside the inner outline are solid, outside the outer one void, and in between gray. The marked element is the worked example in the text. Right: the two boundary profiles as functions of the signed distance $s$; the quintic is flatter at both ends of the band.](figures/feature-mapping/capsule_map.png){#fig-capsule-map}
+
+**Worked example.** Take the marked element of @fig-capsule-map, with
+centroid $x=(8.5,\,5.5)$, and the capsule $P=(3,2)$, $Q=(13,6)$, $r=1.5$,
+$w=1$.
+
+1. $Q-P=(10,4)$, $\lVert Q-P\rVert^2=116$, $x-P=(5.5,3.5)$, so
+   $t=(55+14)/116=0.595$ (no clamping needed).
+2. $c=P+t(Q-P)=(8.948,\,4.379)$ and $\delta=\lVert x-c\rVert=\lVert(-0.448,\,1.121)\rVert=1.207$.
+3. $s=r-\delta=0.293$: the centroid is just inside the capsule.
+4. $\tau=(0.293+1)/2=0.646$, so $\psi_{\mathrm{linear}}=0.646$ and
+   $\psi_{\mathrm{quintic}}=0.646^3(10-15\cdot0.646+6\cdot0.646^2)=0.759$.
+
+The element density is 0.759 with the quintic profile. Moving the centroid
+across the band changes it smoothly from 0 to 1, which is what lets the
+optimizer feel a boundary move before it crosses an element.
+
+## Combining overlapping features
+
+Features can overlap, so their contributions must be combined into one
+density per element. TopOpt.jl offers two combinations (keyword `combine`,
+default `:max`, with exponent `p`, default 4):
+
+- **Pointwise maximum:** $\rho = \max_f \rho_f$.
+- **$p$-norm:** $\rho = \min\!\left(1, \left(\sum_f \rho_f^p\right)^{1/p}\right)$.
+
+This $p$ is unrelated to the SIMP penalty exponent of
+[From Density to Stiffness](02-material.qmd).
+
+::: {.callout-tip}
+## Predict before you look
+Two capsules overlap on an element where each alone would give density 0.8.
+What density does the maximum give, and what does the $p$-norm with $p=4$
+give? Which one would make the overlap region look like a "weld" of extra
+material?
+:::
+
+The maximum gives 0.8. The $p$-norm gives $(2\cdot0.8^4)^{1/4}=0.951$: the
+overlap is denser than either feature alone. The maximum never exceeds one,
+but its derivative goes to one feature only (ties pick the first feature).
+The $p$-norm is smooth in all active features and approaches the maximum as
+$p\to\infty$. Because a sum of overlapping capsules can exceed one, the code
+clamps the combined density at 1 and sets the derivative to zero on the
+clamped branch. For $p=1$ the $p$-norm is a plain (clamped) sum.
+
+@fig-capsule-combine shows where the choice matters: only where the
+transition bands of two capsules overlap. Away from the overlap, the three
+combinations give the same field. In the thin strip where the two bands
+meet, the $p$-norm adds up to 0.14 and the clamped sum up to 0.21 above the
+maximum (30 elements differ by more than $10^{-3}$ for $p=4$). That strip
+is the "weld": with the maximum, the slice dips to 0.79 between the two
+members; with $p=1$ it stays at 1.
+
+![Two overlapping capsules mapped by `CapsuleDensityMap` (computed). Top left: the density with `combine = :max`. Top middle and right: how much `combine = :pnorm` with $p=4$ and $p=1$ adds on top of the maximum; the extra density lies only where the two transition bands (dashed outlines, the capsule boundaries) overlap. Bottom: the element densities along the vertical line $x=44.5$ for each capsule alone and for the three combinations.](figures/feature-mapping/capsule_combine.png){#fig-capsule-combine fig-alt="Two nearly parallel capsules that touch on the right. Difference maps show extra density only in a thin strip between them. A slice plot shows the maximum dipping to 0.79 between the members while the p-norm reaches 0.89 and the clamped sum stays at 1."}
+
+## Design variables and bounds
+
+The design vector stores one contiguous block per feature. In $d$ dimensions
+the block is
+
+$$
+[\,P_1,\dots,P_d,\ Q_1,\dots,Q_d,\ r\,]
+\quad\text{or, with \texttt{alpha = true},}\quad
+[\,P_1,\dots,P_d,\ Q_1,\dots,Q_d,\ r,\ a\,].
+$$
+
+`design_dimension(rep)` returns `nfeatures * (2 * dim + 1 + (alpha ? 1 : 0))`.
+The helper `feature_variable_bounds(rep; ...)` returns `(lower, upper)`
+vectors in the same layout. By default the endpoints are bounded by the mesh
+bounding box, the radii by $[0,\text{domain diagonal}]$ and $a$ by $[0,1]$;
+the keyword arguments `endpoint_bounds`, `radius_bounds` and `alpha_bounds`
+override these, and individual entries of the returned vectors can be edited
+to fix selected variables. Bounds are checked to be finite and ordered, and
+radius lower bounds must be nonnegative. Cells excluded by a domain mask are
+held at zero density with zero gradient.
+
+## Derivatives
+
+The map has an explicit reverse-mode rule. Each derivative below is the chain
+rule through the steps of the worked example, from the parameters to
+$\delta$, then $s$, then $\tau$, then $\psi$.
+
+**Distance.** For a nondegenerate segment with the closest point strictly
+inside it ($0<t<1$), $c$ moves with the endpoints, and differentiating
+$\delta=\lVert x-c\rVert$ gives
+
+$$
+\frac{\partial \delta}{\partial P} = (1-t)\frac{c-x}{\delta},
+\qquad
+\frac{\partial \delta}{\partial Q} = t\frac{c-x}{\delta} .
+$$
+
+The unit vector $(c-x)/\delta$ points from the centroid to the segment, and
+moving an endpoint along it moves the segment away from the centroid, more
+so for the endpoint the closest point is nearer to. The same expressions
+hold at the clamped ends ($t=0$ or $1$), where $c$ is an endpoint. (The
+perpendicular-foot term $\partial t/\partial P$ drops out because $c-x$ is
+orthogonal to the segment whenever $0<t<1$.) If the centroid lies exactly on
+the segment ($\delta=0$) the code sets the endpoint derivatives to zero.
+
+**Transition.** Since $s=r-\delta$ and $\tau=(s+w)/(2w)$, inside the band
+$\partial\tau/\partial s=1/(2w)$, so
+
+$$
+\frac{\partial \rho_f}{\partial r} = a_f^{\,q}\,\frac{\psi'(\tau)}{2w},
+\qquad
+\frac{\partial \rho_f}{\partial P}
+= -a_f^{\,q}\, \frac{\psi'(\tau)}{2w}\,\frac{\partial \delta}{\partial P},
+\qquad
+\frac{\partial \rho_f}{\partial Q}
+= -a_f^{\,q}\, \frac{\psi'(\tau)}{2w}\,\frac{\partial \delta}{\partial Q},
+$$
+
+with $\psi'(\tau)=30\tau^2(1-\tau)^2$ for the quintic profile and
+$\psi'(\tau)=1$ for the linear one. Outside the band $\psi$ is constant and
+these derivatives are zero: an element far from every boundary does not care
+where the boundary is.
+
+**Existence.**
+
+$$
+\frac{\partial \rho_f}{\partial a_f} = q\, a_f^{\,q-1}\, \psi(\tau),
+$$
+
+which is nonzero also where $\tau\ge1$ and $\psi=1$. That is why the existence
+variable can remove or restore a whole feature even when no element lies in
+its transition band.
+
+**Combination.** The cotangent of an element density is passed to the active
+feature (maximum), or to every feature with the weight
+$\left(\sum_i\rho_i^p\right)^{1/p-1}\rho_f^{p-1}$ unless the clamp is active
+($p$-norm).
+
+For the worked example, $\psi'(0.646)=30\cdot0.646^2\cdot0.354^2=1.567$, so
+$\partial\rho/\partial r=1.567/2=0.783$: growing the radius by 0.01 raises the
+element density by about 0.008. The endpoint derivative is
+$\partial\rho/\partial P=(-0.118,\,0.295)$, so moving $P$ upward, towards the
+element, also raises it.
+
+@fig-capsule-sensitivity shows three columns of the Jacobian for a whole
+capsule. Every column is zero outside the transition band. Inside the band,
+$\partial\rho/\partial r$ is positive everywhere, since a larger radius
+moves the whole boundary outward. Moving $Q$ to the right or up rotates the
+capsule about $P$, so material is gained on one long side and lost on the
+other. The effect grows towards $Q$, as the factor $t$ in
+$\partial\delta/\partial Q$ predicts, and moving $Q$ to the right also
+pushes out the cap at $Q$.
+
+![Columns of the Jacobian $\partial\rho_e/\partial\theta$ of `CapsuleDensityMap` for one capsule ($P=(12,10)$, $Q=(46,24)$, $r=4$, $w=1.5$, quintic profile) on a $60\times36$ mesh, computed with `Zygote.jacobian` through the map's `rrule`; the radius column agrees with central finite differences to $5\times10^{-10}$. Orange: the element density rises when the parameter grows; blue: it falls. The red arrows show the direction in which $Q$ is moved.](figures/feature-mapping/capsule_sensitivity.png){#fig-capsule-sensitivity fig-alt="Three copies of one capsule outline. For the x and y coordinates of the endpoint Q, the sensitivity is orange on one long side and blue on the other, strongest near Q. For the radius, a uniform orange band surrounds the whole capsule."}
+
+`CapsuleDensityMap` implements this chain in a `ChainRulesCore.rrule`, so
+`Zygote.gradient` works through compliance, volume, filters and other
+differentiable functions without finite differences
+([Automatic Differentiation](ad.qmd) explains how such rules compose).
+
+## In TopOpt.jl
+
+All TopOpt.jl design representations map their own variable vector to a
+`PseudoDensities` element field:
+
+| Representation | Variables | Geometry | Derivatives |
+|---|---|---|---|
+| `DensityRepresentation` | one density per element | implicit | through filters and penalties |
+| `SignedDistanceDensityMap` | nodal signed-distance values | implicit interface | smooth nodal map ([The Nodal Map](12c-nodal-map.qmd)) |
+| `CapsuleDensityMap` | capsule endpoints, radii, optional $a_f$ | explicit capsules | analytic shape derivatives in an `rrule` |
+| `MorphableComponentDensityMap` | component centers, lengths, end widths, angles | explicit bars or holes ([next chapter](feature-mapping-mmc.qmd)) | `rrule` over the transition band |
+
+Because the representation returns `PseudoDensities`, the same
+`ComplianceFun`, `VolumeFun`, stress functions, filters and optimizers apply
+unchanged. A filter or projection can also be inserted after the map, as in a
+density-based workflow. For a pure geometric parameterization, a linear
+material law (`LinearPenaltyFun`) with a small floor `xmin` is a natural
+choice: the transition band already provides a smooth boundary layer, and a
+SIMP penalty would additionally penalize the gray band at the cost of more
+nonlinearity.
+
+This listing builds the start design of the
+[feature-mapping tutorial](../tutorials/feature_mapping.html) (a bottom
+chord, a top chord and a diagonal on a cantilever) and differentiates the
+compliance with respect to the 15 capsule parameters:
+
+```julia
+using TopOpt, Zygote
+problem = ElasticityProblem(
+    RectilinearGrid((40, 20), (1.0, 1.0)), 1.0, 0.3;
+    supports=[(x -> abs(x[1]) <= 1e-9, 1:2)],
+    loads=[((40.0, 10.0), (0.0, -1.0))], planestress=true,
+)
+rep = CapsuleDensityMap(problem; nfeatures=3, interface_width=1.0, combine=:pnorm, p=4)
+lower, upper = feature_variable_bounds(rep; radius_bounds=(1.0, 4.0))
+solver = FEASolver(DirectSolver, problem; xmin=1e-3, penalty=LinearPenaltyFun{Float64}())
+comp = ComplianceFun(solver)
+#     [Px,  Py,   Qx,   Qy,   r]  per capsule
+x0 = [2.0, 3.0, 38.0, 3.0, 2.0,
+      2.0, 17.0, 38.0, 17.0, 2.0,
+      2.0, 3.0, 38.0, 17.0, 1.5]
+rho = rep(x0)                                    # PseudoDensities, one per element
+g = Zygote.gradient(x -> comp(rep(x)), x0)[1]    # 15 entries
+```
+
+The start design has compliance 2073.8 and volume fraction 0.494. The three
+radius entries of `g` (positions 5, 10 and 15) are $-96.6$, $-124.1$ and
+$-73.1$: thickening any capsule stiffens the cantilever, the top chord most.
+
+The tutorial then minimizes compliance under a 35% volume constraint with
+MMA over the 15 variables, passing `lower` and `upper` to `addvar!`.
+
+Implementation map:
+
+- `src/Functions/capsule_density_map.jl`: `CapsuleDensityMap`,
+  `feature_variable_bounds`, the capsule distance and transition, the overlap
+  combination, and the `ChainRulesCore.rrule` pullback.
+- `src/Functions/design_representation.jl`: `AbstractDesignRepresentation`,
+  `DensityRepresentation`, and `design_dimension`.
+- `test/Functions/test_capsule_density_map.jl`: geometry and transition values,
+  existence scaling and derivatives, maximum and $p$-norm overlap, masks,
+  bounds, 3D gradient checks, and composition with `ComplianceFun` and
+  `VolumeFun`.
+
+## Verification checklist
+
+1. **Volume consistency.** Evaluate the objective and the volume constraint on
+   the same `rep(x)` field; if a filter or projection is inserted, apply it to
+   both.
+2. **Transition width.** Keep `interface_width` small compared with the feature
+   size but at least about one element, so that a boundary move changes some
+   element densities; otherwise the gradient is zero almost everywhere.
+3. **Bounds.** Check that endpoints and radii stay in the physical domain.
+4. **Feature count.** Confirm that the features can represent the intended
+   load path; a restricted family may converge to a valid but unintended
+   local optimum. Add features or existence variables when topology changes
+   are needed.
+5. **Overlap.** Overlapping capsules can saturate the $p$-norm at one;
+   inspect the density histogram and count the clamped cells.
+6. **Gradient check.** For new geometries or combinations, compare
+   `Zygote.gradient` with central finite differences along a random direction
+   ([Automatic Differentiation](ad.qmd#sec-gradient-check)).
+7. **Mesh independence.** Refine the mesh while keeping `interface_width` fixed in
+   physical units, and check that the geometry and compliance converge.
+
+## Notation
+
+Symbols that other chapters use differently are listed on the book-wide
+[Notation](notation.qmd) page.
+
+| Symbol | Meaning |
+|---|---|
+| $P,Q$ | capsule endpoints in $\mathbb{R}^d$ |
+| $r$ | capsule radius |
+| $x$ | element centroid (a position in space in this chapter) |
+| $d$ | spatial dimension (2 or 3) |
+| $t$, $c$, $\delta$, $s$ | projection parameter, closest point, distance, signed distance $r-\delta$ |
+| $w$ | transition half-width (`interface_width`) |
+| $\tau$, $\psi(\tau)$ | normalized band coordinate and boundary profile (not the stiffness interpolation $g(\rho)$) |
+| $\rho_f$, $\rho$ | density of feature $f$ and combined element density |
+| $a_f$, $q$ | existence variable of feature $f$ (keyword `alpha`) and its exponent (`alpha_power`) |
+| $p$ | exponent of the $p$-norm combination (not the SIMP penalty) |
+
+::: {.callout-tip}
+## Key points
+
+- Feature mapping replaces thousands of element densities with a few
+  geometric parameters and still produces a differentiable `PseudoDensities`
+  field.
+- A capsule's signed distance $s=r-\delta$ is passed through a linear or
+  quintic profile across a band of half-width $w$; the band is what gives the
+  optimizer a gradient.
+- Overlaps are combined with the maximum (never above one, derivative to one
+  feature) or the clamped $p$-norm (smooth, denser in overlaps).
+- The design vector block is `[P..., Q..., r]` or `[P..., Q..., r, a]`;
+  `feature_variable_bounds` supplies matching optimizer bounds.
+- Feature mapping is explicit and low-dimensional but limited to the chosen
+  feature family; it complements density and level-set representations.
+:::
+
+## Exercises
+
+1. **Signed distance by hand.** For the capsule of the worked example, compute
+   $t$, $\delta$, $s$ and the quintic density for the centroids $(1.5,\,1.5)$
+   and $(14.5,\,7.5)$. Which of the three cases of $t$ (clamped at 0, inside,
+   clamped at 1) does each fall in?
+2. **Smootherstep.** Show that $\psi_{\mathrm{quintic}}(0)=0$,
+   $\psi_{\mathrm{quintic}}(1)=1$, and that its first and second derivatives
+   vanish at both ends. What is its slope at $\tau=1/2$, compared with the
+   linear profile?
+3. **Overlap.** Two features give densities $0.5$ and $0.5$ on an element.
+   Compute the combined density for the maximum and for the $p$-norm with
+   $p=1,2,4,16$. Where does the $p$-norm clamp at one?
+4. **Radius sensitivity.** For the worked example, check
+   $\partial\rho/\partial r=0.783$ by a finite difference: recompute the
+   density with $r=1.51$.
+5. **Coding.** Run the listing and print `g`. Which capsule's radius has the
+   largest $|\partial c/\partial r|$, and does the sign agree with your
+   intuition? Then switch to `combine=:max` and compare the gradient of the
+   diagonal capsule.
+
+::: {.callout-note collapse="true"}
+## Hints
+
+1. For $(1.5,1.5)$: $(x-P)\cdot(Q-P)=-17<0$, so $t=0$, $c=P$,
+   $\delta=\lVert(-1.5,-0.5)\rVert=1.581$, $s=-0.081$, $\tau=0.459$ and the
+   quintic density is $0.424$. For $(14.5,7.5)$: the projection is
+   $(115+22)/116>1$, so $t=1$, $c=Q$, $\delta=\lVert(1.5,1.5)\rVert=2.121$,
+   $s=-0.621$, $\tau=0.189$ and the density is $0.050$.
+2. $\psi'=30\tau^2(1-\tau)^2$ and $\psi''=60\tau(1-\tau)(1-2\tau)$ vanish at
+   0 and 1. At $\tau=1/2$ the slope is $30/16=1.875$, steeper than the linear
+   profile's 1: the quintic packs its change into the middle of the band.
+3. Maximum: 0.5. $p$-norm: $1.0$ (sum, exactly at the clamp), $0.707$,
+   $0.595$, $0.522$. It clamps when $\sum_f\rho_f^p\ge1$.
+4. With $r=1.51$, $s=0.303$, $\tau=0.651$ and $\psi=0.767$; the difference
+   quotient is $(0.767-0.759)/0.01\approx0.78$.
+5. The radius derivatives are $-96.6$, $-124.1$ and $-73.1$: the top chord
+   (capsule 2) matters most. All are negative, because thicker capsules mean
+   a stiffer structure and lower compliance. With `:max` the overlap regions send
+   their gradient to one capsule only.
+:::
+
+## Further reading
+
+- @WeinDunningNorato2020 review feature-mapping methods for structural
+  optimization, including the geometry projection
+  [@NoratoBellTortorelli2015] and the moving morphable components
+  [@GuoZhangZhong2014] that this design belongs to.
+- openCFS feature-mapping implementation and documentation:
+  <https://www.opencfs.org/>.
+- The [feature-mapping tutorial](../tutorials/feature_mapping.html) shows a
+  complete capsule optimization workflow, and the
+  [MMC tutorial](../tutorials/mmc.html) one with moving morphable components.
+- [Moving Morphable Components and Voids](feature-mapping-mmc.qmd) and
+  [Densities, Level Sets and Features Compared](feature-mapping-compare.qmd)
+  continue this part.
+
+<!-- software-versions:start -->
+
+## Software versions {.unnumbered .software-versions}
+
+- Code listings: Julia 1.12.6; TopOpt 0.18.0, Zygote 0.7.10.
+- Computed figures (Julia scripts in `manim/feature-mapping/`): Julia 1.12.6; TopOpt 0.18.0.
+- Figure drawing and NumPy computations (`manim/feature-mapping/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
+
+Newer releases may print slightly different numbers or iteration counts.
+
+<!-- software-versions:end -->
