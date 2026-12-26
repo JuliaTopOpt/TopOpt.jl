@@ -37,3 +37,9 @@ The TopOpt.jl package is licensed under the MIT "Expat" License:
 > SOFTWARE.
 >
 >
+
+The book "Topology Optimization with TopOpt.jl" in `docs/book` is an exception:
+its text, figures, animations and videos are licensed under the Creative
+Commons Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0).
+The code in `docs/book` (code listings, figure scripts and widget code) remains
+under the MIT License above. See `docs/book/LICENSE.md` for details.
