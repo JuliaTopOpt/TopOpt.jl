@@ -180,7 +180,7 @@ class RealHistory(Scene):
         out.add(rounded_panel([-3.55, -0.45, 0], 6.75, 4.9), rounded_panel([3.55, -0.45, 0], 6.75, 4.9))
         out.add(T("Compliance", 18, BLUE, BOLD).move_to([-3.55, 1.65, 0]))
         c2p, ax = make_plot_axes(origin=(-6.3, -2.1), width=5.5, height=3.2, xlim=(0, n), ylim=(np.log10(180), np.log10(2000)),
-                                 xticks=[0, 50, 100, 150, 200], yticks=[np.log10(v) for v in [200, 500, 1000, 2000]],
+                                 xticks=list(range(0, n + 1, 50)), yticks=[np.log10(v) for v in [200, 500, 1000, 2000]],
                                  ytick_labels=["200", "500", "1000", "2000"], x_label="iteration", label_font=15, tick_font=12, x_label_buff=0.42)
         pts = [c2p(i + 1, np.log10(min(max(v, 180), 2000))) for i, v in enumerate(c)]
         out.add(ax, VMobject(color=BLUE, stroke_width=3.4).set_points_as_corners(pts))
@@ -190,7 +190,7 @@ class RealHistory(Scene):
         out.add(T(f"final c = {c[-1]:.1f} after {n} iterations", 13, INK).move_to(c2p(n * 0.62, np.log10(900))))
         out.add(T("Gray fraction and non-discreteness", 18, ORANGE, BOLD).move_to([3.55, 1.65, 0]))
         c2q, ax2 = make_plot_axes(origin=(0.8, -2.1), width=5.5, height=3.2, xlim=(0, n), ylim=(0, 1),
-                                  xticks=[0, 50, 100, 150, 200], yticks=[0, 0.25, 0.5, 0.75, 1], ytick_labels=["0", "25%", "50%", "75%", "100%"],
+                                  xticks=list(range(0, n + 1, 50)), yticks=[0, 0.25, 0.5, 0.75, 1], ytick_labels=["0", "25%", "50%", "75%", "100%"],
                                   x_label="iteration", label_font=15, tick_font=12, x_label_buff=0.42)
         gp = [c2q(i + 1, v) for i, v in enumerate(g)]
         mp = [c2q(i + 1, v) for i, v in enumerate(m)]

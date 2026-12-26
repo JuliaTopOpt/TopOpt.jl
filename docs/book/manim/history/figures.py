@@ -33,7 +33,7 @@ EVENTS = [
     ("1987", "Svanberg:\nMMA", "algorithm"),
     ("1988", "Bendsøe,\nKikuchi:\nhomogenization", "density"),
     ("1989", "Bendsøe:\nSIMP", "density"),
-    ("1997", "Xie, Steven:\nESO", "discrete"),
+    ("1993", "Xie, Steven:\nESO", "discrete"),
     ("1998", "Sigmund,\nPetersson:\ncheckerboards", "density"),
     ("2001", "99-line code;\nRAMP", "density"),
     ("2003–04", "Wang, Wang, Guo;\nAllaire et al.:\nlevel sets", "boundary"),

@@ -372,11 +372,13 @@ class UniformEnergyDensity(Scene):
             self.add(im, Rectangle(width=w, height=w / 3, color=AXIS, stroke_width=1.6).move_to(im.get_center()))
         self.add(M("design x", 22, INK).next_to(im1, DOWN, buff=0.2))
         self.add(M("marginal value B<sub>e</sub>", 22, INK).next_to(im2, DOWN, buff=0.2))
-        rows = VGroup(
-            M("<span foreground='#EA580C'>■</span>  B &gt; 1 at solid elements: want more, held by x ≤ 1", 20, INK),
-            M("<span foreground='#CBD5E1'>■</span>  B = 1 at gray elements: the KKT balance", 20, INK),
-            M("<span foreground='#2563EB'>■</span>  B &lt; 1 at void elements: not worth their volume", 20, INK),
-        ).arrange(DOWN, aligned_edge=LEFT, buff=0.16).move_to([0, -2.55, 0])
+        from tex_labels import to_latex  # typeset all three rows by TeX, so B looks the same in each
+
+        rows = VGroup(*[TL(to_latex(row), 20, INK) for row in (
+            "<span foreground='#EA580C'>■</span>  B &gt; 1 at solid elements: want more, held by x ≤ 1",
+            "<span foreground='#CBD5E1'>■</span>  B = 1 at gray elements: the KKT balance",
+            "<span foreground='#2563EB'>■</span>  B &lt; 1 at void elements: not worth their volume",
+        )]).arrange(DOWN, aligned_edge=LEFT, buff=0.16).move_to([0, -2.55, 0])
         self.add(rows)
 
 

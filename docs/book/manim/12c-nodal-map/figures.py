@@ -481,17 +481,18 @@ class CoareaStrip(Scene):
         self.camera.background_color = BG
         a, c = 1.6, 0.9
         f = lambda X, Y: 1 - (X / a) ** 2 - (Y / c) ** 2
-        n = 1201
-        xs = np.linspace(-2.2, 2.2, n)
-        ys = np.linspace(-1.5, 1.5, int(n * 3 / 4.4))
-        X, Y = np.meshgrid(xs, ys)
-        F = f(X, Y)
-        dA = (xs[1] - xs[0]) * (ys[1] - ys[0])
+        th = np.linspace(0, 2 * np.pi, 20000, endpoint=False)  # closed curve: no repeated endpoint
+
+        def contour(t):  # the level set {φ = t}, sampled
+            return a * np.sqrt(1 - t) * np.cos(th), c * np.sqrt(1 - t) * np.sin(th)
+
+        def enclosed(x, y):  # shoelace area of a closed polygon
+            return 0.5 * abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
+
         dt_num = 0.01
-        strip_area = float(((F > 0) & (F < dt_num)).sum() * dA) / dt_num
-        th = np.linspace(0, 2 * np.pi, 20001)
-        px, py = a * np.cos(th), c * np.sin(th)
-        ds = np.hypot(np.gradient(px, th), np.gradient(py, th)) * (th[1] - th[0])
+        strip_area = (enclosed(*contour(0.0)) - enclosed(*contour(dt_num))) / dt_num
+        px, py = contour(0.0)
+        ds = np.hypot(np.roll(px, -1) - px, np.roll(py, -1) - py)
         grad = np.hypot(2 * px / a ** 2, 2 * py / c ** 2)
         line_int = float((ds / grad).sum())
         perim = float(ds.sum())

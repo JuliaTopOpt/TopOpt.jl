@@ -189,6 +189,18 @@ def stiffness(x, nelx, nely, emin=1e-9, penal=3.0, bc=cantilever_bc):
     return K, np.asarray(r["f"], float)
 
 
+def stresses(x, nelx, nely, emin=1e-9, penal=3.0, bc=cantilever_bc):
+    """Element-average stresses (TopOpt.jl StressTensorFun, solid constitutive
+    law) of the density field x ((nely, nelx) array, row 0 at the top). Returns
+    (sig, c): sig[..., k] = (σxx, σyy, σxy) as (nely, nelx) arrays, row 0 at the
+    top, and the compliance c."""
+    job = dict(mode="stresses", nelx=int(nelx), nely=int(nely), bc=_bc_name(bc), emin=float(emin),
+               penal=float(penal), x=_vec(np.asarray(x, float).ravel(order="F")))
+    r = _run(job, script="topopt_eval.jl")
+    sig = np.stack([np.asarray(r[k], float).reshape((nely, nelx), order="F") for k in ("sxx", "syy", "sxy")], -1)
+    return sig, float(r["c"])
+
+
 def gradcheck(x, d, hs, nelx, nely, rmin, penal=3.0, emin=1e-9, bc=cantilever_bc):
     """Adjoint gradient of c(P x) (TopOpt.jl + Zygote) and c(x ± h d) for each h.
 

@@ -22,8 +22,8 @@ GREEK = {
     "Σ": r"\Sigma", "Φ": r"\Phi", "Ψ": r"\Psi", "Ω": r"\Omega",
 }
 SYMBOLS = {
-    "−": "-", "–": "-", "·": r"\cdot ", "⋅": r"\cdot ", "×": r"\times ", "½": r"\tfrac12", "¼": r"\tfrac14",
-    "¾": r"\tfrac34", "⅓": r"\tfrac13", "′": "'", "″": "''", "ᵀ": r"^{\mathsf T}", "²": "^2", "³": "^3",
+    "−": "-", "–": "-", "·": r"\cdot ", "⋅": r"\cdot ", "×": r"\times ", "½": r"{\tfrac12}", "¼": r"{\tfrac14}",
+    "¾": r"{\tfrac34}", "⅓": r"{\tfrac13}", "′": "'", "″": "''", "ᵀ": r"^{\mathsf T}", "²": "^2", "³": "^3",
     "⁻¹": "^{-1}", "√": r"\sqrt", "∝": r"\propto ", "≠": r"\neq ", "≤": r"\le ", "≥": r"\ge ", "±": r"\pm ",
     "∓": r"\mp ", "∫": r"\int ", "∑": r"\sum ", "∇": r"\nabla ", "∂": r"\partial ", "∞": r"\infty ",
     "→": r"\to ", "←": r"\leftarrow ", "⇒": r"\Rightarrow ", "≈": r"\approx ", "∈": r"\in ", "∉": r"\notin ",
@@ -38,7 +38,7 @@ SYMBOLS = {
 ACCENTS = {"\u0304": r"\bar", "\u0305": r"\bar", "\u0303": r"\tilde", "\u0302": r"\hat", "\u0307": r"\dot",
            "\u0308": r"\ddot", "\u20d7": r"\vec"}
 FUNCS = {"sin", "cos", "tan", "tanh", "sinh", "cosh", "exp", "log", "ln", "det", "max", "min", "sup", "inf", "lim", "arg", "sgn",
-         "tr", "diag", "argmin", "argmax"}
+         "tr", "diag", "argmin", "argmax", "span", "sech"}
 UPRIGHT_SUB = {"min", "max", "ref", "tot", "eff", "new", "old", "mach", "vM", "crit", "cr", "VM", "init",
                "lin", "nl", "avg", "mean", "std", "opt", "true", "est", "exact", "rel", "abs", "solid",
                "void", "pen", "low", "up", "hi", "lo", "in", "out", "ext", "int", "vm", "VM", "lim", "adm", "MMA", "OC"}
@@ -47,7 +47,7 @@ _TAG = re.compile(r"(<[^>]+>)")
 _NUM = re.compile(r"^[−\-+]?(\d+([.,]\d+)?([eE][−\-+]?\d+)?|\.\d+|\d+/\d+)%?$")
 _OPS = {"=", "+", "−", "-", "·", "×", "/", "<", ">", "≤", "≥", "≈", "≠", "∝", "→", ":", "∈", "±", "|", "*"}
 _TEXT_ESC = {"\\": r"\textbackslash{}", "%": r"\%", "&": r"\&", "#": r"\#", "_": r"\_", "{": r"\{",
-             "}": r"\}", "$": r"\$", "^": r"\^{}", "~": r"\textasciitilde{}"}
+             "}": r"\}", "\x10": r"\{", "\x11": r"\}", "$": r"\$", "^": r"\^{}", "~": r"\textasciitilde{}"}
 _ENGLISH_SINGLE = {"a", "A", "I"}
 
 
@@ -143,8 +143,8 @@ def _math_atom(s):
             out.append(GREEK[ch] + " ")
         elif ch in SYMBOLS:
             out.append(SYMBOLS[ch])
-        elif ch in "{}":
-            out.append("\\" + ch)
+        elif ch in "{}\x10\x11":
+            out.append({"\x10": r"\{", "\x11": r"\}"}.get(ch, "\\" + ch))
         elif ch in "%#&$":
             out.append("\\" + ch)
         else:
@@ -152,7 +152,7 @@ def _math_atom(s):
         i += 1
     t = "".join(out)
     for f in sorted(FUNCS, key=len, reverse=True):
-        t = re.sub(rf"(?<![\\A-Za-z]){f}(?![A-Za-z])", rf"\\operatorname{{{f}}}" if f in ("tr", "diag", "sgn", "argmin", "argmax") else rf"\\{f}", t)
+        t = re.sub(rf"(?<![\\A-Za-z]){f}(?![A-Za-z])", rf"\\operatorname{{{f}}}" if f in ("tr", "diag", "sgn", "argmin", "argmax", "span", "sech") else rf"\\{f}", t)
     # other named functions, comp(ρ), filter(x), stress(·): upright, not a product of italic letters
     t = re.sub(r"(?<![\\A-Za-z{])([A-Za-z]{3,})(?=\()", r"\\mathrm{\1}", t)
     return t
@@ -197,8 +197,8 @@ _OP_CHARS = set("·×−→←⇒≈≤≥≠±∝∈∪∩⊂⊆=+<>/|")
 
 
 def _is_mathy(word):
-    core = word.strip(",.;:!?()[]")
-    if not core:
+    core = word.strip(",.;:!?()[]\x10\x11")
+    if not core or core in {"1D", "2D", "3D"}:  # dimensions are words
         return False
     if all(ch in _OP_CHARS for ch in core):  # a lone operator joins math, it does not start it
         return False
@@ -210,17 +210,24 @@ def _is_mathy(word):
         return True
     if re.fullmatch(r"(%s)\(.*\)" % "|".join(FUNCS), core):  # log(c), exp(−x)
         return True
-    if core in FUNCS or re.fullmatch(r"[A-Za-z]\*", core):
+    if (core in FUNCS and core != "span") or re.fullmatch(r"[A-Za-z]\*", core):
         return True
-    if re.match(r"^[A-Za-z]\*?\(", word.lstrip("([")):  # L(x, … and x*(μ)
+    if re.match(r"^[A-Za-z]\*?\(", word.lstrip("([\x10")):  # L(x, … and x*(μ)
         return True
     if re.fullmatch(r"[\d.]*[A-Za-z](/[\dA-Za-z.]+)+", core) or re.fullmatch(r"\d+(\.\d+)?[A-Za-z]", core):
         return True  # h/2, 4b
     return False
 
 
+def _jcore(word):
+    """A word without its brackets and a sentence-final period: "0}." and "0.5." are numbers."""
+    if re.fullmatch(r"\d+\.", word):  # a list number "3." starts prose
+        return word
+    return word.strip(",;:()[]\x10\x11").rstrip(".").strip(",;:()[]\x10\x11")
+
+
 def _is_joiner(word):
-    core = word.strip(",;:()[]")
+    core = _jcore(word)
     if core and all(ch in _OP_CHARS for ch in core):
         return True
     return core in _OPS or bool(_NUM.match(core)) or bool(re.fullmatch(r"\d+/\d+", core)) or core in {"(", ")", "[", "]", "{", "}", "0", "1"} or \
@@ -261,29 +268,31 @@ def _chunk_to_latex(chunk):
             k += 1
             continue
         start = k
-        depth = 0
-        while k < n and kinds[idx[k]] != "t":
+        depth = braces = 0
+        while k < n and (kinds[idx[k]] != "t" or braces > 0):  # a set {t < φ < t + dt} stays one run
             if k > start and "  " in "".join(toks[idx[k - 1] + 1:idx[k]]):
                 break  # two or more spaces separate quantities: "ρ = 0.5   c = 316"
             w = toks[idx[k]]
             depth += w.count("(") + w.count("[") - w.count(")") - w.count("]")
+            braces += w.count("\x10") - w.count("\x11")
             k += 1
-            if w.endswith((",", ";", ":")) and depth <= 0:
+            if w.endswith((",", ";", ":")) and depth <= 0 and braces <= 0:
                 break
         end = k  # exclusive
         if not any(kinds[idx[j]] == "m" for j in range(start, end)):
             continue
         a, b = start, end - 1
-        while a <= b and kinds[idx[a]] == "j" and not _NUM.match(toks[idx[a]].strip(",;:()[]")):
+        while a <= b and kinds[idx[a]] == "j" and not _NUM.match(_jcore(toks[idx[a]])):
             a += 1
-        while b >= a and kinds[idx[b]] == "j" and not _NUM.match(toks[idx[b]].strip(",;:()[]")):
+        while b >= a and kinds[idx[b]] == "j" and not _NUM.match(_jcore(toks[idx[b]])):
             b -= 1
         first = toks[idx[a]]
         if first.count(")") > first.count("("):  # "ρ)" closes a text parenthesis: keep it alone
             b = a
         while b > a:  # do not leave a parenthesis open inside the math
             span = "".join(toks[idx[a]:idx[b] + 1])
-            if span.count("(") == span.count(")") and span.count("[") == span.count("]"):
+            if span.count("(") == span.count(")") and span.count("[") == span.count("]") and \
+                    span.count("\x10") == span.count("\x11"):
                 break
             b -= 1
         if a > b or not any(kinds[idx[j]] == "m" for j in range(a, b + 1)):
@@ -304,7 +313,8 @@ def _chunk_to_latex(chunk):
             core, trail = core[:-1], ")" + trail
         if trail == ":" or trail:
             pass
-        math = _decode(core, math=True).replace("\x0e", r"\text{–}")
+        core = re.sub(r"(?<=\d) +(?=[−\-+]?\d|\()", "\x0f", core)  # "[2 −1; −1 1]": keep the gap between numbers
+        math = _decode(core, math=True).replace("\x0e", r"\text{–}").replace("\x0f", r"\ ")
         res.append(_tex_text(lead) + "$" + math + "$" + _tex_text(trail))
         last = i1 + 1
     res.append(_tex_text_tokens(toks[last:]))
@@ -358,7 +368,7 @@ def to_latex(markup, is_markup=True):
                 out.append("{")
             stack.append("}")
             continue
-        out.append(piece)
+        out.append(piece if "\\" in markup else piece.replace("{", "\x10").replace("}", "\x11"))  # a set {φ > 0}
     # now the string still holds <sub>/<sup> and text; tags became TeX groups. Convert text runs between
     # TeX group delimiters separately so that math never crosses a group boundary.
     s = "".join(out) + "".join(reversed(stack))

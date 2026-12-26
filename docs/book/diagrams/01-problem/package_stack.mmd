@@ -1,9 +1,15 @@
-flowchart LR
-  T[TopOpt.jl: problems, FEA, functions, filters, BESO/GESO, level sets]
-  N[Nonconvex.jl: Model, addvar!, add_ineq_constraint!, optimize]
-  T --- N
-  N --> M[NonconvexMMA: MMA87, MMA02]
-  N --> I[NonconvexIpopt: IpoptAlg]
-  N --> A[NonconvexAugLagLab: AugLagAlg]
-  N --> S[NonconvexSemidefinite: SDPBarrierAlg]
-  N --> B[NonconvexTOBS: TOBSAlg]
+flowchart TB
+    T["<b>TopOpt.jl</b><br/>problems, FEA, functions, filters,<br/>BESO/GESO, level sets"]
+    N["<b>Nonconvex.jl</b><br/>Model, addvar!, add_ineq_constraint!, optimize"]
+    T --- N
+    N --> M["<b>NonconvexMMA</b><br/>MMA87, MMA02"]
+    N --> I["<b>NonconvexIpopt</b><br/>IpoptAlg"]
+    N --> A["<b>NonconvexAugLagLab</b><br/>AugLagAlg"]
+    N --> S["<b>NonconvexSemidefinite</b><br/>SDPBarrierAlg"]
+    N --> B["<b>NonconvexTOBS</b><br/>TOBSAlg"]
+    classDef top fill:#EFF6FF,stroke:#2563EB,stroke-width:2px,color:#0F172A
+    classDef mid fill:#F5F3FF,stroke:#7C3AED,stroke-width:2px,color:#0F172A
+    classDef leaf fill:#FFF7ED,stroke:#EA580C,stroke-width:2px,color:#0F172A
+    class T top
+    class N mid
+    class M,I,A,S,B leaf

@@ -1017,7 +1017,7 @@ class OCBisection(Scene):
         lam = lm
         B = np.maximum(-dc, 0) / dv / lam
         self.add(header("One optimality-criteria update and its bisection on λ",
-                        f"88-line code, 60 × 30 cantilever, V = 0.5, update {it}: ρ ← clip(ρ·B^½, ρ ± 0.2), B = −∂c/∂ρ / (λ ∂V/∂ρ) (computed)"))
+                        f"88-line code, 60 × 30 cantilever, V = 0.5, update {it}: ρ ← clip(ρ·B<sup>1/2</sup>, ρ ± 0.2), B = −∂c/∂ρ / (λ ∂V/∂ρ) (computed)"))
         sh = lambda v: v.reshape(nelx, nely).T
         w = 3.3
         self.add(field_image(sh(P @ x), w, (-5.0, 1.0), cmap="density", vmin=0, vmax=1, scale=4))
