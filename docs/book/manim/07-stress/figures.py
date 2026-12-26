@@ -397,21 +397,11 @@ class StressCalibration(Scene):
 # the three-bar truss in stress_data.py is closed form). Shared helpers first.
 # ===========================================================================
 
-import os
-import tempfile
-
 import stress_data as sd
 
-CACHE = Path(os.environ.get("TOPO_OPT_CACHE", tempfile.gettempdir()))
-
-
 def cached(name, fn):
-    path = CACHE / f"topopt-book-07-{name}.npz"
-    if path.exists():
-        return dict(np.load(path, allow_pickle=True))
-    d = fn()
-    np.savez(path, **d)
-    return d
+    """The data are read from committed TopOpt.jl output; nothing to cache."""
+    return fn()
 
 
 def _fe(name):

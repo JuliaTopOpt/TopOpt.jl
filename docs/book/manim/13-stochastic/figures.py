@@ -105,8 +105,8 @@ class RiskMeasures(Scene):
         legend = legend_block(
             [
                 legend_row(M("mean", 16, INK), MUTED, dashed=True, sample_width=0.38),
-                legend_row(M("VaR<sub>0.9</sub>", 16, INK), BLUE, sample_width=0.38),
-                legend_row(M("CVaR<sub>0.9</sub>", 16, INK), ROSE, sample_width=0.38),
+                legend_row(M(r"$\mathrm{VaR}_{0.9}$", 16, INK), BLUE, sample_width=0.38),
+                legend_row(M(r"$\mathrm{CVaR}_{0.9}$", 16, INK), ROSE, sample_width=0.38),
             ],
             center=c2p(2.60, 0.82),
             buff=0.08,
@@ -460,7 +460,7 @@ class LoadRankSpectrum(Scene):
                 self.add(Dot(c2p(i + 1, np.log10(max(v, 1e-17))), radius=0.035, color=col))
         rt = float(d["rtol"])
         self.add(DashedLine(c2p(0, np.log10(rt)), c2p(101, np.log10(rt)), color=MUTED))
-        self.add(M(f"cut-off: TopOpt default rtol = max(L, loaded DOFs)·eps ≈ {rt:.1e}", 13, MUTED).move_to(c2p(70, np.log10(rt) + 0.8)))
+        self.add(M(f"cut-off: TopOpt.jl default rtol = max(L, loaded DOFs) × eps ≈ {rt:.1e}", 13, MUTED).move_to(c2p(70, np.log10(rt) + 0.8)))
         self.add(legend_block([legend_row(M("3 base loads, 100 random combinations", 14, INK), ROSE),
                                legend_row(M("100 independent point loads", 14, INK), BLUE)], c2p(55, -6.5)))
         # bars: solves needed
@@ -580,7 +580,7 @@ class FormMonteCarlo(Scene):
         t = np.array([g[1], -g[0]]) / np.linalg.norm(g)
         self.add(DashedLine(c2(*(us - 2.2 * t)), c2(*(us + 1.6 * t)), color=TEAL))
         self.add(Line(c2(0, 0), c2(*us), color=ROSE, stroke_width=3), Dot(c2(*us), radius=0.06, color=ROSE))
-        self.add(M(f"β = ‖u*‖ = {beta:.3f}", 13, ROSE, BOLD).move_to(c2(1.85, 1.65))
+        self.add(M(rf"$\beta = \|u^*\| = {beta:.3f}$", 13, ROSE, BOLD).move_to(c2(1.85, 1.65))
                  .add_background_rectangle(color=PANEL, opacity=1, buff=0.04))  # left of the limit-state curve
         self.add(M("orange: HL-RF iterates from u = 0\ndashed teal: tangent plane at u*", 11, MUTED).move_to([0, -3.05, 0]))
         # panel 3: Monte Carlo convergence
@@ -630,8 +630,8 @@ class MeanVsCVaR(Scene):
                 self.add(Rectangle(width=5.3 / 40 * 0.9, height=3.5 / 1.25 * hm[i] / hmax, fill_color=ORANGE, fill_opacity=0.7, stroke_width=0)
                          .move_to(c2p((bins[i] + bins[i + 1]) / 2, hm[i] / hmax / 2)))
         self.add(Line(c2p(float(cc[0]), 0), c2p(float(cc[0]), 1.0), color=TEAL, stroke_width=6))
-        self.add(legend_block([legend_row(M(f"mean-optimal a = {float(d['a_mean']):.3f}: mean {cm.mean():.2f}, CVaR<sub>{eta:g}</sub> {cvar(cm, eta):.2f}", 12, INK), ORANGE),
-                               legend_row(M(f"CVaR-optimal a = {float(d['a_cvar']):.2f}: mean {cc.mean():.2f}, CVaR<sub>{eta:g}</sub> {cvar(cc, eta):.2f}", 12, INK), TEAL)],
+        self.add(legend_block([legend_row(M(f"mean-optimal $a = {float(d['a_mean']):.3f}$: mean {cm.mean():.2f}, $\\mathrm{{CVaR}}_{{{eta:g}}}$ {cvar(cm, eta):.2f}", 12, INK), ORANGE),
+                               legend_row(M(f"CVaR-optimal $a = {float(d['a_cvar']):.2f}$: mean {cc.mean():.2f}, $\\mathrm{{CVaR}}_{{{eta:g}}}$ {cvar(cc, eta):.2f}", 12, INK), TEAL)],
                               [-3.3, 1.35, 0]))
         self.add(M("the CVaR design is isotropic: the same compliance in every direction", 12, MUTED).move_to([-3.3, -3.05, 0]))
         # right: trade-off over a
@@ -645,7 +645,7 @@ class MeanVsCVaR(Scene):
             ok = y < 6
             self.add(VMobject(color=col, stroke_width=3.5).set_points_as_corners([q2p(a, b) for a, b in zip(A[ok], y[ok])]))
         self.add(Dot(q2p(float(d["a_mean"]), mu.min()), radius=0.07, color=ORANGE), Dot(q2p(float(d["a_cvar"]), cv.min()), radius=0.07, color=TEAL))
-        self.add(legend_block([legend_row(M("mean", 13, INK), ORANGE), legend_row(M(f"CVaR<sub>{eta:g}</sub>", 13, INK), TEAL)], [3.3, 1.5, 0]))
+        self.add(legend_block([legend_row(M("mean", 13, INK), ORANGE), legend_row(M(f"$\\mathrm{{CVaR}}_{{{eta:g}}}$", 13, INK), TEAL)], [3.3, 1.5, 0]))
         self.add(M("Buying a lighter tail costs a little mean performance.", 12, MUTED).move_to([3.3, -3.05, 0]))
 
 
@@ -722,7 +722,7 @@ class UncertaintyTaxonomy(Scene):
         rng = np.random.default_rng(3)
         titles = [("nominal", "one known load f", "min c(ρ; f)"),
                   ("robust (worst case)", "f in a bounded set 𝒰", "min max<sub>f∈𝒰</sub> c(ρ; f)"),
-                  ("stochastic", "f random with a distribution", "min E[c] + κ·std[c]"),
+                  ("stochastic", "f random with a distribution", r"$\min\ \mathrm{E}[c] + \kappa\,\mathrm{std}[c]$"),
                   ("reliability-based", "f random; failure if g(ρ, f) &lt; 0", "min V  s.t. P[g &lt; 0] ≤ P<sub>f</sub>")]
         for k, (t, sub, form) in enumerate(titles):
             cx = -5.1 + 3.4 * k
@@ -775,7 +775,7 @@ class MeanStdPareto(Scene):
         self.camera.background_color = BG
         d = _scache("pareto", _pareto)
         A, mean, std = d["A"], d["mean"], d["std"]
-        self.add(header("Mean + κ·std: the trade-off curve",
+        self.add(header(r"Mean + $\kappa\cdot$std: the trade-off curve",
                         "two bars at ±45°, areas (a, 1 − a), unit load in a random direction (computed)"))
         self.add(rounded_panel([-2.2, -0.45, 0], 8.4, 5.7), rounded_panel([4.45, -0.45, 0], 4.3, 5.7))
         sel = (A > 0.35) & (A < 0.8)
@@ -892,7 +892,7 @@ class HLRFSearch(Scene):
         self.play(FadeOut(prev_line), run_time=0.3)
         self.play(Create(circ(beta, color=ROSE, stroke_width=2.5)),
                   Create(Line(c2p(0, 0), c2p(*us), color=ROSE, stroke_width=3)), run_time=1.0)
-        self.play(FadeIn(VGroup(M(f"β = ‖u*‖ = {beta:.3f}", 15, ROSE, BOLD),
+        self.play(FadeIn(VGroup(M(rf"$\beta = \|u^*\| = {beta:.3f}$", 15, ROSE, BOLD),
                                 M(f"P<sub>f</sub> ≈ Φ(−β) = {norm.cdf(-beta):.5f}", 14, ROSE))
                          .arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([4.4, -0.85, 0])), run_time=0.6)
         self.wait(4.0)
