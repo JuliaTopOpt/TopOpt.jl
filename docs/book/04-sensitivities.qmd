@@ -228,15 +228,15 @@ element.
 
 ::: {.callout-tip}
 ## Predict before you look
-On a cantilever mesh with $n=51\,200$ elements, one forward solve takes about
-12 s with a sparse direct solver. Before reading @fig-gradient-cost, estimate
+On a cantilever mesh with $n=51\,200$ elements, one forward analysis takes about
+0.35 s with a sparse Cholesky factorization. Before reading @fig-gradient-cost, estimate
 how long a full finite-difference gradient would take, and how long the direct
 method would take.
 :::
 
 ![Cost of the three ways to compute a gradient, in linear solves beyond the forward solve: finite differences need $n$ (forward) or $2n$ (central) extra solves and are inexact; direct sensitivities need $n$ solves with the same $K$; the adjoint method needs one solve per response, and none for compliance because $\lambda=u$.](figures/04-sensitivities/adjoint_workflow.png){#fig-adjoint-workflow}
 
-![**Measured cost of one compliance gradient** (computed with SciPy sparse LU, one CPU core, cantilever meshes from 50 to 51 200 elements). The adjoint curve lies on the forward-solve curve because $\lambda=u$ for compliance. At $n=51\,200$ the adjoint gradient takes 12.2 s, the direct method about $1.3\times10^4$ s and forward finite differences about $3.5\times10^5$ s (about four days, 28 923 times the adjoint); for large $n$ the direct and finite-difference times are extrapolated from timing a subset of the $n$ solves. Takeaway: only the adjoint cost is independent of the number of design variables.](figures/04-sensitivities/gradient_cost.png){#fig-gradient-cost}
+![**Measured cost of one compliance gradient** (computed with TopOpt.jl: `ComplianceFun` differentiated by Zygote, sparse Cholesky, one CPU core, cantilever meshes from 50 to 51 200 elements). The adjoint curve lies on the forward-solve curve because $\lambda=u$ for compliance. At $n=51\,200$ the adjoint gradient takes 0.35 s, the direct method about 990 s and forward finite differences about $2.0\times10^4$ s (about 5.6 hours, 58 527 times the adjoint); for large $n$ the direct and finite-difference times are extrapolated from timing a subset of the $n$ solves. Takeaway: only the adjoint cost is independent of the number of design variables.](figures/04-sensitivities/gradient_cost.png){#fig-gradient-cost}
 
 ::: {.callout-note}
 ## Implementation note: forward and adjoint must see the same state

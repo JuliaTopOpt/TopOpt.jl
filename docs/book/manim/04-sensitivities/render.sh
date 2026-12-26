@@ -49,6 +49,8 @@ render_static compliance_energy ComplianceEnergy
 render_static selfweight_split SelfWeightSplit
 render_static adjoint_graph AdjointGraph
 render_static implicit_function ImplicitFunction
+# gradcost.json holds TopOpt.jl timings from gradient_cost.jl (machine dependent,
+# so not rerun here): $JULIA_CMD gradient_cost.jl .
 render_static gradient_cost GradientCost
 render_static lowrank_loads LowRankLoads
 render_static gradient_check GradientCheck

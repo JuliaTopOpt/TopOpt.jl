@@ -288,7 +288,7 @@ class GradientCost(Scene):
         n = np.array([r[0] for r in rows], float)
         fwd, adj, dr, fd = (np.array([r[k] for r in rows]) for k in (1, 2, 3, 4))
         self.add(header("Measured cost of one compliance gradient",
-                        "SciPy sparse LU on cantilever meshes from 50 to 51 200 elements; one CPU core (computed)"))
+                        "TopOpt.jl (Cholesky, Zygote) on cantilever meshes from 50 to 51 200 elements; one CPU core (computed)"))
         lx = np.log10(n); xl = (1.5, 5.0)
         ys = [fwd, fwd + adj, fwd + dr, fwd + fd]
         ylo = np.floor(np.log10(min(y.min() for y in ys))); yhi = np.ceil(np.log10(max(y.max() for y in ys)))

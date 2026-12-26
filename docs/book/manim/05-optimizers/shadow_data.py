@@ -3,7 +3,6 @@ import json, sys
 from pathlib import Path
 import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import simp88
 import topopt_simp  # noqa: E402
 
 def run(nelx=90, nely=30, vols=(0.3, 0.35, 0.4, 0.41, 0.45, 0.5, 0.55, 0.6)):
