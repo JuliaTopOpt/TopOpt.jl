@@ -25,6 +25,10 @@ formulations. Truss optimization remains an active source of discrete
 formulations, stress and stability constraints, and benchmark problems rather
 than a historical prelude.
 
+@fig-history-timeline places the milestones of this chapter on one line.
+
+![Milestones of topology optimization discussed in this chapter, coloured by family. The spacing is not to scale: the axis is broken between 1964 and 1987, and the years after 1987 are evenly spaced. The years are those of the cited works: @Michell1904, @DornGomoryGreenberg1964, @Svanberg1987, @BendsoeKikuchi1988, @Bendsoe1989, @XieSteven1997, @SigmundPetersson1998, @Sigmund2001 and @StolpeSvanberg2001, @WangWangGuo2003 and @AllaireJouveToader2004, @Guest2004, @Andreassen2011 and @LazarovSigmund2011, @GuoZhangZhong2014, @NoratoBellTortorelli2015, @SivapuramPicelli2018.](figures/history/history_timeline.png){#fig-history-timeline fig-alt="A horizontal timeline from 1904 to 2018 with fourteen labelled milestones, alternating above and below the line and coloured by method family: truss layout, density methods, level sets, explicit geometry, heuristic or discrete methods, and optimizers."}
+
 ## Roots: truss layout, sizing, and shape optimization
 
 Structural optimization is older than the name "topology optimization". For
@@ -123,6 +127,15 @@ reasons:
    SIMP a widely used benchmark and teaching tool. The ladder of minimal
    implementations in [Examples in the Software](15-examples.qmd) serves the
    same purpose in Julia.
+
+@fig-history-gallery recomputes two results from the two tracks with
+TopOpt.jl. On the left, a dense truss ground structure with linear stiffness
+($p=1$, a convex problem) gives a Michell-type cantilever: curved members that
+cross at right angles and fan out from the supports, as in Michell's
+analytical frames. On the right is the half-MBB beam of the 99- and 88-line
+codes, the most reproduced picture in the field.
+
+![Two classic results recomputed with TopOpt.jl (`docs/book/manim/history/gallery.jl`). Left: minimum compliance of a $17\times11$-node ground structure (2282 bars, connections up to three nodes apart) with linear stiffness and 0.8% of the ground structure's volume. It is supported on the middle five nodes of the left edge and loaded at mid-height on the right, and solved with the optimality-criteria update and TopOpt.jl gradients. The 2000 iterations stop with a largest area change of $3\times10^{-5}$. Line width is proportional to bar area. Right: the $60\times20$ half-MBB beam (plane stress, $V=0.5$, $p=3$, density filter $r_{\min}=1.5$) solved with MMA, mirrored to show the whole beam.](figures/history/history_gallery.png){#fig-history-gallery fig-alt="Left: a truss of curved, crossing members fanning from a short support wall on the left to a point load on the right. Right: the familiar MBB beam with a top chord, a bottom chord and diagonal members."}
 
 The simplicity came with numerical issues. Checkerboard patterns, mesh
 dependence, and gray regions were identified early
