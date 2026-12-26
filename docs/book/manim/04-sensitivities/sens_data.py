@@ -1,10 +1,12 @@
-"""Computed data for the Sensitivities figures (NumPy/SciPy, Q4 plane stress).
+"""Data for the Sensitivities figures.
 
-Everything here is a real finite-element computation on the 88-line-code
-discretization of ``simp88.py``: element energies, adjoint fields, a
-self-weight sensitivity split, measured gradient costs, Hutchinson probes and
-an unrolled-CG experiment. Element arrays are returned as (nely, nelx) with row
-0 at the top, like ``simp88``.
+The finite-element results (adjoint field, self-weight split, low-rank loads,
+Hutchinson probes) are computed with TopOpt.jl by ``sens_topopt.jl`` and read
+from julia_out/; the energy history uses TopOpt.jl SIMP runs and element
+energies through ``topopt_simp``. Only ``gradient_cost`` is a NumPy/SciPy
+experiment: it times SciPy's sparse LU on the 88-line discretization of
+``simp88.py`` (results in gradcost.json). Element arrays are (nely, nelx) with
+row 0 at the top.
 """
 
 from __future__ import annotations
@@ -68,80 +70,63 @@ def node(nely, ix, iy_from_top):
     return (nely + 1) * ix + iy_from_top
 
 
-# ---------------------------------------------------------------- adjoint field
-def adjoint_meaning(nelx=60, nely=20):
-    """Real displacement field, adjoint field for J = midspan deflection, overlap."""
-    fe = FE(nelx, nely)
-    x = np.ones(nelx * nely)
-    U, lu = fe.solve(x)
-    w = np.zeros(fe.ndof)
-    nd = node(nely, nelx // 2, 0)           # top node at midspan
-    w[2 * nd + 1] = -1.0                    # J = downward deflection there
-    lam = np.zeros(fe.ndof)
-    lam[fe.free] = lu.solve(w[fe.free])
-    eu = fe.elem_energy(U)
-    el = fe.elem_energy(lam)
-    ov = fe.elem_energy(lam, U)              # dJ/drho_e = -g' * ov
-    sens = -fe.dg(x) * ov
-    # finite-difference check on one element
-    e = (nelx // 4) * nely + nely // 2
-    h = 1e-6
-    xp = x.copy(); xp[e] -= h
-    Up, _ = fe.solve(xp)
-    fd = (w @ U - w @ Up) / h
-    return dict(fe=fe, U=U, lam=lam, eu=fe.as_grid(eu), el=fe.as_grid(el), sens=fe.as_grid(sens),
-                load_node=node(nely, nelx, nely // 2), J_node=nd, fd=fd, adj=sens[e], J=w @ U)
+# ------------------------------------------------- TopOpt.jl results (JSON)
+JULIA_OUT = Path(__file__).resolve().parent / "julia_out"
+
+
+def _load(name):
+    import json
+    return json.loads((JULIA_OUT / name).read_text())
+
+
+def adjoint_meaning():
+    """Energies of u and of the adjoint λ, and dJ/dρ (sens_topopt.jl)."""
+    d = _load("adjoint.json")
+    for k in ("eu", "el", "sens"):
+        d[k] = np.array(d[k])
+    return d
+
+
+def selfweight_split():
+    """Stiffness and load terms of the self-weight sensitivity (sens_topopt.jl)."""
+    d = _load("selfweight.json")
+    for k in ("stiff", "load", "net"):
+        d[k] = np.array(d[k])
+    return d
+
+
+def lowrank_loads():
+    d = _load("lowrank.json")
+    for k in ("S", "c_exact", "c_svd"):
+        d[k] = np.array(d[k])
+    return d
+
+
+def hutchinson():
+    d = _load("hutchinson.json")
+    for v in d["est"].values():
+        for k in ("single", "running"):
+            v[k] = np.array(v[k])
+    d["sigma"] = {k: v["sigma"] for k, v in d["est"].items()}
+    d["maps"] = {int(k): np.array(v) for k, v in d["maps"].items()}
+    d["exact_map"] = np.array(d["exact_map"])
+    d["c"] = np.array(d["c"])
+    return d
 
 
 # ---------------------------------------------------------------- energy history
 def energy_history(nelx=60, nely=30, its=(10, 30), volfrac=0.5, maxit=200):
+    """SIMP snapshots and their sensitivity fields g'(ρ) u_eᵀK_e⁰u_e, all from TopOpt.jl."""
     snaps, comps, info = topopt_simp.simp(nelx, nely, volfrac=volfrac, maxit=maxit, tol=0.005,
-                                     record_every=1, return_info=True)
-    fe = FE(nelx, nely)
-    out = []
-    x0 = np.full(nelx * nely, volfrac)
-    U, _ = fe.solve(x0)
-    out.append((0, fe.as_grid(x0), fe.as_grid(fe.dg(x0) * fe.elem_energy(U)), float(fe.F @ U)))
+                                          record_every=1, return_info=True)
     want = list(its) + [snaps[-1][0]]
-    for it, xg in snaps:
-        if it in want:
-            xP = xg.T.ravel()
-            U, _ = fe.solve(xP)
-            out.append((it, xg, fe.as_grid(fe.dg(xP) * fe.elem_energy(U)), float(fe.F @ U)))
+    pick = [(0, np.full((nely, nelx), volfrac))] + [(it, xg) for it, xg in snaps if it in want]
+    fields = [xg.T.ravel() for _, xg in pick]                    # 88-line element order
+    C, CE = topopt_simp.compliance(fields, nelx, nely, [topopt_simp.penalty_spec("power", 3.0)])
+    dg = lambda x: 3.0 * (1 - 1e-9) * x ** 2
+    out = [(it, xg, (dg(f) * CE[0][k]).reshape(nelx, nely).T, float(C[0][k]))
+           for k, ((it, xg), f) in enumerate(zip(pick, fields))]
     return out, info
-
-
-# ---------------------------------------------------------------- self-weight
-def selfweight_split(nelx=60, nely=20):
-    """Cantilever under self-weight only, solid design.
-
-    Returns the stiffness term u_e^T K_e^0 u_e, the load term 2 f_e^T u_e and
-    the net sensitivity g'(2 f^T u - u^T K u), plus an FD check."""
-    fe = FE(nelx, nely)
-    x = np.ones(nelx * nely)
-
-    def body(x):
-        F = np.zeros(fe.ndof)
-        gx = fe.g(x)
-        for e in range(nelx * nely):
-            F[fe.edof[e, 1::2]] += -0.25 * gx[e]       # unit weight, 4 nodes
-        return F
-
-    def elem_f0(U):
-        return np.array([-0.25 * U[fe.edof[e, 1::2]].sum() for e in range(nelx * nely)])
-
-    F = body(x)
-    U, _ = fe.solve(x, F)
-    stiff = fe.elem_energy(U)
-    load = 2 * elem_f0(U)
-    net = fe.dg(x) * (load - stiff)
-    e = (nelx - 3) * nely + nely // 2
-    h = 1e-6
-    xm = x.copy(); xm[e] -= h
-    Fm = body(xm); Um, _ = fe.solve(xm, Fm)
-    fd = (F @ U - Fm @ Um) / h
-    return dict(stiff=fe.as_grid(stiff), load=fe.as_grid(load), net=fe.as_grid(net), fd=fd, adj=net[e],
-                frac_pos=float((net > 0).mean()))
 
 
 # ---------------------------------------------------------------- gradient cost
@@ -180,62 +165,6 @@ def gradient_cost(sizes=((10, 5), (20, 10), (40, 20), (80, 40), (160, 80), (320,
     return rows
 
 
-# ---------------------------------------------------------------- Hutchinson
-def hutchinson(nelx=40, nely=20, L=24, nprobe=400, seed=3):
-    rng = np.random.default_rng(seed)
-    fe = FE(nelx, nely)
-    x = np.ones(nelx * nely)                     # solid domain
-    # L load cases: random vertical loads on the right-edge nodes and along the top
-    F = np.zeros((fe.ndof, L))
-    cand = [node(nely, nelx, j) for j in range(nely + 1)] + [node(nely, i, 0) for i in range(nelx // 2, nelx + 1)]
-    for i in range(L):
-        k = rng.choice(len(cand), size=3, replace=False)
-        for kk in k:
-            F[2 * cand[kk] + 1, i] = -rng.random()
-    U, lu = fe.solve(x, F)
-    c = np.einsum("ij,ij->j", F, U)
-    trace = c.sum()
-    sens_exact = -fe.dg(x) * sum(fe.elem_energy(U[:, i]) for i in range(L))
-    est = {}
-    for kind in ("rademacher", "gaussian"):
-        V = rng.choice([-1.0, 1.0], size=(L, nprobe)) if kind == "rademacher" else rng.standard_normal((L, nprobe))
-        Z = np.zeros((fe.ndof, nprobe))
-        Z[fe.free] = lu.solve(np.ascontiguousarray((F @ V)[fe.free]))
-        single = np.einsum("ij,ij->j", F @ V, Z)
-        est[kind] = dict(single=single, running=np.cumsum(single) / np.arange(1, nprobe + 1), Z=Z)
-    Zr = est["rademacher"]["Z"]
-    maps = {}
-    for nv in (1, 10, 100):
-        s = -fe.dg(x) * sum(fe.elem_energy(Zr[:, k]) for k in range(nv)) / nv
-        maps[nv] = fe.as_grid(s)
-    return dict(x=fe.as_grid(x), c=c, trace=trace, est=est, maps=maps, exact_map=fe.as_grid(sens_exact),
-                sigma={k: float(np.std(v["single"])) for k, v in est.items()})
-
-
-def lowrank_loads(nelx=40, nely=20):
-    fe = FE(nelx, nely)
-    x = np.ones(nelx * nely)
-    F = np.zeros((fe.ndof, 3))
-    F[2 * node(nely, nelx, nely // 2) + 1, 0] = -1.0          # tip load
-    F[2 * node(nely, nelx // 2, 0) + 1, 1] = -1.0             # midspan top load
-    F[:, 2] = 2.0 * F[:, 0]                                   # a scaled copy of load 1
-    Uf, S, Vt = np.linalg.svd(F, full_matrices=False)
-    r = int((S > 1e-12 * S[0]).sum())
-    U, lu = fe.solve(x, F)
-    c_exact = np.einsum("ij,ij->j", F, U)
-    US = Uf[:, :r] * S[:r]
-    Q = np.zeros((fe.ndof, r)); Q[fe.free] = lu.solve(np.ascontiguousarray(US[fe.free]))
-    M = US.T @ Q
-    V = Vt[:r].T
-    c_svd = np.einsum("ir,rs,is->i", V, M, V)
-    return dict(S=S, r=r, c_exact=c_exact, c_svd=c_svd)
-
-
 if __name__ == "__main__":
-    a = adjoint_meaning(); print("adjoint fd", a["fd"], "adj", a["adj"], "J", a["J"])
-    s = selfweight_split(); print("selfweight fd", s["fd"], "adj", s["adj"], "frac_pos", s["frac_pos"])
-    l = lowrank_loads(); print("lowrank", l["S"], l["r"], l["c_exact"], l["c_svd"])
-    h = hutchinson(); print("hutch trace", h["trace"], h["sigma"], h["est"]["rademacher"]["running"][[0, 9, 99, 399]])
-    import sys as _s
-    if "cost" in _s.argv:
-        for r in gradient_cost(): print("cost", r)
+    for r in gradient_cost():
+        print("cost", r)

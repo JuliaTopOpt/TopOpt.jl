@@ -81,7 +81,7 @@ class AdjointWorkflow(Scene):
 
 
 # ---------------------------------------------------------------------------
-# Computed figures (data from sens_data.py, a NumPy Q4 plane-stress model)
+# Computed figures (TopOpt.jl data from sens_topopt.jl, read by sens_data.py)
 # ---------------------------------------------------------------------------
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -114,7 +114,7 @@ class AdjointMeaning(Scene):
     def construct(self):
         self.camera.background_color = BG
         d = SD.adjoint_meaning()
-        nelx, nely = d["fe"].nelx, d["fe"].nely
+        nelx, nely = d["nelx"], d["nely"]
         self.add(header("The adjoint is a displacement under a virtual load",
                         "solid cantilever; J = downward deflection at the top of mid-span (computed)"))
         w = 4.15

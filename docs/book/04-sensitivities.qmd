@@ -611,7 +611,7 @@ and estimated with random probe vectors $v_k$ by the Hutchinson trace
 ::: {#fig-multiload-estimators}
 {{< video figures/04-sensitivities/hutchinson_probes.mp4 >}}
 
-**Trace estimation with random probes (animation, computed).** 24 load cases on a $40\times20$ solid cantilever, with $\sum_i c_i=\operatorname{tr}(F^{\mathsf T}K^{-1}F)=1485$. Left: the running Hutchinson estimate with Rademacher ($\pm1$) and Gaussian probes, each probe costing one solve; the shaded band is $\pm\sigma/\sqrt{n_v}$ for Rademacher probes. Right: the exact summed sensitivity (24 solves) and the probe estimate after 1, 10 and 100 probes. After 400 probes the estimates are 1489 (Rademacher) and 1331 (Gaussian). Takeaway: probes pay off only when far fewer probes than load cases give an acceptable error; for 24 loads the exact method is cheaper, but the error decays like $1/\sqrt{n_v}$ regardless of $L$.
+**Trace estimation with random probes (animation, computed).** 24 load cases on a $40\times20$ solid cantilever, with $\sum_i c_i=\operatorname{tr}(F^{\mathsf T}K^{-1}F)=2072$. Left: the running Hutchinson estimate with Rademacher ($\pm1$) and Gaussian probes, each probe costing one solve; the shaded band is $\pm\sigma/\sqrt{n_v}$ for Rademacher probes. Right: the exact summed sensitivity (24 solves) and the probe estimate after 1, 10 and 100 probes. After 400 probes the estimates are 2246 (Rademacher) and 2045 (Gaussian); the probe maps come from TopOpt.jl's `MeanComplianceFun` with `method=:trace`. Takeaway: probes pay off only when far fewer probes than load cases give an acceptable error; for 24 loads the exact method is cheaper, but the error decays like $1/\sqrt{n_v}$ regardless of $L$.
 :::
 
 `BlockComplianceFun` returns the vector of per-scenario compliances. Its
