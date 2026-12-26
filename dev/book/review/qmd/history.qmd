@@ -27,7 +27,7 @@ than a historical prelude.
 
 @fig-history-timeline places the milestones of this chapter on one line.
 
-![Milestones of topology optimization discussed in this chapter, coloured by family. The spacing is not to scale: the axis is broken between 1964 and 1987, and the years after 1987 are evenly spaced. The years are those of the cited works: @Michell1904, @DornGomoryGreenberg1964, @Svanberg1987, @BendsoeKikuchi1988, @Bendsoe1989, @XieSteven1997, @SigmundPetersson1998, @Sigmund2001 and @StolpeSvanberg2001, @WangWangGuo2003 and @AllaireJouveToader2004, @Guest2004, @Andreassen2011 and @LazarovSigmund2011, @GuoZhangZhong2014, @NoratoBellTortorelli2015, @SivapuramPicelli2018.](figures/history/history_timeline.png){#fig-history-timeline fig-alt="A horizontal timeline from 1904 to 2018 with fourteen labelled milestones, alternating above and below the line and coloured by method family: truss layout, density methods, level sets, explicit geometry, heuristic or discrete methods, and optimizers."}
+![Milestones of topology optimization discussed in this chapter, coloured by family. The spacing is not to scale: the axis is broken between 1964 and 1987, and the years after 1987 are evenly spaced. The years are those of the cited works: @Michell1904, @DornGomoryGreenberg1964, @Svanberg1987, @BendsoeKikuchi1988, @Bendsoe1989, @XieSteven1993, @SigmundPetersson1998, @Sigmund2001 and @StolpeSvanberg2001, @WangWangGuo2003 and @AllaireJouveToader2004, @Guest2004, @Andreassen2011 and @LazarovSigmund2011, @GuoZhangZhong2014, @NoratoBellTortorelli2015, @SivapuramPicelli2018.](figures/history/history_timeline.png){#fig-history-timeline fig-alt="A horizontal timeline from 1904 to 2018 with fourteen labelled milestones, alternating above and below the line and coloured by method family: truss layout, density methods, level sets, explicit geometry, heuristic or discrete methods, and optimizers."}
 
 ## Roots: truss layout, sizing, and shape optimization
 
@@ -268,7 +268,7 @@ reproduces the 2D and 3D MMC codes).
 Not every method relaxes to continuous densities. **Evolutionary structural
 optimization (ESO)** and its bidirectional successor **BESO** remove low
 sensitivity elements and add elements by ranking sensitivities under a volume
-target [@XieSteven1997; @HuangXie2010]. They are intuitive and produce nearly
+target [@XieSteven1993; @XieSteven1997; @HuangXie2010]. They are intuitive and produce nearly
 binary designs, but their heuristic update has been criticized for lacking
 the optimality guarantees of gradient-based methods [@ZhouRozvany2001]. In
 TopOpt.jl, BESO and the stochastic GESO variant are implemented in

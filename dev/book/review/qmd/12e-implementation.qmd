@@ -11,7 +11,7 @@ look up the section for the path you chose.
 
 ## Which level-set path should I use?
 
-![Choosing a level-set path in TopOpt.jl.](figures/12e-implementation/levelset_decision.png){#fig-levelset-decision}
+![Choosing a level-set path in TopOpt.jl.](figures/12e-implementation/levelset_decision.png){#fig-levelset-decision width="65%"}
 
 In short: choose the nodal map when you want TopOpt's usual optimizer
 workflow (constraints, MMA or Ipopt, any differentiable objective) and accept

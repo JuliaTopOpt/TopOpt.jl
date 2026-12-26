@@ -874,7 +874,7 @@ $4\pi/(1-\nu)\approx17.95$ (equal principal stresses) and
 $8\pi/(1+\nu)\approx19.33$ (pure shear). Both indicators therefore rank
 candidate hole locations in nearly the same order (@fig-topological-indicator).
 
-![Topological derivative and strain energy density on a fully solid $40\times20$ cantilever (computed with a bilinear plane-stress FE model, element-centre stresses, log colour scale normalized to each field's maximum). Both are smallest in the unloaded corners at the free end, where the circles mark the 40 lowest cells, and low along the neutral axis; those are the places where a new hole raises the compliance least. Over this beam $D_T/w$ ranges only from 18.53 to 19.33.](figures/12b-boundary-evolution/topological_indicator.png){#fig-topological-indicator}
+![Topological derivative and strain energy density on a fully solid $40\times20$ cantilever (computed with TopOpt.jl: a plane-stress `PointLoadCantilever` and the element-average stresses of `StressTensorFun`; log colour scale normalized to each field's maximum). Both are smallest in the unloaded corners at the free end, where the circles mark the 40 lowest cells, and low along the neutral axis; those are the places where a new hole raises the compliance least. Over this beam $D_T/w$ ranges only from 18.53 to 19.33.](figures/12b-boundary-evolution/topological_indicator.png){#fig-topological-indicator}
 
 @fig-hole-nucleation-flow summarizes the decision logic of one nucleation step,
 and the numbered list below gives the details.

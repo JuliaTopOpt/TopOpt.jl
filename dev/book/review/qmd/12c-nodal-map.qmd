@@ -358,7 +358,7 @@ which gives $\delta J = \int_\Gamma \frac{g_\alpha(x)}{|\nabla\phi(x)|}\,\delta\
 @fig-coarea-strip checks the strip picture numerically on a field that is not
 a signed distance.
 
-![The coarea formula as area = length × thickness (computed). For $\phi=1-x^2/1.6^2-y^2/0.9^2$ the strip $\{0<\phi<dt\}$ is thick where $\phi$ is flat ($|\nabla\phi|=1.25$ at the end of the long axis) and thin where it is steep ($|\nabla\phi|=2.22$ at the end of the short axis). With $dt=0.01$ the strip area divided by $dt$ is 4.516, against $\int_\Gamma ds/|\nabla\phi|=4.524$; the perimeter itself is 8.009. The delta function weights the boundary by $1/|\nabla\phi|$, which is 1 only for a signed distance.](figures/12c-nodal-map/coarea_strip.png){#fig-coarea-strip}
+![The coarea formula as area = length × thickness (computed). For $\phi=1-x^2/1.6^2-y^2/0.9^2$ the strip $\{0<\phi<dt\}$ is thick where $\phi$ is flat ($|\nabla\phi|=1.25$ at the end of the long axis) and thin where it is steep ($|\nabla\phi|=2.22$ at the end of the short axis). With $dt=0.01$ the strip area divided by $dt$ is 4.524, the same as $\int_\Gamma ds/|\nabla\phi|=4.524$ (here the level sets are scaled copies of one ellipse, so the two agree for every $dt$); the perimeter itself is 8.009. The delta function weights the boundary by $1/|\nabla\phi|$, which is 1 only for a signed distance.](figures/12c-nodal-map/coarea_strip.png){#fig-coarea-strip}
 
 When $\phi$ is a signed distance, $|\nabla\phi|=1$. If the interface moves
 outward with normal speed $V_n$, a signed-distance field with positive values

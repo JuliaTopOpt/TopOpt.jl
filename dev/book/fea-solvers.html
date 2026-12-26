@@ -1090,7 +1090,7 @@ Figure&nbsp;3.11: Residual versus energy-norm error during unpreconditioned CG (
 <section id="choosing-a-solver" class="level3" data-number="3.1.5">
 <h3 data-number="3.1.5" class="anchored" data-anchor-id="choosing-a-solver"><span class="header-section-number">3.1.5</span> Choosing a solver</h3>
 <p>The choice depends on problem size, conditioning, and the number of right-hand sides. A rule of thumb:</p>
-<p><img src="figures/fea-solvers/solver_flowchart.png" class="img-fluid" alt="Decision flowchart for choosing a linear solver: DirectSolver for 2D or small 3D, matrix-free CG when memory is short, direct with factor reuse for many load cases, otherwise assembled CG with incomplete Cholesky or AMG."></p>
+<p><img src="figures/fea-solvers/solver_flowchart.png" class="img-fluid" style="width:60.0%" alt="Decision flowchart for choosing a linear solver: DirectSolver for 2D or small 3D, matrix-free CG when memory is short, direct with factor reuse for many load cases, otherwise assembled CG with incomplete Cholesky or AMG."></p>
 <p>The details:</p>
 <div class="table-scroll">
 <table class="caption-top table">
@@ -1237,7 +1237,7 @@ Figure&nbsp;3.11: Residual versus energy-norm error during unpreconditioned CG (
 <img src="figures/fea-solvers/rounding_disconnects.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-rounding-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;3.12: A computed example of rounding breaking the load path. A low-penalty run (<span class="math inline">\(p=2\)</span>, <span class="math inline">\(V=0.15\)</span>, <span class="math inline">\(r_{\min}=3\)</span>) has 44% gray elements and compliance 467. Rounding at 0.5 keeps only the strongest members, and the loaded corner becomes an island (orange). With <code>hard=true</code> the void has zero stiffness, so <code>K</code> is singular: the solver warns that the matrix is not positive definite and the compliance is <code>NaN</code>. With a soft floor the solve succeeds, but the compliance (8,090 for <span class="math inline">\(x_{\min}=10^{-3}\)</span>, <span class="math inline">\(5.7\times10^{9}\)</span> for <span class="math inline">\(10^{-9}\)</span>) only measures the floor. The design is computed with TopOpt.jl and the 88-line OC update; the rounded solves use the NumPy reference model, which has the same element and the same rounding rule.
+Figure&nbsp;3.12: A computed example of rounding breaking the load path. A low-penalty run (<span class="math inline">\(p=2\)</span>, <span class="math inline">\(V=0.15\)</span>, <span class="math inline">\(r_{\min}=3\)</span>) has 44% gray elements and compliance 467. Rounding at 0.5 keeps only the strongest members, and the loaded corner becomes an island (orange). With <code>hard=true</code> the void has zero stiffness, so <code>K</code> is singular: the solver warns that the matrix is not positive definite and the compliance is <code>NaN</code>. With a soft floor the solve succeeds, but the compliance (8,090 for <span class="math inline">\(x_{\min}=10^{-3}\)</span>, <span class="math inline">\(5.7\times10^{9}\)</span> for <span class="math inline">\(10^{-9}\)</span>) only measures the floor. The design is computed with TopOpt.jl and the 88-line OC update; the rounded designs are solved with stiffness matrices assembled by TopOpt.jl, and the <code>hard=true</code> failure is that of <code>simulate</code> itself.
 </figcaption>
 </figure>
 </div>

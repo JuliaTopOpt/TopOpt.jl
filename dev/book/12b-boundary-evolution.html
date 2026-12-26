@@ -1086,7 +1086,7 @@ D_T = \frac{\pi}{E}\bigl(4\,\sigma:\sigma-(\operatorname{tr}\sigma)^2\bigr)
 <img src="figures/12b-boundary-evolution/topological_indicator.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-topological-indicator-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;19.12: Topological derivative and strain energy density on a fully solid <span class="math inline">\(40\times20\)</span> cantilever (computed with a bilinear plane-stress FE model, element-centre stresses, log colour scale normalized to each field’s maximum). Both are smallest in the unloaded corners at the free end, where the circles mark the 40 lowest cells, and low along the neutral axis; those are the places where a new hole raises the compliance least. Over this beam <span class="math inline">\(D_T/w\)</span> ranges only from 18.53 to 19.33.
+Figure&nbsp;19.12: Topological derivative and strain energy density on a fully solid <span class="math inline">\(40\times20\)</span> cantilever (computed with TopOpt.jl: a plane-stress <code>PointLoadCantilever</code> and the element-average stresses of <code>StressTensorFun</code>; log colour scale normalized to each field’s maximum). Both are smallest in the unloaded corners at the free end, where the circles mark the 40 lowest cells, and low along the neutral axis; those are the places where a new hole raises the compliance least. Over this beam <span class="math inline">\(D_T/w\)</span> ranges only from 18.53 to 19.33.
 </figcaption>
 </figure>
 </div>

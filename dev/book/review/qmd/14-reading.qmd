@@ -726,7 +726,7 @@ the constraint value stays 25% too high for all 150 iterations; with the
 reachable bound $2\,c_{\text{solid}}$ the same run becomes feasible within a
 few iterations and stops after 48.
 
-![Computed optimization histories. Left: compliance and KKT residual of a TopOpt.jl MMA continuation run (dashed lines: penalty raised). Middle: compliance of the NumPy OC update with standard (green) and over-aggressive (orange) step settings. Right: constraint value $c/c_{\max}-1$ of a TopOpt.jl volume minimization with an unreachable (red) and a reachable (green) compliance bound. Takeaway: an upward jump at a scheduled event is normal, but a history that never settles or a constraint that never reaches zero means the result must not be reported.](figures/14-reading/history_diagnostics.png){#fig-optimization-history}
+![Computed optimization histories. Left: compliance and KKT residual of a TopOpt.jl MMA continuation run (dashed lines: penalty raised). Middle: compliance of the 88-line OC update (TopOpt.jl solves) with standard (green) and over-aggressive (orange) step settings. Right: constraint value $c/c_{\max}-1$ of a TopOpt.jl volume minimization with an unreachable (red) and a reachable (green) compliance bound. Takeaway: an upward jump at a scheduled event is normal, but a history that never settles or a constraint that never reaches zero means the result must not be reported.](figures/14-reading/history_diagnostics.png){#fig-optimization-history}
 
 @fig-real-history shows the history of the reference cantilever of this
 chapter, with an optimality-criteria update. The
