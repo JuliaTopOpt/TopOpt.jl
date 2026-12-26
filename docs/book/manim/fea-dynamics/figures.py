@@ -269,3 +269,62 @@ class NLDynamics(Scene):
         t3[1].set_color(BLUE)
         t3[2].set_color(ORANGE)
         self.add(head, *P, a1, g1, t1, a2, g2, t2, a3, g3, t3)
+
+
+class SnapThrough(Scene):
+    """Animation: the two-bar truss under a suddenly applied load just below and just above λ_dyn."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        tr = load("nonlinear.json")["truss"]
+        h, a = tr["h"], 1.0
+        head = header("A sudden load snaps the arch through below its static limit",
+                      TL(rf"Two-bar truss, apex mass $m=1$; static limit $\lambda_{{\lim}}={tr['lambda_lim']:.3f}$, dynamic threshold $\lambda_{{\mathrm{{dyn}}}}={tr['lambda_dyn']:.3f}$", 20, MUTED))
+        runs = [("below", BLUE, -3.55, r"$\lambda=0.95\,\lambda_{\mathrm{dyn}}$: bounces back"),
+                ("above", ORANGE, 3.55, r"$\lambda=1.05\,\lambda_{\mathrm{dyn}}$: snaps through")]
+        s = 2.4
+        t = ValueTracker(0.0)
+        self.add(head)
+        for key, col, cx, label in runs:
+            r = tr["runs"][key]
+            ts, vs = np.array(r["t"]), np.array(r["v"])
+            panel = rounded_panel([cx, -0.55], 6.8, 5.6)
+            base = np.array([cx, 0.1, 0])
+
+            def P(x, y, base=base):
+                return base + s * np.array([x, y, 0])
+
+            supports = VGroup(*[Triangle(color=INK, fill_color=GRID, fill_opacity=1, stroke_width=2).scale(0.16)
+                                .move_to(P(x, 0) + np.array([0, -0.15, 0])) for x in (-a, a)])
+            ghost = VGroup(DashedLine(P(-a, 0), P(0, h), color=GRID, stroke_width=2),
+                           DashedLine(P(a, 0), P(0, h), color=GRID, stroke_width=2))
+            flat = DashedLine(P(-a - 0.1, 0), P(a + 0.1, 0), color=GRID, stroke_width=1.2, dash_length=0.06)
+
+            def bars(ts=ts, vs=vs, P=P, col=col):
+                v = float(np.interp(t.get_value(), ts, vs))
+                apex = P(0, h - v)
+                g = VGroup(Line(P(-a, 0), apex, color=col, stroke_width=7), Line(P(a, 0), apex, color=col, stroke_width=7),
+                           Dot(apex, radius=0.12, color=INK))
+                g.add(Arrow(apex + np.array([0, 0.75, 0]), apex + np.array([0, 0.12, 0]), buff=0, color=ROSE,
+                            stroke_width=5, max_tip_length_to_length_ratio=0.3))
+                return g
+
+            # trace of v(t)
+            c2p, ax = make_plot_axes((cx - 2.8, -3.05), 5.6, 1.3, (0, ts[-1]), (0, 3 * h), [0, 20, 40], [0, h, 2 * h, 3 * h],
+                                     ytick_labels=["0", "h", "2h", "3h"], tick_font=12, x_label=None, y_label=None)
+
+            def trace(ts=ts, vs=vs, c2p=c2p, col=col):
+                m = ts <= t.get_value() + 1e-9
+                pts = [c2p(a_, b_) for a_, b_ in zip(ts[m], vs[m])]
+                if len(pts) < 2:
+                    pts = [c2p(0, 0), c2p(0, 0)]
+                return VMobject(color=col, stroke_width=3).set_points_as_corners(pts)
+
+            hline = DashedLine(c2p(0, h), c2p(ts[-1], h), color=GRID, stroke_width=1.2, dash_length=0.06)
+            lab = TL(label, 18, col).move_to([cx, 1.75, 0])
+            vl = TL(r"apex deflection $v(t)$; dashed: $v=h$, the flat position", 13, MUTED).move_to([cx, -1.48, 0])
+            self.add(panel, supports, ghost, flat, ax, hline, lab, vl, always_redraw(bars), always_redraw(trace))
+        tend = min(tr["runs"]["below"]["t"][-1], tr["runs"]["above"]["t"][-1])
+        self.wait(0.6)
+        self.play(t.animate.set_value(tend), run_time=12, rate_func=linear)
+        self.wait(1.5, frozen_frame=False)

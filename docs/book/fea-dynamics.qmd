@@ -281,7 +281,7 @@ used in that setting [@Belytschko2014Nonlinear].
 @fig-nl-dynamics shows two consequences. A large-deflection cantilever under
 a suddenly applied tip load oscillates about its nonlinear equilibrium, not
 about the linear one. And a shallow two-bar truss snaps through under a
-suddenly applied load of 77% of its static limit load. The energy argument
+suddenly applied load of 77% of its static limit load (@fig-snap-through). The energy argument
 explains the number: starting from rest, the apex reaches the deflection
 where the work of the constant load, $\lambda f\,v$, equals the strain energy
 $U(v)$ stored so far. Snap-through happens once that work exceeds the energy
@@ -294,6 +294,12 @@ and the time-stepping simulation finds $0.7030$ as well.
 ![](figures/fea-dynamics/nl_dynamics.png){fig-alt="Left: tip deflection of a cantilever under a suddenly applied load, nonlinear and linear, oscillating about their static values. Middle: the static load path of the two-bar truss with its limit point, the dynamic threshold load, and the equal-area construction. Right: apex deflection against time just below and just above the dynamic threshold: below it oscillates near the top, above it snaps through to the inverted side."}
 
 **Nonlinear time stepping with Newton iterations inside each step**, using the internal force and tangent of TopOpt.jl's `NonlinearFEASolver` (average acceleration). Left: the $10\times2$ cantilever of @fig-nl-cantilever (St. Venant–Kirchhoff, consistent mass) under a suddenly applied tip load of half the largest static load of that figure, 60 steps per period, 4.1 Newton iterations per step on average. The linear model swings to $6.08$, twice its static deflection $3.06$. The nonlinear model swings to $5.24$ about its static deflection $2.83$, stiffened by the rotation of the beam. Middle: the two-bar truss of @fig-nl-truss-path with a unit point mass at the apex. A static load must reach the limit point $\lambda_{\lim}=0.913$ to snap the truss. A suddenly applied load snaps it at $\lambda_{\mathrm{dyn}}=0.703$, where the rectangle under $\lambda_{\mathrm{dyn}}$ (the work of the load) equals the area under the static path (the strain energy) up to $v^*=0.20$. Right: at $0.95\,\lambda_{\mathrm{dyn}}$ the apex deflection never exceeds $0.15$, half the apex height $h=0.3$; at $1.05\,\lambda_{\mathrm{dyn}}$ it passes through the flat position to the inverted side ($v=2.7h$) and, with no damping to remove the energy, swings back over the barrier. The takeaway: a structure designed against static buckling can fail dynamically below its static limit load.
+:::
+
+::: {#fig-snap-through}
+{{< video figures/fea-dynamics/snap_through.mp4 >}}
+
+**Dynamic snap-through (animation, computed with TopOpt.jl's nonlinear truss residual).** The same suddenly applied load at 95% (left) and 105% (right) of the dynamic threshold $\lambda_{\mathrm{dyn}}=0.703$, both well below the static limit $0.913$. On the left the apex dips to half the arch height and returns. On the right it passes the flat position, swings to the inverted side and, with no damping, back again. The traces below are the apex deflections $v(t)$ of @fig-nl-dynamics.
 :::
 
 ## Time-dependent topology optimization
