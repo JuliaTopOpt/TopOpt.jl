@@ -378,7 +378,7 @@ window.Quarto = {
 <span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"deterministic design: compliance = "</span>, <span class="fu">round</span>(c_det; digits<span class="op">=</span><span class="fl">2</span>),</span>
 <span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">", volume fraction = "</span>, <span class="fu">round</span>(<span class="fu">volfrac</span>(y_det); digits<span class="op">=</span><span class="fl">3</span>), <span class="st">", "</span>, <span class="fu">round</span>(t; digits<span class="op">=</span><span class="fl">1</span>), <span class="st">" s"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>deterministic design: compliance = 236.35, volume fraction = 0.4, 43.3 s</code></pre>
+<pre><code>deterministic design: compliance = 236.36, volume fraction = 0.4, 69.0 s</code></pre>
 </div>
 </div>
 <div id="cell-fig-rbto-det-overview" class="cell" data-execution_count="1">
@@ -435,9 +435,9 @@ deterministic design: FORM beta = 1.828  (target beta_t = 3)</code></pre>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>        <span class="fu">round</span>(<span class="fu">compliance</span>(y_det, [<span class="fl">0.0</span>, u2]) <span class="op">*</span> <span class="fu">exp</span>(sigma[<span class="fl">2</span>] <span class="op">*</span> u2); sigdigits<span class="op">=</span><span class="fl">8</span>))</span>
 <span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>u₂ = -3.0:  C(y, u)·exp(σu₂) = 236.35114
-u₂ =  0.0:  C(y, u)·exp(σu₂) = 236.3523
-u₂ =  3.0:  C(y, u)·exp(σu₂) = 236.35317</code></pre>
+<pre><code>u₂ = -3.0:  C(y, u)·exp(σu₂) = 236.35514
+u₂ =  0.0:  C(y, u)·exp(σu₂) = 236.3563
+u₂ =  3.0:  C(y, u)·exp(σu₂) = 236.35716</code></pre>
 </div>
 </div>
 <p>Failure, <span class="math inline">\(C &gt; C_{\rm lim}\)</span>, is therefore the event <span class="math inline">\(u_2 &lt; -\ln(C_{\rm lim}/C_0)/\sigma\)</span>. This is a half-space in standard-normal space, so <span class="math display">\[\beta = \frac{\ln\left(C_{\rm lim}/C_0(y)\right)}{\sigma}, \qquad
@@ -491,10 +491,10 @@ P_f = \Phi(-\beta)\]</span> exactly. FORM linearizes a limit state whose failure
 <div class="cell-output cell-output-stdout">
 <pre><code>V = 0.5: FORM beta = 5.433
 V = 0.45: FORM beta = 3.775
-V = 0.425: FORM beta = 2.853
-V = 0.4375: FORM beta = 3.329
+V = 0.425: FORM beta = 2.852
+V = 0.4375: FORM beta = 3.33
 V = 0.4312: FORM beta = 3.098
-RBTO design: V* = 0.4312, FORM beta = 3.098, closed-form beta = 3.098  (115.2 s)</code></pre>
+RBTO design: V* = 0.4312, FORM beta = 3.098, closed-form beta = 3.098  (186.0 s)</code></pre>
 </div>
 </div>
 <div id="22" class="cell" data-execution_count="1">
@@ -523,8 +523,8 @@ RBTO design: V* = 0.4312, FORM beta = 3.098, closed-form beta = 3.098  (115.2 s)
 <span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">" ± "</span>, <span class="fu">round</span>(se_mc; sigdigits<span class="op">=</span><span class="fl">2</span>), <span class="st">"  ("</span>, fails, <span class="st">" failures)"</span>)</span>
 <span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"FORM: P_f = Φ(-β) = "</span>, <span class="fu">round</span>(<span class="fu">cdf</span>(<span class="fu">Normal</span>(), <span class="op">-</span>β_star); sigdigits<span class="op">=</span><span class="fl">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>crude MC (n = 10000, 15.7 s): P_f = 0.0007 ± 0.00026  (7 failures)
-FORM: P_f = Φ(-β) = 0.000975</code></pre>
+<pre><code>crude MC (n = 10000, 26.3 s): P_f = 0.0007 ± 0.00026  (7 failures)
+FORM: P_f = Φ(-β) = 0.000974</code></pre>
 </div>
 </div>
 <p>This costs as many FE solves as the whole optimization, and for a larger model or a smaller target <span class="math inline">\(P_f\)</span> it is out of reach. The standard remedy is <strong>importance sampling</strong> around the MPP. Draw samples from a normal distribution centred at <span class="math inline">\(u^*\)</span>, where failures are common, and reweight each one by the density ratio <span class="math inline">\(\varphi(u)/\varphi(u-u^*)\)</span>. Here <span class="math inline">\(u^* = (0, -\beta)\)</span>:</p>
@@ -540,7 +540,7 @@ FORM: P_f = Φ(-β) = 0.000975</code></pre>
 <span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>pf_is, se_is <span class="op">=</span> <span class="fu">mean</span>(w), <span class="fu">std</span>(w) <span class="op">/</span> <span class="fu">sqrt</span>(n_is)</span>
 <span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"importance sampling (n = </span><span class="sc">$</span>n_is<span class="st">): P_f = "</span>, <span class="fu">round</span>(pf_is; sigdigits<span class="op">=</span><span class="fl">3</span>), <span class="st">" ± "</span>, <span class="fu">round</span>(se_is; sigdigits<span class="op">=</span><span class="fl">2</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>importance sampling (n = 1000): P_f = 0.000958 ± 5.6e-5</code></pre>
+<pre><code>importance sampling (n = 1000): P_f = 0.000957 ± 5.6e-5</code></pre>
 </div>
 </div>
 <p>With a tenth of the samples, importance sampling gives a much smaller standard error than crude MC, and both agree with FORM within their errors. In general, FORM and sampling disagree when the failure boundary is curved near the MPP. Sampling, not FORM, is then the reference.</p>
@@ -567,8 +567,8 @@ FORM: P_f = Φ(-β) = 0.000975</code></pre>
 <span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>fθ <span class="op">=</span> <span class="fu">sin</span>(σθ <span class="op">*</span> us[<span class="fl">1</span>]) <span class="op">.*</span> ex <span class="op">.-</span> <span class="fu">cos</span>(σθ <span class="op">*</span> us[<span class="fl">1</span>]) <span class="op">.*</span> ey</span>
 <span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"check at u = </span><span class="sc">$</span>us<span class="st">: full FE solve "</span>, <span class="fu">round</span>(<span class="fu">dot</span>(fθ, solver.globalinfo.K <span class="op">\</span> fθ); sigdigits<span class="op">=</span><span class="fl">6</span>), <span class="st">", closed form "</span>, <span class="fu">round</span>(<span class="fu">C2</span>(us); sigdigits<span class="op">=</span><span class="fl">6</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>tip compliances: vertical 208.2, horizontal 18.82, coupling -0.148
-check at u = [0.8, -1.5]: full FE solve 225.128, closed form 225.128</code></pre>
+<pre><code>tip compliances: vertical 208.2, horizontal 18.82, coupling 0.153
+check at u = [0.8, -1.5]: full FE solve 224.942, closed form 224.943</code></pre>
 </div>
 </div>
 <p>A horizontal tip load mostly stretches the cantilever, so its compliance is far smaller than that of a vertical load. Tilting the load therefore <em>lowers</em> the compliance, and the failure boundary in (u₁, u₂) is curved: a sample fails when u₂ &lt; ln(c_θ(σ_θ u₁)/C_lim)/σ, and that bound falls as |u₁| grows. FORM replaces the boundary by its tangent at the most probable point. Below, the MPP is found by a 1D search along the boundary, FORM is run through <code>RandomFunction</code> as before, and the reference P_f comes from 2·10⁶ Monte Carlo samples of the closed form.</p>
@@ -593,8 +593,8 @@ check at u = [0.8, -1.5]: full FE solve 225.128, closed form 225.128</code></pre
 <span id="cb25-18"><a href="#cb25-18" aria-hidden="true" tabindex="-1"></a>    <span class="st">"  (generalized beta = "</span>, <span class="fu">round</span>(<span class="fu">-quantile</span>(<span class="fu">Normal</span>(), pf2); digits<span class="op">=</span><span class="fl">3</span>), <span class="st">")"</span>)</span>
 <span id="cb25-19"><a href="#cb25-19" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"modulus only (previous sections): FORM beta = "</span>, <span class="fu">round</span>(β_star; digits<span class="op">=</span><span class="fl">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>MPP u* = [0.002, -3.098], |u*| = 3.098, FORM beta = 3.098
-FORM: P_f = Φ(-β) = 0.000975
+<pre><code>MPP u* = [-0.002, -3.098], |u*| = 3.098, FORM beta = 3.098
+FORM: P_f = Φ(-β) = 0.000974
 Monte Carlo (n = 2e6): P_f = 0.00035 ± 1.3e-5  (generalized beta = 3.39)
 modulus only (previous sections): FORM beta = 3.098</code></pre>
 </div>

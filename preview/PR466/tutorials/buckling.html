@@ -483,8 +483,8 @@ This program contains Ipopt, a library for large-scale nonlinear optimization.
 ******************************************************************************
 
 Buckling-constrained result:
-  obj = 0.0059870498503334455
-  vol = 0.500000003697991</code></pre>
+  obj = 0.0059870498519524
+  vol = 0.5000000036984565</code></pre>
 </div>
 </div>
 <p>The <code>SDPBarrierAlg</code> replaces the PSD constraint by the barrier −μ log det(K + cKσ) added to the objective, solves the resulting smooth problem with IPOPT, then shrinks μ by <code>c_decr</code> (default 0.1) and repeats from the previous solution, for <code>n_iter</code> (default 20) rounds. With <code>keep_all=true</code> every round is stored in <code>r2.results</code>:</p>
@@ -541,7 +541,7 @@ Figure&nbsp;3: The design after four of the barrier rounds (width ∝ area). As 
 <div class="cell-output cell-output-stdout">
 <pre><code>                      compliance  min eig(K+cKσ)  λ_cr
 compliance only       0.006015    -0.406          0.05651
-buckling constrained  0.005987    7.4e-11         1.0</code></pre>
+buckling constrained  0.005987    3.93e-6         1.0</code></pre>
 </div>
 </div>
 <p>The buckling-constrained design has λ_cr ≥ c, paid for with a higher compliance. If its λ_cr is close to c, the constraint is active at the optimum; if the compliance-only design already had λ_cr ≥ c, the constraint would not bind and both designs would coincide — so check the λ_cr of the baseline before concluding that a buckling constraint “changed” a design. The book discusses how the choice of c matters (<a href="../book/08-buckling.html">Buckling Constraints</a>).</p>

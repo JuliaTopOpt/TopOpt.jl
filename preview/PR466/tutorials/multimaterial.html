@@ -394,8 +394,8 @@ Figure&nbsp;1: Top: the cantilever (left edge clamped, unit downward load at the
 <span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Mass constraint satisfied (≤ 1e-3): </span><span class="sc">$</span>(<span class="fu">constr</span>(y) <span class="op">&lt;=</span> <span class="fl">1e-3</span>)<span class="st">"</span>)</span>
 <span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"Filtered material fractions sum to 1: </span><span class="sc">$</span>(<span class="fu">all</span>(x <span class="op">-&gt;</span> <span class="fu">isapprox</span>(x, <span class="fl">1</span>), <span class="fu">sum</span>(frac_phys; dims<span class="op">=</span><span class="fl">2</span>)))<span class="st">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Constraint value: 3.076582023253671e-6
-Non-void fraction: 0.9197080515735853
+<pre><code>Constraint value: 3.0765820047129466e-6
+Non-void fraction: 0.919708051571323
 Mass constraint satisfied (≤ 1e-3): true
 Filtered material fractions sum to 1: true</code></pre>
 </div>

@@ -82,7 +82,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-864fc832d49ff735d3040b1a11ae5ad2.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-bc179b47d1fdd70c26a22a9a6b2101e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -341,8 +341,8 @@ Figure&nbsp;1: The cantilever on an 80 × 50 mesh: the left edge is clamped and 
 <span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"final compliance "</span>, <span class="fu">round</span>(<span class="fu">obj</span>(r.minimizer); digits<span class="op">=</span><span class="fl">2</span>), <span class="st">", volume "</span>, <span class="fu">round</span>(<span class="fu">vol</span>(r.minimizer); digits<span class="op">=</span><span class="fl">4</span>), <span class="st">", constraint violation "</span>, r.error)</span>
 <span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_history</span>([<span class="st">"compliance"</span> <span class="op">=&gt;</span> <span class="fu">obj</span>.(xs), <span class="st">"volume fraction"</span> <span class="op">=&gt;</span> <span class="fu">vol</span>.(xs)])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>iterations: 150, wall time 58.2 s (0.39 s per iteration)
-per iteration: analysis + gradient 0.012 s, integer subproblem and the rest ≈ 0.376 s (97.0 %)
+<pre><code>iterations: 150, wall time 87.8 s (0.59 s per iteration)
+per iteration: analysis + gradient 0.014 s, integer subproblem and the rest ≈ 0.571 s (98.0 %)
 final compliance 34.3, volume 0.5, constraint violation 0.0</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
@@ -419,8 +419,8 @@ Figure&nbsp;3: The final TOBS design. The analysis uses this binary design direc
 <div class="ansi-escaped-output">
 <pre><span class="ansi-yellow-fg ansi-bold">┌ </span><span class="ansi-yellow-fg ansi-bold">Warning: </span>TOBS reached maxiter without a fixed point; the design may not be converged.
 <span class="ansi-yellow-fg ansi-bold">└ </span><span class="ansi-bright-black-fg">@ NonconvexTOBS ~/.julia/packages/NonconvexTOBS/0ePY4/src/NonconvexTOBS.jl:702</span>
-ε₁ = 0.05: 150 iterations, 46.8 s, compliance 34.13
-ε₁ = 0.01: 150 iterations, 58.2 s, compliance 34.3
+ε₁ = 0.05: 150 iterations, 65.7 s, compliance 34.13
+ε₁ = 0.01: 150 iterations, 87.8 s, compliance 34.3
 </pre>
 </div>
 </div>
@@ -448,8 +448,8 @@ Figure&nbsp;3: The final TOBS design. The analysis uses this binary design direc
 <span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">", gray(x) "</span>, <span class="fu">round</span>(<span class="fu">grayness</span>(r_simp.minimizer).gray; digits<span class="op">=</span><span class="fl">3</span>))</span>
 <span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"TOBS:       "</span>, <span class="fu">length</span>(xs) <span class="op">-</span> <span class="fl">1</span>, <span class="st">" iterations, "</span>, <span class="fu">round</span>(t; digits<span class="op">=</span><span class="fl">1</span>), <span class="st">" s, compliance "</span>, <span class="fu">round</span>(<span class="fu">obj</span>(r.minimizer); digits<span class="op">=</span><span class="fl">2</span>), <span class="st">", gray(x) 0"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>SIMP (MMA): 37 evaluations, 9.6 s, compliance 39.93, gray(x) 0.011
-TOBS:       150 iterations, 58.2 s, compliance 34.3, gray(x) 0</code></pre>
+<pre><code>SIMP (MMA): 37 evaluations, 15.1 s, compliance 39.93, gray(x) 0.011
+TOBS:       150 iterations, 87.8 s, compliance 34.3, gray(x) 0</code></pre>
 </div>
 </div>
 <p>Compare the printed values with care: SIMP’s compliance belongs to its filtered density field, which keeps some gray at the boundaries, while TOBS’s compliance belongs to an exactly binary design. SIMP gets there in fewer iterations and less time on this mesh. The cost per iteration of TOBS is one analysis plus one integer program over all N = 4,000 binary variables; the split printed after the TOBS run shows how much of each iteration the integer program takes on this mesh. Whether TOBS is faster overall depends on the problem and on the MILP time limit (<code>timeLimit</code>, 1 s per subproblem by default, 10 s here). This small problem does not show how TOBS scales: the integer program grows with the number of elements, so report the per-iteration split and the SIMP wall time whenever you compare the two on a larger mesh.</p>

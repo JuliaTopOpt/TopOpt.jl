@@ -382,11 +382,11 @@ Figure&nbsp;2: Start design: the element densities produced by the three capsule
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">check_gradient</span>(x <span class="op">-&gt;</span> <span class="fu">comp</span>(<span class="fu">rep</span>(x)), x0; indices<span class="op">=</span>[<span class="fl">1</span>, <span class="fl">4</span>, <span class="fl">5</span>, <span class="fl">9</span>, <span class="fl">15</span>]);</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code> entry     adjoint/AD        finite diff.      rel. error
-     1    1.36931626e+01    1.36931729e+01    7.51e-07
-     4   -2.30309644e+01   -2.30297968e+01    5.07e-05
-     5   -9.65882765e+01   -9.65864490e+01    1.89e-05
-     9    7.45714464e+01    7.45677365e+01    4.98e-05
-    15   -7.30518895e+01   -7.30518264e+01    8.63e-07
+     1    1.36931626e+01    1.36931730e+01    7.60e-07
+     4   -2.30309644e+01   -2.30297967e+01    5.07e-05
+     5   -9.65882765e+01   -9.65864487e+01    1.89e-05
+     9    7.45714464e+01    7.45677367e+01    4.97e-05
+    15   -7.30518895e+01   -7.30518264e+01    8.64e-07
 largest relative error: 5.07e-05</code></pre>
 </div>
 </div>
@@ -411,13 +411,13 @@ largest relative error: 5.07e-05</code></pre>
 <div class="cell-output cell-output-stdout">
 <pre><code>iterations recorded: 102
 objective/gradient evaluations (fcalls): 101
-wall time: 17.1 s
+wall time: 12.4 s
 convergence state:
-  Δx                    0.0010311087558481091
-  Δf                    2.2904119006739165e-5
-  relΔf                 2.2461853030904232e-7
-  kkt_residual          0.007906285229509535
-  ipopt_residual        0.007906285229509535
+  Δx                    0.001031159619360622
+  Δf                    2.2906183119175694e-5
+  relΔf                 2.2463877289600868e-7
+  kkt_residual          0.007906615843553677
+  ipopt_residual        0.007906615843553677
   infeas                0.0
   x_converged           false
   fabs_converged        true
@@ -496,7 +496,7 @@ Figure&nbsp;4: Final capsule design with the capsule boundaries (left), and the 
 <span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="pp">@printf</span>(<span class="st">"density design (800 variables): compliance %.2f, volume %.3f, gray %.0f%%, %d iterations, %.1f s</span><span class="sc">\n</span><span class="st">"</span>, <span class="fu">comp</span>(<span class="fu">PseudoDensities</span>(ρ_density)), <span class="fu">vol</span>(<span class="fu">PseudoDensities</span>(ρ_density)), <span class="fl">100</span> <span class="op">*</span> <span class="fu">grayness</span>(ρ_density).gray, dres.iter, t_density)</span>
 <span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a><span class="pp">@printf</span>(<span class="st">"capsule design (15 variables):  compliance %.2f, volume %.3f, gray %.0f%%</span><span class="sc">\n</span><span class="st">"</span>, <span class="fu">comp</span>(ρ_opt), <span class="fu">vol</span>(ρ_opt), <span class="fl">100</span> <span class="op">*</span> <span class="fu">grayness</span>(ρ_opt.x).gray)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>density design (800 variables): compliance 72.15, volume 0.350, gray 72%, 300 iterations, 7.2 s
+<pre><code>density design (800 variables): compliance 72.15, volume 0.350, gray 72%, 300 iterations, 5.3 s
 capsule design (15 variables):  compliance 101.97, volume 0.350, gray 17%</code></pre>
 </div>
 </div>
