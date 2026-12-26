@@ -236,24 +236,22 @@ def _pattern_cells(arr, center, spacing, cell):
     return g
 
 
+def _heat_runs():
+    """The SIMP runs of heat_runs.jl (TopOpt.jl), with every list as a NumPy array."""
+    import json
+
+    raw = json.loads((Path(__file__).resolve().parent / "julia_out" / "heat_runs.json").read_text())
+    return {name: {k: (np.array(v, dtype=float) if isinstance(v, list) else v) for k, v in run.items()}
+            for name, run in raw.items()}
+
+
 class HeatBenchmarks(Scene):
     """Computed designs and temperature fields for the two tutorial benchmarks."""
 
     def construct(self):
-        import os
-        import tempfile
-
-        from heat88 import run, sink_bc, tree_bc
-
+        runs = _heat_runs()
+        d = {f"{k}_{n}": runs[n][k] for n in ("tree", "sink") for k in ("x", "T", "c", "gray")}
         self.camera.background_color = BG
-        cache = Path(os.environ.get("TOPO_OPT_CACHE", tempfile.gettempdir())) / "topopt-book-09-heat-benchmarks.npz"
-        if cache.exists():
-            d = dict(np.load(cache))
-        else:
-            rt = run(80, 40, 0.3, tree_bc)
-            rs = run(60, 30, 0.5, sink_bc)
-            d = {f"{k}_{n}": v for n, r in (("tree", rt), ("sink", rs)) for k, v in r.items()}
-            np.savez(cache, **d)
         self.add(header("Two heat-conduction benchmarks, computed",
                         "Density-filtered SIMP (r<sub>min</sub> = 2, k<sub>min</sub> = 10<sup>-3</sup>, p = 1 → 2 → 3) "
                         "with the tutorials' boundary conditions"))
@@ -447,27 +445,10 @@ def _img(a, cmap, w):
 
 
 def _plate_data():
-    import scipy.sparse as sp
-    import scipy.sparse.linalg as spla
-    from heat88 import KE, _enodes, run, tree_bc
-    nelx, nely = 40, 20
-    en = _enodes(nelx, nely)
-    n = (nelx + 1) * (nely + 1)
-    f, fixed, Td = tree_bc(nelx, nely)
-    iK = np.kron(en, np.ones((4, 1), int)).ravel()
-    jK = np.kron(en, np.ones((1, 4), int)).ravel()
-    K = sp.coo_matrix((np.tile(KE.ravel(), nelx * nely), (iK, jK)), shape=(n, n)).tocsc()
-    free = np.setdiff1d(np.arange(n), fixed)
-    T = np.zeros(n)
-    T[free] = spla.spsolve(K[free][:, free], f[free])
-    # element-centre flux q = -grad T (unit square elements; y up)
-    Te = T[en]                     # nodes: bottom-left, bottom-right, top-right, top-left
-    gx = 0.5 * ((Te[:, 1] + Te[:, 2]) - (Te[:, 0] + Te[:, 3]))
-    gy = 0.5 * ((Te[:, 2] + Te[:, 3]) - (Te[:, 0] + Te[:, 1]))
-    r1 = run(80, 40, 0.3, tree_bc, ps=(1.0,), iters=(200,))
-    r3 = run(80, 40, 0.3, tree_bc)
-    return dict(T=T.reshape(nelx + 1, nely + 1).T, qx=(-gx).reshape(nelx, nely).T, qy=(-gy).reshape(nelx, nely).T,
-                c_solid=float(f[free] @ T[free]), x1=r1["x"], c1=r1["c"], g1=r1["gray"], x3=r3["x"], c3=r3["c"], g3=r3["gray"])
+    runs = _heat_runs()
+    p, r1, r3 = runs["plate"], runs["tree_p1"], runs["tree"]
+    return dict(T=p["T"], qx=p["qx"], qy=p["qy"], c_solid=float(p["c"]),
+                x1=r1["x"], c1=r1["c"], g1=r1["gray"], x3=r3["x"], c3=r3["c"], g3=r3["gray"])
 
 
 class HeatPlatePenalty(Scene):
@@ -475,7 +456,7 @@ class HeatPlatePenalty(Scene):
 
     def construct(self):
         self.camera.background_color = BG
-        d = _cached("plate-penalty", _plate_data)
+        d = _plate_data()
         self.add(header("Heat flux in a solid plate, and what the penalty does",
                         "unit flux on the top edge, T = 0 on the bottom edge, insulated sides (computed)"))
         # left: temperature + flux arrows
@@ -559,12 +540,7 @@ class VolumeToPointTree(Scene):
     def construct(self):
         self.camera.background_color = BG
 
-        def make():
-            from heat88 import run, vtp_bc
-            r = run(60, 60, 0.3, vtp_bc, rmin=1.5, snap_every=5)
-            return dict(snaps=np.array(r["snaps"]), x=r["x"], T=r["T"], hist=r["hist"], c=r["c"], gray=r["gray"])
-
-        d = _cached("vtp", make)
+        d = _heat_runs()["vtp"]
         snaps, hist = d["snaps"], d["hist"]
         self.add(header("The volume-to-point conduction tree",
                         "60 × 60, uniform heat generation, 6-element sink (T = 0) on the left edge, volume 0.3 (computed)"))
@@ -577,11 +553,12 @@ class VolumeToPointTree(Scene):
         img = _img(snaps[0], density_color, w).move_to(pos)
         self.add(img)
         lo, hi = np.log10(hist[:, 1].min()), np.log10(hist[:, 1].max())
-        yt = [round(v, 1) for v in np.arange(np.ceil(lo * 2) / 2, hi + 0.1, 0.5)]
+        step = 0.5 if hi - lo > 1.0 else 0.1
+        yt = [round(v, 1) for v in np.arange(np.ceil(lo / step) * step, hi + 1e-9, step)]
         c2p, axes = make_plot_axes(origin=(1.2, -2.4), width=4.4, height=3.6, xlim=(0, len(hist)), ylim=(np.log10(hist[:, 1].min()) - 0.1, np.log10(hist[:, 1].max()) + 0.1),
                                    xticks=[0, 40, 80, 120, 160, 200], yticks=yt, x_label="iteration",
                                    y_label="log<sub>10</sub> J<sub>T</sub>", tick_font=12, label_font=15,
-                                   x_label_buff=0.4, y_label_buff=0.35)
+                                   x_label_buff=0.4, y_label_buff=0.62)
         self.add(axes)
         for k0, k1 in [(40, 40), (80, 80)]:
             self.add(dashed_segment(c2p, k0, np.log10(hist[:, 1].min()) - 0.1, k1, np.log10(hist[:, 1].max()) + 0.1, color=MUTED))
