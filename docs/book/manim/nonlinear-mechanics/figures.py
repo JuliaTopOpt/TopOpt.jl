@@ -351,7 +351,7 @@ class NLConfigurations(Scene):
         self.camera.background_color = BG
         head = header(
             "Two configurations: where the body was, and where it is",
-            "The deformation gradient F maps a small fibre dX of the reference body to dx = F dX",
+            r"The deformation gradient $F$ maps a small fibre $dX$ of the reference body to $dx = F\,dX$",
         )
         th = np.deg2rad(32)
         Rm = np.array([[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]])
@@ -385,8 +385,8 @@ class NLConfigurations(Scene):
                       stroke_width=5, max_tip_length_to_length_ratio=0.3)
         l_ref = M("Ω<sub>0</sub>: reference, coordinates X", 18, MUTED).move_to([-5.0, -2.6, 0])
         l_def = M("Ω: deformed, x = X + u(X)", 18, BLUE).move_to([-1.75, 1.75, 0])
-        t_dX = M("dX", 18, ORANGE).next_to(a_ref, DOWN, buff=0.06)
-        t_dx = M("dx = F dX", 18, ORANGE).move_to([-0.95, -1.15, 0])
+        t_dX = M(r"$dX$", 18, ORANGE).next_to(a_ref, DOWN, buff=0.06)
+        t_dx = M(r"$dx = F\,dX$", 18, ORANGE).move_to([-0.95, -1.15, 0])
         curve = CurvedArrow(mapped([n * s, n * s], np.eye(2), X0) + np.array([0.1, 0.2, 0]),
                             mapped([0, n * s], Fm, x0) + np.array([-0.15, 0.1, 0]),
                             angle=-PI / 3, color=AXIS, stroke_width=3)
@@ -394,7 +394,7 @@ class NLConfigurations(Scene):
 
         # right panel: polar decomposition F = R U
         right = rounded_panel([3.55, -0.55], 6.7, 5.7)
-        rt = T("F = R U: stretch, then rotate", 22, INK, BOLD).move_to([3.55, 1.85, 0])
+        rt = M(r"$F = RU$: stretch, then rotate", 22, INK, BOLD).move_to([3.55, 1.85, 0])
         c1, c2, c3 = np.array([1.25, -0.6]), np.array([3.6, -0.6]), np.array([5.95, -0.6])
         q = 0.42
 
@@ -415,7 +415,7 @@ class NLConfigurations(Scene):
             M("F = ∂x/∂X = I + ∇<sub>X</sub>u", 19),
             M("C = F<sup>T</sup>F = U<sup>2</sup>   (R drops out)", 19),
             M("E = ½(C − I): Green–Lagrange strain", 19),
-            M("J = det F > 0: volume ratio", 19),
+            M(r"$J = \det F > 0$: volume ratio", 19),
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.12).move_to([3.55, 0.85, 0])
         eqs.shift(UP * 0.0)
         note = M("A strain measure must ignore R; ½(∇u + ∇u<sup>T</sup>) does not", 17, ROSE).move_to([3.55, -2.75, 0])

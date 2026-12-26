@@ -29,11 +29,11 @@ SYMBOLS = {
     "→": r"\to ", "←": r"\leftarrow ", "⇒": r"\Rightarrow ", "≈": r"\approx ", "∈": r"\in ", "∉": r"\notin ",
     "∪": r"\cup ", "∩": r"\cap ", "⊂": r"\subset ", "⊆": r"\subseteq ", "∅": r"\emptyset ", "…": r"\dots ",
     "⋯": r"\cdots ", "‖": r"\|", "⟨": r"\langle ", "⟩": r"\rangle ", "∘": r"\circ ", "⊗": r"\otimes ",
-    "≡": r"\equiv ", "∼": r"\sim ", "~": r"\sim ", "⊥": r"\perp ", "⊙": r"\odot ", "∀": r"\forall ", "ℝ": r"\mathbb{R}",
+    "≡": r"\equiv ", "∼": r"\sim ", "~": r"\sim ", "⊥": r"\perp ", "⟂": r"\perp ", "⪰": r"\succeq ", "≻": r"\succ ", "÷": r"\div ", "ϱ": r"\varrho ", "𝒰": r"\mathcal{U}", "𝒫": r"\mathcal{P}", "𝒢": r"\mathcal{G}", "ᵏ": "^k", "ᵇ": "^b", "ᐟ": "'", "⊙": r"\odot ", "∀": r"\forall ", "ℝ": r"\mathbb{R}",
     "ℓ": r"\ell ", "ħ": r"\hbar ", "∖": r"\setminus ", "⌊": r"\lfloor ", "⌋": r"\rfloor ", "⌈": r"\lceil ",
     "⌉": r"\rceil ", "∗": "*", "°": r"^\circ", "ℂ": r"\mathbb{C}", "≪": r"\ll ", "≫": r"\gg ",
     "↦": r"\mapsto ", "∧": r"\wedge ", "∨": r"\vee ", "⁺": "^+", "⁻": "^-", "₀": "_0", "₁": "_1", "₂": "_2",
-    "ᵢ": "_i", "ⱼ": "_j", "ₑ": "_e", "ₖ": "_k", "ₙ": "_n", "ᵖ": "^p", "ⁿ": "^n", "ᵗ": "^t", "≲": r"\lesssim ",
+    "ᵢ": "_i", "ⱼ": "_j", "ₑ": "_e", "ₖ": "_k", "ₙ": "_n", "ᵖ": "^p", "ⁿ": "^n", "ᵗ": "^t", "≲": r"\lesssim ", "⟶": r"\longrightarrow ", "↔": r"\leftrightarrow ", "⇔": r"\Leftrightarrow ",
 }
 ACCENTS = {"\u0304": r"\bar", "\u0305": r"\bar", "\u0303": r"\tilde", "\u0302": r"\hat", "\u0307": r"\dot",
            "\u0308": r"\ddot", "\u20d7": r"\vec"}
@@ -65,8 +65,21 @@ def needs_math(s: str) -> bool:
     return "<sub>" in s or "<sup>" in s or any(ch in MATH_CHARS for ch in s)
 
 
+# symbols that stay in text runs are typeset as math: the text font lacks some (arrows)
+_TEXT_AS_MATH = set(SYMBOLS) - {"–", "~", "…", "°", "∗", "·", "×", "½", "¼", "¾", "⅓", "′", "″", "−"}
+
+
+_SYMBOL_FONT_CHARS = set("○●■□▲△★☆✓✗✔✘◆◇")  # not in Noto Sans
+
+
 def _tex_text(s):
-    return "".join(_TEXT_ESC.get(c, c) for c in s).replace("\x07", "-")
+    def one(c):
+        if c in _SYMBOL_FONT_CHARS:
+            return r"{\fontspec{Noto Sans Symbols 2}" + c + "}"
+        return _TEXT_ESC.get(c) or (f"${SYMBOLS[c].strip()}$" if c in _TEXT_AS_MATH else c)
+
+    out = "".join(one(c) for c in s)
+    return out.replace("\x07", "-").replace("\x0e", "–")
 
 
 _SUP = dict(zip("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿⁱᵖᵗᵀ", ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "-", "+", "n", "i", "p", "t", r"\mathsf{T}"]))
@@ -140,6 +153,8 @@ def _math_atom(s):
     t = "".join(out)
     for f in sorted(FUNCS, key=len, reverse=True):
         t = re.sub(rf"(?<![\\A-Za-z]){f}(?![A-Za-z])", rf"\\operatorname{{{f}}}" if f in ("tr", "diag", "sgn", "argmin", "argmax") else rf"\\{f}", t)
+    # other named functions, comp(ρ), filter(x), stress(·): upright, not a product of italic letters
+    t = re.sub(r"(?<![\\A-Za-z{])([A-Za-z]{3,})(?=\()", r"\\mathrm{\1}", t)
     return t
 
 
@@ -193,6 +208,8 @@ def _is_mathy(word):
         return True
     if re.fullmatch(r"[A-Za-z]\([^ ]*\)", word.rstrip(",.;:!?")):  # f(x), u(ξ)
         return True
+    if re.fullmatch(r"(%s)\(.*\)" % "|".join(FUNCS), core):  # log(c), exp(−x)
+        return True
     if core in FUNCS or re.fullmatch(r"[A-Za-z]\*", core):
         return True
     if re.match(r"^[A-Za-z]\*?\(", word.lstrip("([")):  # L(x, … and x*(μ)
@@ -210,8 +227,14 @@ def _is_joiner(word):
         bool(re.fullmatch(r"[−\-+]?\d*[.,]?\d+([eE][−\-+]?\d+)?[,;]?", word))
 
 
+_UNDERSCORE_SUB = re.compile(r"(?<![\w\\])([A-Za-z\u0391-\u03c9][′']?)_([A-Za-z0-9]{1,4})(?![\w_])")
+
+
 def _chunk_to_latex(chunk):
+    chunk = _UNDERSCORE_SUB.sub(r"\1<sub>\2</sub>", chunk)
+    chunk = re.sub(r"(?<=[A-Za-z0-9)])\^\(([^()<>]*)\)", r"<sup>\1</sup>", chunk)  # A^(1/2)  # c_max, λ_cr, H′_b (not narrow_band_cells)
     s = _scripts(_subsup(chunk))
+    s = s.replace("–", "\x0e")  # an en dash is punctuation (solid–void, Hashin–Shtrikman), never a minus
     s = re.sub(r"(?<=[^\sA-Za-z0-9])-(?=[A-Za-z]{3,})", "\x07", s)
     words = re.split(r"( +|\x07)", s)
     toks = [w for w in words]
@@ -240,6 +263,8 @@ def _chunk_to_latex(chunk):
         start = k
         depth = 0
         while k < n and kinds[idx[k]] != "t":
+            if k > start and "  " in "".join(toks[idx[k - 1] + 1:idx[k]]):
+                break  # two or more spaces separate quantities: "ρ = 0.5   c = 316"
             w = toks[idx[k]]
             depth += w.count("(") + w.count("[") - w.count(")") - w.count("]")
             k += 1
@@ -279,7 +304,7 @@ def _chunk_to_latex(chunk):
             core, trail = core[:-1], ")" + trail
         if trail == ":" or trail:
             pass
-        math = _decode(core.replace(" ", r"\ " if False else " "), math=True)
+        math = _decode(core, math=True).replace("\x0e", r"\text{–}")
         res.append(_tex_text(lead) + "$" + math + "$" + _tex_text(trail))
         last = i1 + 1
     res.append(_tex_text_tokens(toks[last:]))
@@ -287,7 +312,12 @@ def _chunk_to_latex(chunk):
 
 
 def _tex_text_tokens(toks):
-    return "".join(_decode(t, math=False) if "\x01" in t else _tex_text(t) for t in toks)
+    def one(t):
+        if len(t) >= 2 and not t.strip(" "):  # keep wide gaps: "ρ = 0.5   c = 316"
+            return r"\quad " if len(t) >= 3 else r"\enspace "
+        return _decode(t, math=False) if "\x01" in t else _tex_text(t)
+
+    return "".join(one(t) for t in toks)
 
 
 def to_latex(markup, is_markup=True):

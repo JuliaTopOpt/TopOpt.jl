@@ -331,7 +331,7 @@ class DivergenceTheorem(Scene):
         panel_c = (3.85, 0.35)
         self.add(rounded_panel(panel_c, 5.4, 4.4))
         lines = VGroup(
-            M("∫<sub>Ω</sub> ∇·q dΩ  =  ∫<sub>∂Ω</sub> q·n ds", 22, INK, BOLD),
+            M(r"$\int_\Omega \nabla\cdot q\,d\Omega = \int_{\partial\Omega} q\cdot n\,ds$", 22, INK, BOLD),
             M("produced inside  =  flowing out", 18, MUTED),
             M(f"left: 1 × area = {area:.3f}", 19, BLUE),
             M(f"right: Σ q·n Δs = {flux:.3f}", 19, ORANGE),
