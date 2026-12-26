@@ -96,6 +96,15 @@ div.csl-indent {
     "search-label": "Search"
   }
 }</script>
+<script>
+/* Decide before first paint whether the chapter contents start hidden, so the
+   sidebar does not flash open and then close (see toc-widget.html). */
+(function () {
+  var saved = null;
+  try { saved = localStorage.getItem("topopt-book-toc"); } catch (e) {}
+  if (saved !== "shown") document.documentElement.classList.add("toc-hidden");
+})();
+</script>
 <script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
 <script defer="" src="mobile-nav.js"></script>
 <meta property="og:type" content="website">
@@ -906,7 +915,7 @@ Sigmund, Ole. 2007. <span>“Morphology-Based Black and White Filters for Topolo
   });
 })();
 </script>
-<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="false" hidden="">Show contents</button>
+<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="false" hidden="">Show chapter contents</button>
 <script>
 (function () {
   function initTocToggle() {
@@ -929,32 +938,31 @@ Sigmund, Ole. 2007. <span>“Morphology-Based Black and White Filters for Topolo
     function remember(open) {
       try { localStorage.setItem(KEY, open ? "shown" : "hidden"); } catch (e) {}
     }
-    var saved = null;
-    try { saved = localStorage.getItem(KEY); } catch (e) {}
-    if (saved !== "shown") document.body.classList.add("toc-hidden");
+    // The initial state is set in toc-early.html, before the page is drawn.
+    var root = document.documentElement;
 
     var mq = window.matchMedia("(max-width: 1320px)");
     function isNarrow() {
       return mq.matches;
     }
     function isOpen() {
-      if (document.body.classList.contains("toc-hidden")) return false;
+      if (root.classList.contains("toc-hidden")) return false;
       if (isNarrow()) return document.body.classList.contains("toc-force-open");
       return true;
     }
     function update() {
       var open = isOpen();
-      btn.textContent = open ? "Hide contents" : "Show contents";
-      btn.title = open ? "Hide table of contents" : "Show table of contents";
+      btn.textContent = open ? "Hide chapter contents" : "Show chapter contents";
+      btn.title = open ? "Hide the contents of this chapter" : "Show the contents of this chapter";
       btn.setAttribute("aria-expanded", open ? "true" : "false");
     }
 
     btn.addEventListener("click", function () {
       if (isNarrow()) {
         document.body.classList.toggle("toc-force-open");
-        document.body.classList.remove("toc-hidden");
+        root.classList.remove("toc-hidden");
       } else {
-        document.body.classList.toggle("toc-hidden");
+        root.classList.toggle("toc-hidden");
         document.body.classList.remove("toc-force-open");
       }
       update();
