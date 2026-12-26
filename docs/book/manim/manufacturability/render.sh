@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Re-render the "Manufacturability" figure.
+# Re-render the "Manufacturability" figures.
 # Override the Manim executable with MANIM=/path/to/manim and the Julia command
 # with JULIA="julia --project=/path/to/env" if needed.
 set -euo pipefail
@@ -18,6 +18,9 @@ mkdir -p "$OUT" "$MEDIA"
 if [ "${RECOMPUTE:-0}" = 1 ] || [ ! -f "$HERE/julia_out/fields.txt" ]; then
     $JULIA_CMD "$HERE/diagnostics.jl" "$HERE/julia_out"
 fi
+if [ "${RECOMPUTE:-0}" = 1 ] || [ ! -f "$HERE/julia_out/perim_runs.json" ]; then
+    $JULIA_CMD "$HERE/perimeter_symmetry.jl" "$HERE/julia_out"
+fi
 
 render_static() {
     local name="$1" scene="$2"
@@ -30,5 +33,8 @@ render_static() {
 }
 
 render_static diagnostics ManufacturabilityDiagnostics
+render_static perimeter_facets PerimeterFacets
+render_static symmetry_orbits SymmetryOrbits
+render_static perimeter_bounds PerimeterBounds
 
 echo "Wrote figures to $OUT"
