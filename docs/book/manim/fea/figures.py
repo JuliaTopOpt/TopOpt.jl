@@ -670,10 +670,10 @@ class VirtualWork(Scene):
         self.add(rounded_panel(pc, 5.2, 4.3))
         self.add(VGroup(
             M("<b>For every admissible v:</b>", 19),
-            M("∫<sub>Ω</sub> ε(v) : σ(u) dx", 19, BLUE),
+            M(r"$\int_\Omega \varepsilon(v) : \sigma(u)\,dx$", 19, BLUE),
             M("internal virtual work", 15, MUTED),
             M("=", 22, INK),
-            M("∫<sub>Ω</sub> b·v dx + ∫<sub>Γ<sub>N</sub></sub> t̄·v ds", 19, ORANGE),
+            M(r"$\int_\Omega b\cdot v\,dx + \int_{\Gamma_N} \bar t\cdot v\,ds$", 19, ORANGE),
             M("external virtual work", 15, MUTED),
             M("a(u, v) = ℓ(v). Testing with every v is", 16, INK),
             M("the same as equilibrium at every point.", 16, INK),
