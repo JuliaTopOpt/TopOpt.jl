@@ -74,7 +74,7 @@ body.toc-hidden #quarto-document-content {
 #review-fallback-fab {
   position: fixed;
   right: 1.2rem;
-  bottom: 1.2rem;
+  bottom: 4.4rem;  /* above the Cite button */
   z-index: 1000;
   padding: 0.55rem 0.95rem;
   border: 0;
@@ -88,7 +88,7 @@ body.toc-hidden #quarto-document-content {
 #review-fallback-panel {
   position: fixed;
   right: 1.2rem;
-  bottom: 4.7rem;
+  bottom: 7.6rem;
   z-index: 1002;
   width: min(380px, 92vw);
   background: #fff;
@@ -457,4 +457,9 @@ main.content table .katex-display > .katex {
 #quarto-header.headroom--unpinned,
 #quarto-header.headroom--pinned {
   transform: none !important;
+}
+/* Quarto pads the body by the header height for its fixed header; with a
+   sticky header that padding is just a blank strip above the title bar. */
+body {
+  padding-top: 0 !important;
 }
