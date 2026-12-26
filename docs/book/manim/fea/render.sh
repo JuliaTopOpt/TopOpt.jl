@@ -60,6 +60,7 @@ render_static gauss_quadrature GaussQuadrature
 render_static dof_numbering_spy DofNumberingSpy
 render_static bc_spectrum BCSpectrum
 render_anim strain_modes StrainModes
+render_static hat_functions_intro HatFunctionsIntro
 RESOLUTION=1600,1000 render_static hat_functions HatFunctionsStatic
 RESOLUTION=1600,1000 render_static isoparametric_map IsoparametricMapStatic
 render_anim hourglass_mode HourglassMode
@@ -74,6 +75,8 @@ render_static weak_strong_loop WeakStrongLoop
 render_static galerkin_tests GalerkinTests
 render_static quadrature_exactness QuadratureExactness
 render_static convergence_rates ConvergenceRates
-render_anim test_function TestFunctionBump
+render_anim test_function_wrong TestFunctionWrongGuess
+render_anim test_function_exact TestFunctionExact
+render_anim test_function_galerkin TestFunctionGalerkin
 
 echo "Wrote figures to $OUT"

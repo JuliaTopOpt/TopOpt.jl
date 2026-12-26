@@ -163,7 +163,7 @@ formulation is in [Buckling Constraints](08-buckling.qmd).
 ::: {#fig-euler-column}
 {{< video figures/fea-verification/euler_column.mp4 >}}
 
-**Buckling of a pinned column, computed** with 20 Euler–Bernoulli beam elements ($EI=L=1$) and the consistent geometric stiffness of a unit compressive load. As the load factor $c$ grows, the smallest eigenvalue of $K+cK_\sigma$ falls linearly and reaches zero at $c=9.8696$, matching Euler's $\pi^2EI/L^2$ to five digits. The corresponding eigenvector is the half-sine buckling mode, drawn on the left with an amplitude that grows as $c$ approaches the critical value (the amplitude itself is arbitrary).
+**Buckling of a pinned column, computed** with 20 Euler–Bernoulli beam elements ($EI=L=1$) and the consistent geometric stiffness of a unit compressive load. As the load factor $c$ grows, the smallest eigenvalue of $K+cK_\sigma$ falls linearly and reaches zero at $c=9.8696$, matching Euler's $\pi^2EI/L^2$ to five digits. The corresponding eigenvector is the half-sine buckling mode, drawn on the left with an amplitude that grows as $c$ approaches the critical value (the amplitude itself is arbitrary). An eigenvector is fixed only up to a scale factor, including its sign: $\phi$ and $-\phi$ are the same mode, and the eigensolver may return either one at each load step. The animation normalizes the mode so that its largest displacement is $+1$, which is why the column always bows the same way. A real column buckles to whichever side a small imperfection favours.
 :::
 
 ## Verifying an FEA implementation
