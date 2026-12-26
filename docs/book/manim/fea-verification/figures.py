@@ -510,7 +510,9 @@ class EulerColumn(Scene):
             c, (w, v) = cs[k], res[k]
             wfull = np.zeros(2 * (nel + 1)); wfull[free] = v
             disp = wfull[0::2]
-            disp = disp / (np.abs(disp).max() + 1e-12)
+            # an eigenvector is defined only up to sign; the solver's sign is arbitrary and can flip
+            # from one load step to the next, so fix it: the column always bulges to the right
+            disp = disp / (disp[np.argmax(np.abs(disp))] + 1e-12)
             amp = 0.9 * (c / lam) ** 3
             pts = [base + np.array([amp * d, H * zz, 0]) for zz, d in zip(z, disp)]
             g = VGroup(VMobject(color=BLUE, stroke_width=9).set_points_smoothly(pts))

@@ -496,12 +496,12 @@ Let $K$ be the conductance matrix, $T$ the nodal temperature vector, and $Q$
 the heat-load vector (heat flux or source). The response is $J(\rho,T)=Q^{\mathsf T}T$. The adjoint formula applies, but the zero-temperature case and the
 nonhomogeneous Dirichlet case are different.
 
-- **Homogeneous Dirichlet conditions.** The prescribed temperatures are zero,
-  the free system $K_{ff}T_f=Q_f$ contains the equations for the free
-  (unknown) temperatures after removing the prescribed ones, and
-  $J=Q_f^{\mathsf T}T_f=T_f^{\mathsf T}K_{ff}T_f$.
-  The adjoint vector is the temperature itself, and for a design-independent
-  heat load the sensitivity is
+**Homogeneous Dirichlet conditions.** The prescribed temperatures are zero,
+the free system $K_{ff}T_f=Q_f$ contains the equations for the free
+(unknown) temperatures after removing the prescribed ones, and
+$J=Q_f^{\mathsf T}T_f=T_f^{\mathsf T}K_{ff}T_f$.
+The adjoint vector is the temperature itself, and for a design-independent
+heat load the sensitivity is
 
 $$
 \frac{\partial J}{\partial\rho_e} = -\frac{\partial g(\rho_e)}{\partial\rho_e}\, T_e^{\mathsf T}K_e^0T_e.
@@ -509,24 +509,24 @@ $$
 
 This is the direct thermal analog of the structural compliance formula.
 
-- **Nonhomogeneous Dirichlet conditions.** If some nodal temperatures are
-  prescribed to nonzero values, $Q^{\mathsf T}T$ is not equal to
-  $T^{\mathsf T}KT$: the latter includes the energy associated with the
-  prescribed-temperature lift, which is not part of the heat-flux work. The
-  correct objective is still $J=Q^{\mathsf T}T$ over the free degrees of
-  freedom, but the adjoint is no longer $T$. In the book's convention the
-  adjoint solves the condensed system (condensed to the free temperatures)
-  $K_{\mathrm{cond}}\lambda = Q_{\mathrm{cond}}$, using the
-  boundary-condition-applied matrix with the prescribed-temperature
-  right-hand-side entries zeroed, and the gradient is
-  $\frac{\partial J}{\partial\rho_e} = -g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0T_e$.
-  (`ThermalComplianceFun` stores $-\lambda$, solving
-  $K_{\mathrm{cond}}\lambda' = -Q_{\mathrm{cond}}$ with gradient
-  $+g'\lambda_e'^{\mathsf T}K_e^0T_e$; the result is identical.) When the prescribed temperatures are zero, this formula reduces to the
-  homogeneous expression. The sign and the factor of two are easy to get
-  wrong if the quadratic energy form is used in place of the heat-flux work,
-  so it is important to check which boundary conditions a heat problem has
-  before writing a custom thermal sensitivity.
+**Nonhomogeneous Dirichlet conditions.** If some nodal temperatures are
+prescribed to nonzero values, $Q^{\mathsf T}T$ is not equal to
+$T^{\mathsf T}KT$: the latter includes the energy associated with the
+prescribed-temperature lift, which is not part of the heat-flux work. The
+correct objective is still $J=Q^{\mathsf T}T$ over the free degrees of
+freedom, but the adjoint is no longer $T$. In the book's convention the
+adjoint solves the condensed system (condensed to the free temperatures)
+$K_{\mathrm{cond}}\lambda = Q_{\mathrm{cond}}$, using the
+boundary-condition-applied matrix with the prescribed-temperature
+right-hand-side entries zeroed, and the gradient is
+$\frac{\partial J}{\partial\rho_e} = -g'(\rho_e)\,\lambda_e^{\mathsf T}K_e^0T_e$.
+(`ThermalComplianceFun` stores $-\lambda$, solving
+$K_{\mathrm{cond}}\lambda' = -Q_{\mathrm{cond}}$ with gradient
+$+g'\lambda_e'^{\mathsf T}K_e^0T_e$; the result is identical.) When the prescribed temperatures are zero, this formula reduces to the
+homogeneous expression. The sign and the factor of two are easy to get
+wrong if the quadratic energy form is used in place of the heat-flux work,
+so it is important to check which boundary conditions a heat problem has
+before writing a custom thermal sensitivity.
 
 For `TemperatureFun`, the response is the nodal temperature vector; its
 reverse rule solves the adjoint system with the incoming temperature cotangent
@@ -586,11 +586,11 @@ The SVD and trace implementations exploit two different cost structures:
 - **Trace estimation.** When the load matrix has high rank (many independent
   load patterns), the mean compliance can be written as a trace,
 
-$$
-\bar c(\rho) = \frac{1}{L}\operatorname{tr}\bigl(F^{\mathsf T}K^{-1}F\bigr) \quad\text{for equal weights,}
-$$
+  $$
+  \bar c(\rho) = \frac{1}{L}\operatorname{tr}\bigl(F^{\mathsf T}K^{-1}F\bigr) \quad\text{for equal weights,}
+  $$
 
-and estimated with random probe vectors $v_k$ by the Hutchinson trace
+  and estimated with random probe vectors $v_k$ by the Hutchinson trace
   estimator [@Hutchinson1990] (random probes whose averaged outer products approach the identity
   matrix) or deterministic Hadamard columns [@Bekas2007] (columns of a
   Hadamard matrix, a square matrix of $\pm1$ entries with mutually orthogonal
