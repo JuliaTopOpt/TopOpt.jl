@@ -610,7 +610,7 @@ window.Quarto = {
   <li><a href="#applying-the-filter-and-its-derivative" id="toc-applying-the-filter-and-its-derivative" class="nav-link" data-scroll-target="#applying-the-filter-and-its-derivative"><span class="header-section-number">7.2.2</span> Applying the filter and its derivative</a></li>
   </ul></li>
   <li><a href="#the-sensitivity-filter" id="toc-the-sensitivity-filter" class="nav-link" data-scroll-target="#the-sensitivity-filter"><span class="header-section-number">7.3</span> The sensitivity filter</a></li>
-  <li><a href="#projection-pushing-gray-to-black-and-white" id="toc-projection-pushing-gray-to-black-and-white" class="nav-link" data-scroll-target="#projection-pushing-gray-to-black-and-white"><span class="header-section-number">7.4</span> Projection: pushing gray to black and white</a>
+  <li><a href="#sec-projection" id="toc-sec-projection" class="nav-link" data-scroll-target="#sec-projection"><span class="header-section-number">7.4</span> Projection: pushing gray to black and white</a>
   <ul class="collapse">
   <li><a href="#exponential-heaviside-projection" id="toc-exponential-heaviside-projection" class="nav-link" data-scroll-target="#exponential-heaviside-projection"><span class="header-section-number">7.4.1</span> Exponential Heaviside projection</a></li>
   <li><a href="#sigmoid-projection" id="toc-sigmoid-projection" class="nav-link" data-scroll-target="#sigmoid-projection"><span class="header-section-number">7.4.2</span> Sigmoid projection</a></li>
@@ -627,11 +627,12 @@ window.Quarto = {
   <li><a href="#sec-length-scale-robust" id="toc-sec-length-scale-robust" class="nav-link" data-scroll-target="#sec-length-scale-robust"><span class="header-section-number">7.6</span> Length scale and robust morphology formulations</a></li>
   <li><a href="#manufacturing-constraints-and-multi-phase-interfaces" id="toc-manufacturing-constraints-and-multi-phase-interfaces" class="nav-link" data-scroll-target="#manufacturing-constraints-and-multi-phase-interfaces"><span class="header-section-number">7.7</span> Manufacturing constraints and multi-phase interfaces</a></li>
   <li><a href="#sec-bspline-filters" id="toc-sec-bspline-filters" class="nav-link" data-scroll-target="#sec-bspline-filters"><span class="header-section-number">7.8</span> B-spline spaces as built-in filters</a></li>
-  <li><a href="#practical-guidance" id="toc-practical-guidance" class="nav-link" data-scroll-target="#practical-guidance"><span class="header-section-number">7.9</span> Practical guidance</a></li>
-  <li><a href="#implementation-map-in-topopt.jl" id="toc-implementation-map-in-topopt.jl" class="nav-link" data-scroll-target="#implementation-map-in-topopt.jl"><span class="header-section-number">7.10</span> Implementation map in TopOpt.jl</a></li>
-  <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading"><span class="header-section-number">7.11</span> Further reading</a></li>
-  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">7.12</span> Notation</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">7.13</span> Exercises</a></li>
+  <li><a href="#sec-filter-catalogue" id="toc-sec-filter-catalogue" class="nav-link" data-scroll-target="#sec-filter-catalogue"><span class="header-section-number">7.9</span> Filters in TopOpt.jl: one switch per family</a></li>
+  <li><a href="#practical-guidance" id="toc-practical-guidance" class="nav-link" data-scroll-target="#practical-guidance"><span class="header-section-number">7.10</span> Practical guidance</a></li>
+  <li><a href="#implementation-map-in-topopt.jl" id="toc-implementation-map-in-topopt.jl" class="nav-link" data-scroll-target="#implementation-map-in-topopt.jl"><span class="header-section-number">7.11</span> Implementation map in TopOpt.jl</a></li>
+  <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading"><span class="header-section-number">7.12</span> Further reading</a></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">7.13</span> Notation</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">7.14</span> Exercises</a></li>
   <li><a href="#software-versions" id="toc-software-versions" class="nav-link" data-scroll-target="#software-versions">Software versions</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/03-filters.qmd" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></nav>
@@ -733,7 +734,7 @@ Figure&nbsp;7.3: The filter as a low-pass operator (computed from the actual ope
 \qquad
 w_{ij} = \max(0,\ r_{\min}-\operatorname{dist}(i,j)).
 \]</span></p>
-<p>Here <span class="math inline">\(v_j\)</span> is the volume of element <span class="math inline">\(j\)</span>, <span class="math inline">\(\operatorname{dist}(i,j)\)</span> is a distance between element centers (or a center-to-node distance in the implementation), and the weight <span class="math inline">\(w_{ij}\)</span> is largest at zero distance and decreases linearly to zero at <span class="math inline">\(r_{\min}\)</span>. The exact operator in TopOpt.jl is a two-stage average built from the mesh adjacency (which cells share which nodes), which is why the chapter describes both stages explicitly.</p>
+<p>Here <span class="math inline">\(v_j\)</span> is the volume of element <span class="math inline">\(j\)</span>, <span class="math inline">\(\operatorname{dist}(i,j)\)</span> is a distance between element centers (or a center-to-node distance in the implementation), and the weight <span class="math inline">\(w_{ij}\)</span> is largest at zero distance and decreases linearly to zero at <span class="math inline">\(r_{\min}\)</span>. This is the classic filter of <span class="citation" data-cites="BrunsTortorelli2001">Bruns and Tortorelli (<a href="references.html#ref-BrunsTortorelli2001" role="doc-biblioref">2001</a>)</span> and <span class="citation" data-cites="Bourdin2001">Bourdin (<a href="references.html#ref-Bourdin2001" role="doc-biblioref">2001</a>)</span> and of the 88-line code; in TopOpt.jl it is <code>DensityFilterFun(solver; rmin, kernel=:cone)</code>. The default operator, <code>kernel=:two_stage</code>, is a two-stage average built from the mesh adjacency (which cells share which nodes) <span class="citation" data-cites="HuangXie2010">(<a href="references.html#ref-HuangXie2010" role="doc-biblioref">Huang and Xie 2010</a>)</span>, which is why the chapter describes both stages explicitly. The other weightings of the literature are listed in <a href="#sec-filter-catalogue" class="quarto-xref"><span>Section 7.9</span></a>.</p>
 <div id="fig-density-filter-kernel" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-density-filter-kernel-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -855,13 +856,13 @@ Figure&nbsp;7.7: What the filter does to shapes (computed, TopOpt.jl two-stage f
 </section>
 <section id="the-sensitivity-filter" class="level2" data-number="7.3">
 <h2 data-number="7.3" class="anchored" data-anchor-id="the-sensitivity-filter"><span class="header-section-number">7.3</span> The sensitivity filter</h2>
-<p>A <strong>sensitivity filter</strong> <span class="citation" data-cites="Sigmund1997 Sigmund2001">(<a href="references.html#ref-Sigmund1997" role="doc-biblioref">Sigmund 1997</a>, <a href="references.html#ref-Sigmund2001" role="doc-biblioref">2001</a>)</span> leaves the design field unchanged and smooths only the gradient:</p>
+<p>A <strong>sensitivity filter</strong> <span class="citation" data-cites="Sigmund1997 Sigmund2001">(<a href="references.html#ref-Sigmund1997" role="doc-biblioref">Sigmund 1997</a>, <a href="references.html#ref-Sigmund2001" role="doc-biblioref">2001a</a>)</span> leaves the design field unchanged and smooths only the gradient:</p>
 <p><span class="math display">\[
 \widehat{\frac{\partial f}{\partial\rho_i}}
 = \frac{1}{\max(\gamma,\rho_i)\sum_j w_{ij}}\sum_j w_{ij}\,\rho_j\,\frac{\partial f}{\partial\rho_j},
 \]</span></p>
-<p>with a local weighting kernel of radius <span class="math inline">\(r_{\min}\)</span> and a small <span class="math inline">\(\gamma\)</span> (typically <span class="math inline">\(10^{-3}\)</span>) that avoids division by zero. This is the classic form of the 99-line and 88-line codes; in the 88-line code it reads <code>dc(:) = H*(x(:).*dc(:))./Hs./max(1e-3,x(:))</code>. In TopOpt.jl, <code>SensFilterFun(solver; rmin)</code> is a design-independent linear operator built from the same two-stage <span class="math inline">\(P=BA\)</span> cell-node adjacency as the density filter. Its forward call leaves the design field unchanged (it only marks the filter stage of <code>PseudoDensities</code>), and its pullback computes <span class="math inline">\(P\,dy\)</span>: an unweighted average of the incoming derivative (cotangent), with no density weighting. Thus the objective itself is unchanged, but the gradient given to the optimizer is the filtered gradient. This differs from the design-weighted classic filter above, which multiplies by <span class="math inline">\(\rho_j\)</span> inside the sum and divides by <span class="math inline">\(\max(\gamma,\rho_i)\)</span>.</p>
-<p>The sensitivity filter is widely used with BESO (bi-directional evolutionary structural optimization), GESO (genetic evolutionary structural optimization), and the 99-line SIMP (Solid Isotropic Material with Penalization) code because it is simple and effective at suppressing checkerboards <span class="citation" data-cites="SigmundPetersson1998 HuangXie2010 Sigmund2001">(<a href="references.html#ref-SigmundPetersson1998" role="doc-biblioref">Sigmund and Petersson 1998</a>; <a href="references.html#ref-HuangXie2010" role="doc-biblioref">Huang and Xie 2010</a>; <a href="references.html#ref-Sigmund2001" role="doc-biblioref">Sigmund 2001</a>)</span>. It is also <strong>not a mathematically proper filter</strong> in the same sense as the density filter: the smoothed vector is not generally the gradient of a modified objective. An optimizer that builds a local model of the objective from the gradient may see a gradient field that is not consistent with any objective, and its choice of step length (line search) or convergence behavior can be less predictable <span class="citation" data-cites="Tarek2021thesis Bruns2005">(<a href="references.html#ref-Tarek2021thesis" role="doc-biblioref">Tarek 2021</a>; <a href="references.html#ref-Bruns2005" role="doc-biblioref">Bruns 2005</a>)</span>. When a gradient-based optimizer requires a true descent direction for a differentiable objective, the density filter is the safer choice; the sensitivity filter is best regarded as a heuristic (rule-of-thumb) regularization of the search direction, rather than a change to the objective. Picture the contour lines of the objective: the true gradient is perpendicular to them, but the filtered gradient generally is not, and it can even point slightly uphill along a contour. A line search that expects descent along the gradient, or a KKT test that expects the gradient to vanish at the optimum, then misbehaves: the filtered “gradient” need not vanish where the objective is stationary.</p>
+<p>with a local weighting kernel of radius <span class="math inline">\(r_{\min}\)</span> and a small <span class="math inline">\(\gamma\)</span> (typically <span class="math inline">\(10^{-3}\)</span>) that avoids division by zero. This is the classic form of the 99-line and 88-line codes. In TopOpt.jl it is <code>SensFilterFun(solver; rmin, kernel=:cone, scheme=:sigmund)</code>. The default, <code>SensFilterFun(solver; rmin)</code>, is a design-independent linear operator built from the same two-stage <span class="math inline">\(P=BA\)</span> cell-node adjacency as the density filter. Its forward call leaves the design field unchanged (it only marks the filter stage of <code>PseudoDensities</code>), and its pullback computes <span class="math inline">\(P\,dy\)</span>: an unweighted average of the incoming derivative (cotangent), with no density weighting. Thus the objective itself is unchanged, but the gradient given to the optimizer is the filtered gradient. This differs from the design-weighted classic filter above, which multiplies by <span class="math inline">\(\rho_j\)</span> inside the sum and divides by <span class="math inline">\(\max(\gamma,\rho_i)\)</span>; <code>scheme=:sigmund</code> selects that form, and the other variants of <span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span> are in <a href="#sec-filter-catalogue" class="quarto-xref"><span>Section 7.9</span></a>.</p>
+<p>The sensitivity filter is widely used with BESO (bi-directional evolutionary structural optimization), GESO (genetic evolutionary structural optimization), and the 99-line SIMP (Solid Isotropic Material with Penalization) code because it is simple and effective at suppressing checkerboards <span class="citation" data-cites="SigmundPetersson1998 HuangXie2010 Sigmund2001">(<a href="references.html#ref-SigmundPetersson1998" role="doc-biblioref">Sigmund and Petersson 1998</a>; <a href="references.html#ref-HuangXie2010" role="doc-biblioref">Huang and Xie 2010</a>; <a href="references.html#ref-Sigmund2001" role="doc-biblioref">Sigmund 2001a</a>)</span>. It is also <strong>not a mathematically proper filter</strong> in the same sense as the density filter: the smoothed vector is not generally the gradient of a modified objective. An optimizer that builds a local model of the objective from the gradient may see a gradient field that is not consistent with any objective, and its choice of step length (line search) or convergence behavior can be less predictable <span class="citation" data-cites="Tarek2021thesis Bruns2005">(<a href="references.html#ref-Tarek2021thesis" role="doc-biblioref">Tarek 2021</a>; <a href="references.html#ref-Bruns2005" role="doc-biblioref">Bruns 2005</a>)</span>. When a gradient-based optimizer requires a true descent direction for a differentiable objective, the density filter is the safer choice; the sensitivity filter is best regarded as a heuristic (rule-of-thumb) regularization of the search direction, rather than a change to the objective. Picture the contour lines of the objective: the true gradient is perpendicular to them, but the filtered gradient generally is not, and it can even point slightly uphill along a contour. A line search that expects descent along the gradient, or a KKT test that expects the gradient to vanish at the optimum, then misbehaves: the filtered “gradient” need not vanish where the objective is stationary.</p>
 <p>The <code>FilterMetadata</code> object can be shared between <code>DensityFilterFun</code> and <code>SensFilterFun</code> on the same solver, mesh, and radius:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>metadata <span class="op">=</span> TopOpt.CheqFilters.<span class="fu">FilterMetadata</span>(solver, <span class="fl">2.0</span>, <span class="dt">Int</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>density_filter <span class="op">=</span> <span class="fu">DensityFilterFun</span>(solver; rmin<span class="op">=</span><span class="fl">2.0</span>, metadata<span class="op">=</span>metadata)</span>
@@ -878,8 +879,8 @@ Figure&nbsp;7.8: Density filter versus sensitivity filter (half-MBB <span class=
 </figure>
 </div>
 </section>
-<section id="projection-pushing-gray-to-black-and-white" class="level2" data-number="7.4">
-<h2 data-number="7.4" class="anchored" data-anchor-id="projection-pushing-gray-to-black-and-white"><span class="header-section-number">7.4</span> Projection: pushing gray to black and white</h2>
+<section id="sec-projection" class="level2" data-number="7.4">
+<h2 data-number="7.4" class="anchored" data-anchor-id="sec-projection"><span class="header-section-number">7.4</span> Projection: pushing gray to black and white</h2>
 <blockquote class="blockquote">
 <p><strong>In code:</strong> the <a href="../tutorials/projected_filter.html#the-projection-functions">Projected Density Filter, <em>The projection functions</em></a> plots the three projections and runs them with continuation.</p>
 </blockquote>
@@ -1107,7 +1108,7 @@ H_b(t)=\frac{1}{2}\left(1+\tanh\frac{t}{b}\right),
 </section>
 <section id="sec-length-scale-robust" class="level2" data-number="7.6">
 <h2 data-number="7.6" class="anchored" data-anchor-id="sec-length-scale-robust"><span class="header-section-number">7.6</span> Length scale and robust morphology formulations</h2>
-<p>A projection sharpens a filtered density, but a plain projection does not by itself guarantee a strict minimum length scale in both solid and void phases (the solid and void regions). The length scale of the density filter is an approximate average radius; it allows a small solid island if the surrounding values are high enough, and it does not distinguish a thin solid member from a thin void slot. <span class="citation" data-cites="Guest2004">Guest et al. (<a href="references.html#ref-Guest2004" role="doc-biblioref">2004</a>)</span> addressed minimum length scale with nodal design variables and projection functions; <span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span> introduced morphology-based black-and-white filters, which push designs toward solid (black) and void (white); and <span class="citation" data-cites="WangLazarovSigmund2011">Wang et al. (<a href="references.html#ref-WangLazarovSigmund2011" role="doc-biblioref">2011</a>)</span> gave a systematic projection, continuation, and robust-formulation framework.</p>
+<p>A projection sharpens a filtered density, but a plain projection does not by itself guarantee a strict minimum length scale in both solid and void phases (the solid and void regions). The length scale of the density filter is an approximate average radius; it allows a small solid island if the surrounding values are high enough, and it does not distinguish a thin solid member from a thin void slot. <span class="citation" data-cites="Guest2004">Guest et al. (<a href="references.html#ref-Guest2004" role="doc-biblioref">2004</a>)</span> addressed minimum length scale with nodal design variables and projection functions; <span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span> introduced morphology-based black-and-white filters, which push designs toward solid (black) and void (white); and <span class="citation" data-cites="WangLazarovSigmund2011">Wang et al. (<a href="references.html#ref-WangLazarovSigmund2011" role="doc-biblioref">2011</a>)</span> gave a systematic projection, continuation, and robust-formulation framework. The morphology filters are available as <code>MorphologyFilterFun</code> (<a href="#sec-filter-catalogue" class="quarto-xref"><span>Section 7.9</span></a>); the robust threshold formulation below is the more widely used successor.</p>
 <p>A robust morphology formulation (morphology here means the shape of the solid region) uses a <strong>threshold projection</strong> with a nominal (unchanged) threshold <span class="math inline">\(\eta\)</span>, plus eroded and dilated variants:</p>
 <p><span class="math display">\[
 \Pi_{\beta,\eta}(x) = \frac{\tanh(\beta\eta)+\tanh(\beta(x-\eta))} {\tanh(\beta\eta)+\tanh(\beta(1-\eta))},
@@ -1167,7 +1168,7 @@ Figure&nbsp;7.14: Robust morphology via threshold offsets (schematic): the filte
 -r^2\nabla^2\tilde\rho+\tilde\rho=\rho\quad\text{in }\Omega,
 \qquad \nabla\tilde\rho\cdot n=0\ \text{on }\partial\Omega,
 \]</span></p>
-<p>which is a diffusion of the density field for a short “time” <span class="math inline">\(r^2\)</span>: a single solid element spreads into a smooth bump of width about <span class="math inline">\(r\)</span>. It is solved with the same finite elements as the structure (one scalar unknown per node) and needs no neighbour search, which makes it attractive on unstructured and parallel meshes. A length parameter <span class="math inline">\(r\approx r_{\min}/(2\sqrt3)\)</span> gives about the same smoothing as a hat filter of radius <span class="math inline">\(r_{\min}\)</span> <span class="citation" data-cites="LazarovSigmund2011">(<a href="references.html#ref-LazarovSigmund2011" role="doc-biblioref">Lazarov and Sigmund 2011</a>)</span>. TopOpt.jl does not provide it; the two-stage explicit filter plays the same role.</p>
+<p>which is a diffusion of the density field for a short “time” <span class="math inline">\(r^2\)</span>: a single solid element spreads into a smooth bump of width about <span class="math inline">\(r\)</span>. It is solved with the same finite elements as the structure (one scalar unknown per node) and needs no neighbour search, which makes it attractive on unstructured and parallel meshes. A length parameter <span class="math inline">\(r\approx r_{\min}/(2\sqrt3)\)</span> gives about the same smoothing as a hat filter of radius <span class="math inline">\(r_{\min}\)</span> <span class="citation" data-cites="LazarovSigmund2011">(<a href="references.html#ref-LazarovSigmund2011" role="doc-biblioref">Lazarov and Sigmund 2011</a>)</span>; <span class="citation" data-cites="Andreassen2011">Andreassen et al. (<a href="references.html#ref-Andreassen2011" role="doc-biblioref">2011</a>)</span> (eq. 17) give <span class="math inline">\(r=r_{\min}/(2\sqrt3)\)</span>. TopOpt.jl provides it as <code>DensityFilterFun(solver; rmin, kernel=:helmholtz)</code>: it assembles the scalar equation on the problem’s own mesh, factorizes it once, and applies <span class="math inline">\(P=V^{-1}T^{\mathsf T}K_F^{-1}T\)</span> (with <span class="math inline">\(T\)</span> the integrals of the shape functions over each element and <span class="math inline">\(V\)</span> the element volumes) by one solve per product, so <span class="math inline">\(P\)</span> is never formed. The same operator smooths sensitivities with <code>SensFilterFun(solver; rmin, kernel=:helmholtz, scheme=:sigmund)</code>.</p>
 </div>
 </div>
 <p>Every explicit filter also has a <strong>boundary effect</strong>: near the edge of the domain the kernel is cut off and renormalized, so boundary elements average over fewer neighbours. This biases the design (members tend to hug the edges). Padding the domain with extra void or solid elements for the purpose of filtering is the usual remedy.</p>
@@ -1210,8 +1211,139 @@ Figure&nbsp;7.16: Qian’s half-MBB beam in B-spline spaces of different knot sp
 </div>
 <p>How does this compare with a density filter? Both are linear maps <span class="math inline">\(\rho=Nc\)</span> and <span class="math inline">\(\tilde\rho=P\rho\)</span> with nonnegative rows that sum to one, and the derivatives are the transposes. The differences are the number of variables (<span class="math inline">\((m_x+p)(m_y+p)\)</span> coefficients instead of one per element, so <span class="math inline">\(N\)</span> is rectangular and a coarse space shrinks the optimization problem) and that the B-spline field is defined everywhere, so <code>bspline_field</code> gives a smooth density between and beyond the centroids, for example to extract a smooth boundary. The price is that the length scale is tied to the knot grid: knots are uniform over the bounding box, so the filter is the same everywhere and aligned with the axes, and the box edges get the same treatment as the interior (no renormalization, the basis already sums to one). Penalization or projection is still needed for a 0/1 design.</p>
 </section>
-<section id="practical-guidance" class="level2" data-number="7.9">
-<h2 data-number="7.9" class="anchored" data-anchor-id="practical-guidance"><span class="header-section-number">7.9</span> Practical guidance</h2>
+<section id="sec-filter-catalogue" class="level2" data-number="7.9">
+<h2 data-number="7.9" class="anchored" data-anchor-id="sec-filter-catalogue"><span class="header-section-number">7.9</span> Filters in TopOpt.jl: one switch per family</h2>
+<blockquote class="blockquote">
+<p><strong>In code:</strong> the <a href="../tutorials/filters.html">Choosing a Filter tutorial</a> runs every option below on the same problem.</p>
+</blockquote>
+<p><span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span> catalogues the filters of the literature. They fall into three families, and TopOpt.jl gives each family one constructor with a switch:</p>
+<ul>
+<li><strong>Linear density filters</strong> <span class="math inline">\(\tilde\rho=P\rho\)</span> differ only in the weights <span class="math inline">\(w_{ei}\)</span> in the row-normalized average <span class="math inline">\(\tilde\rho_e=\sum_i w_{ei}v_i\rho_i/\sum_i w_{ei}v_i\)</span> over the neighbourhood <span class="math inline">\(N_e=\{i:\lVert x_i-x_e\rVert\le r_{\min}\}\)</span> of element centroids <span class="citation" data-cites="Sigmund2007">(<a href="references.html#ref-Sigmund2007" role="doc-biblioref">Sigmund 2007</a>, eqs. 8 and 12)</span>. The switch is <code>DensityFilterFun(solver; rmin, kernel)</code>.</li>
+<li><strong>Sensitivity filters</strong> smooth <span class="math inline">\(\partial f/\partial\rho\)</span> instead of <span class="math inline">\(\rho\)</span>. They differ in the weights (the same <code>kernel</code> switch) and in how the density enters (the <code>scheme</code> switch of <code>SensFilterFun</code>).</li>
+<li><strong>Nonlinear density filters</strong> replace the weighted average with a morphological operator or a density-dependent weight: <code>MorphologyFilterFun</code> and <code>BilateralDensityFilterFun</code>.</li>
+</ul>
+<div id="tbl-filter-kernels" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-filter-kernels-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;7.1: The <code>kernel</code> switch of <code>DensityFilterFun</code> and <code>SensFilterFun</code>.
+</figcaption>
+<div aria-describedby="tbl-filter-kernels-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th><code>kernel</code></th>
+<th>weight of element <span class="math inline">\(i\)</span> in the filter of element <span class="math inline">\(e\)</span> (<span class="math inline">\(d=\lVert x_i-x_e\rVert\)</span>)</th>
+<th>source</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>:two_stage</code> (default)</td>
+<td>element → node → element average, nodal weights <span class="math inline">\(\max(r_{\min}-d,0)\)</span></td>
+<td><span class="citation" data-cites="HuangXie2010">Huang and Xie (<a href="references.html#ref-HuangXie2010" role="doc-biblioref">2010</a>)</span></td>
+</tr>
+<tr class="even">
+<td><code>:cone</code></td>
+<td><span class="math inline">\(r_{\min}-d\)</span> (the 88-line filter)</td>
+<td><span class="citation" data-cites="BrunsTortorelli2001">Bruns and Tortorelli (<a href="references.html#ref-BrunsTortorelli2001" role="doc-biblioref">2001</a>)</span>, <span class="citation" data-cites="Bourdin2001">Bourdin (<a href="references.html#ref-Bourdin2001" role="doc-biblioref">2001</a>)</span>; <span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span>, eq. 13</td>
+</tr>
+<tr class="odd">
+<td><code>:gaussian</code></td>
+<td><span class="math inline">\(e^{-d^2/2\sigma^2}\)</span>, truncated at <span class="math inline">\(r_{\min}\)</span>; <span class="math inline">\(\sigma=r_{\min}/3\)</span>, or <code>GaussianKernel(0.5)</code> for <span class="math inline">\(\sigma=r_{\min}/2\)</span></td>
+<td><span class="citation" data-cites="BrunsTortorelli2003">Bruns and Tortorelli (<a href="references.html#ref-BrunsTortorelli2003" role="doc-biblioref">2003</a>)</span>; <span class="citation" data-cites="WangWang2005">Wang and Wang (<a href="references.html#ref-WangWang2005" role="doc-biblioref">2005</a>)</span>; <span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span>, eq. 14</td>
+</tr>
+<tr class="even">
+<td><code>:constant</code></td>
+<td><span class="math inline">\(1\)</span> (a moving average)</td>
+<td><span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span>, eq. 15</td>
+</tr>
+<tr class="odd">
+<td><code>:helmholtz</code></td>
+<td>implicit: solve <span class="math inline">\(-r^2\nabla^2\tilde\rho+\tilde\rho=\rho\)</span>, <span class="math inline">\(r=r_{\min}/(2\sqrt3)\)</span></td>
+<td><span class="citation" data-cites="LazarovSigmund2011">Lazarov and Sigmund (<a href="references.html#ref-LazarovSigmund2011" role="doc-biblioref">2011</a>)</span>; <span class="citation" data-cites="Andreassen2011">Andreassen et al. (<a href="references.html#ref-Andreassen2011" role="doc-biblioref">2011</a>)</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<div id="tbl-sens-schemes" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-sens-schemes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;7.2: The <code>scheme</code> switch of <code>SensFilterFun</code> (<span class="math inline">\(\hat H\)</span> is the row-normalized weight matrix, <span class="math inline">\(\varepsilon=10^{-3}\)</span>).
+</figcaption>
+<div aria-describedby="tbl-sens-schemes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th><code>scheme</code></th>
+<th>filtered <span class="math inline">\(\partial f/\partial\rho_e\)</span></th>
+<th>source</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>:plain</code> (default)</td>
+<td><span class="math inline">\(\sum_i \hat H_{ei}\,\partial f/\partial\rho_i\)</span></td>
+<td><span class="citation" data-cites="Sigmund2001b">Sigmund (<a href="references.html#ref-Sigmund2001b" role="doc-biblioref">2001b</a>)</span>; <span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span>, eq. 31 (eq. 32 with <code>:constant</code>)</td>
+</tr>
+<tr class="even">
+<td><code>:sigmund</code></td>
+<td><span class="math inline">\(\sum_i \hat H_{ei}\,\rho_i\,\partial f/\partial\rho_i \,/\, \max(\rho_e,\varepsilon)\)</span></td>
+<td><span class="citation" data-cites="Sigmund1997">Sigmund (<a href="references.html#ref-Sigmund1997" role="doc-biblioref">1997</a>)</span>; <span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span>, eq. 16</td>
+</tr>
+<tr class="odd">
+<td><code>:sigmund_volume</code></td>
+<td>as <code>:sigmund</code>, with <span class="math inline">\(v_e/v_i\)</span> for meshes of varying element size</td>
+<td><span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span>, eq. 17</td>
+</tr>
+<tr class="even">
+<td><code>:borrvall</code></td>
+<td><span class="math inline">\(\sum_i w_{ei}\rho_i\,\partial f/\partial\rho_i \,/\, \max(\sum_i w_{ei}\rho_i,\varepsilon)\)</span></td>
+<td><span class="citation" data-cites="Borrvall2001">Borrvall (<a href="references.html#ref-Borrvall2001" role="doc-biblioref">2001</a>)</span>; <span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span>, eq. 30</td>
+</tr>
+<tr class="odd">
+<td><code>:bilateral</code></td>
+<td>weights also decay with the difference of the sensitivities</td>
+<td><span class="citation" data-cites="WangWang2005">Wang and Wang (<a href="references.html#ref-WangWang2005" role="doc-biblioref">2005</a>)</span>; <span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span>, eqs. 33–34</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The schemes <code>:sigmund</code>, <code>:sigmund_volume</code> and <code>:borrvall</code> depend on the design, so the filtered gradient is computed with <code>gradient!(out, filter, dfdρ, ρ)</code>. They are meant for continuous designs with an OC update, as in the 99- and 88-line codes. On the binary designs of BESO and GESO they would multiply the sensitivity of every void element by up to <span class="math inline">\(1/\varepsilon\)</span>, so <code>BESO</code> and <code>GESO</code> accept only <code>:plain</code> and <code>:bilateral</code>. The Helmholtz kernel works with <code>:plain</code> and <code>:sigmund</code>, and the two-stage kernel with the three schemes that do not need element-to-element weights.</p>
+<div id="fig-filter-catalogue" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-filter-catalogue-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/03-filters/filter_catalogue.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-filter-catalogue-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.17: The density filters of TopOpt.jl on one problem, computed with TopOpt.jl (half-MBB <span class="math inline">\(60\times20\)</span>, volume fraction 0.5, <span class="math inline">\(p=3\)</span>, <span class="math inline">\(r_{\min}=2.5\)</span>, OC update). Top: the filtered field of a single solid element (a column of <span class="math inline">\(P\)</span>). The two-stage filter reaches 25 elements above 1% of its peak, the three centroid kernels 21, and the Helmholtz filter 37, because its solution has no cut-off and decays exponentially. Middle: the designs. The compliance and the share of gray elements follow the concentration of the kernel: the Gaussian (<span class="math inline">\(c=225.6\)</span>, 32% gray) is the most concentrated and the constant kernel (<span class="math inline">\(c=260.5\)</span>, 56% gray) the least; the cone (<span class="math inline">\(c=237.3\)</span>), the Helmholtz filter (<span class="math inline">\(c=239.9\)</span>) and the default two-stage filter (<span class="math inline">\(c=242.6\)</span>) lie between. Bottom: the classic 99/88-line sensitivity filter, <code>SensFilterFun(solver; rmin, kernel=:cone, scheme=:sigmund)</code> (<span class="math inline">\(c=219.7\)</span>, 33% gray); its analysis sees the unfiltered <span class="math inline">\(\rho\)</span>. The takeaway: at the same <span class="math inline">\(r_{\min}\)</span> the kernels give different effective length scales, so to compare filters, match the spread of the kernel rather than the number <span class="math inline">\(r_{\min}\)</span>.
+</figcaption>
+</figure>
+</div>
+<p><strong>Morphology filters.</strong> <span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span> replaces the average by a smooth maximum (<strong>dilation</strong>) or minimum (<strong>erosion</strong>) over the neighbourhood, written with the Kreisselmeier–Steinhauser function,</p>
+<p><span class="math display">\[
+\tilde\rho_e^{\,\mathrm{dil}}=\frac1\beta\log\sum_{i\in N_e}\hat w_{ei}\,e^{\beta\rho_i},
+\qquad
+\tilde\rho_e^{\,\mathrm{ero}}=1-\frac1\beta\log\sum_{i\in N_e}\hat w_{ei}\,e^{\beta(1-\rho_i)},
+\]</span></p>
+<p>with normalized weights <span class="math inline">\(\hat w\)</span>. For <span class="math inline">\(\beta\to0\)</span> both reduce to the average, and for <span class="math inline">\(\beta\to\infty\)</span> to the exact max and min. Dilation acts like a round deposition tool of radius <span class="math inline">\(r_{\min}\)</span>, so every solid member is at least that wide; erosion is the same for holes. Composing the two gives the volume-preserving <strong>close</strong> (erode after dilate, which fills small holes) and <strong>open</strong> (dilate after erode, which removes thin members), and the four-step close-open and open-close filters. In TopOpt.jl these are <code>MorphologyFilterFun(solver; rmin, operation, β)</code> with <code>operation</code> one of <code>:dilate</code>, <code>:erode</code>, <code>:close</code>, <code>:open</code>, <code>:close_open</code>, <code>:open_close</code> and <code>:open_close_mean</code> (eq. 24). The names of the four-step filters follow <span class="citation" data-cites="SchevenelsSigmund2016">Schevenels and Sigmund (<a href="references.html#ref-SchevenelsSigmund2016" role="doc-biblioref">2016</a>)</span>, who also show that they do not guarantee a length scale in both phases. The text of <span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span> has these two names swapped. β is a mutable field and is raised by continuation; the paper goes from 0.2 to 200.</p>
+<p><strong>Bilateral filters and the modified Heaviside.</strong> The bilateral density filter of <span class="citation" data-cites="WangWang2005">Wang and Wang (<a href="references.html#ref-WangWang2005" role="doc-biblioref">2005</a>)</span> multiplies each distance weight by <span class="math inline">\(\exp(-\tfrac12((\rho_i-\rho_e)/\sigma_r)^2)\)</span>, so neighbours with a very different density count less and edges stay sharper (<code>BilateralDensityFilterFun(solver; rmin, σr)</code>; <span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span>, eqs. 26–27). <span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span> reports that it weakens the regularization for <span class="math inline">\(\sigma_r&lt;1\)</span>. The modified Heaviside projection <span class="math inline">\(\bar\rho=e^{-\beta(1-\tilde\rho)}-(1-\tilde\rho)e^{-\beta}\)</span> (<span class="citation" data-cites="Sigmund2007">Sigmund (<a href="references.html#ref-Sigmund2007" role="doc-biblioref">2007</a>)</span>, eq. 29) is the counterpart of the Heaviside projection of <a href="#sec-projection" class="quarto-xref"><span>Section 7.4</span></a> that pushes towards void and so imposes a minimum <em>hole</em> size; it is <code>ModifiedHeavisideProjectionFun(β)</code>.</p>
+</section>
+<section id="practical-guidance" class="level2" data-number="7.10">
+<h2 data-number="7.10" class="anchored" data-anchor-id="practical-guidance"><span class="header-section-number">7.10</span> Practical guidance</h2>
 <ul>
 <li><strong>Start with a density filter.</strong> It is a true differentiable smoothing of the design, composes cleanly with gradient-based optimizers, and has a well-defined derivative. Use a sensitivity filter mainly with BESO/GESO or as a heuristic regularization.</li>
 <li><strong>Keep the physical field consistent.</strong> Stiffness, volume, stress, and any design-dependent load (a load whose magnitude depends on the density field) should see the same filtered/projected field. If a plot shows the raw design while the analysis uses the filtered field, the plot is misleading.</li>
@@ -1222,22 +1354,25 @@ Figure&nbsp;7.16: Qian’s half-MBB beam in B-spline spaces of different knot sp
 <li><strong>Check the result on a refined mesh.</strong> A filtered design can still depend on the mesh outside the nominal radius, especially with a weak projection or a small radius. The verification chapter lists the checks.</li>
 </ul>
 </section>
-<section id="implementation-map-in-topopt.jl" class="level2" data-number="7.10">
-<h2 data-number="7.10" class="anchored" data-anchor-id="implementation-map-in-topopt.jl"><span class="header-section-number">7.10</span> Implementation map in TopOpt.jl</h2>
+<section id="implementation-map-in-topopt.jl" class="level2" data-number="7.11">
+<h2 data-number="7.11" class="anchored" data-anchor-id="implementation-map-in-topopt.jl"><span class="header-section-number">7.11</span> Implementation map in TopOpt.jl</h2>
 <ul>
 <li><code>src/CheqFilters/CheqFilters.jl</code>: <code>AbstractCheqFilter</code>, <code>AbstractDensityFilter</code>, <code>AbstractSensFilter</code>, <code>FilterMetadata</code>, neighbor search, two-stage sparse filter-matrix construction (<code>_build_filter_matrix</code>, <code>_node_cell_weights</code>, <code>_neighbour_flat</code>), and <code>gradient!</code>.</li>
-<li><code>src/CheqFilters/density_filter.jl</code>: <code>DensityFilterFun</code>, <code>ProjectedDensityFilterFun</code>, and reverse rules.</li>
-<li><code>src/CheqFilters/sens_filter.jl</code>: <code>SensFilterFun</code>, the sensitivity operator, and its reverse rule.</li>
-<li><code>src/Utilities/penalties.jl</code>: <code>HeavisideProjectionFun</code>, <code>SigmoidProjectionFun</code>, <code>ThresholdProjectionFun</code>, <code>ProjectedPenaltyFun</code>, and projection derivatives.</li>
+<li><code>src/CheqFilters/kernels.jl</code>: the kernels <code>TwoStageKernel</code>, <code>ConeKernel</code>, <code>GaussianKernel</code>, <code>ConstantKernel</code>, <code>HelmholtzKernel</code>, <code>filter_kernel</code>, and the element-centroid weight matrix <code>element_weight_matrix</code>.</li>
+<li><code>src/CheqFilters/helmholtz.jl</code>: the PDE filter operator <code>HelmholtzFilterOperator</code>.</li>
+<li><code>src/CheqFilters/density_filter.jl</code>: <code>DensityFilterFun</code> (the <code>kernel</code> switch), <code>ProjectedDensityFilterFun</code>, and reverse rules.</li>
+<li><code>src/CheqFilters/sens_filter.jl</code>: <code>SensFilterFun</code> (the <code>kernel</code> and <code>scheme</code> switches), and its reverse rule.</li>
+<li><code>src/CheqFilters/morphology.jl</code>: <code>MorphologyFilterFun</code> (dilate, erode, open, close, close-open, open-close) and <code>BilateralDensityFilterFun</code>.</li>
+<li><code>src/Utilities/penalties.jl</code>: <code>HeavisideProjectionFun</code>, <code>ModifiedHeavisideProjectionFun</code>, <code>SigmoidProjectionFun</code>, <code>ThresholdProjectionFun</code>, <code>ProjectedPenaltyFun</code>, and projection derivatives.</li>
 <li><code>src/Functions/bspline_density_map.jl</code>: <code>BSplineDensityMap</code>, <code>bspline_control_points</code>, <code>bspline_field</code>, and the reverse rule <span class="math inline">\(N^{\mathsf T}\)</span>.</li>
 <li><code>test/</code> filter, projection, and chain-rule tests; fixed-element tests live separately in <code>test/Functions/test_fixed_element.jl</code>.</li>
 </ul>
 </section>
-<section id="further-reading" class="level2" data-number="7.11">
-<h2 data-number="7.11" class="anchored" data-anchor-id="further-reading"><span class="header-section-number">7.11</span> Further reading</h2>
+<section id="further-reading" class="level2" data-number="7.12">
+<h2 data-number="7.12" class="anchored" data-anchor-id="further-reading"><span class="header-section-number">7.12</span> Further reading</h2>
 <ul>
 <li><span class="citation" data-cites="Bourdin2001">Bourdin (<a href="references.html#ref-Bourdin2001" role="doc-biblioref">2001</a>)</span>: the density filter.</li>
-<li><span class="citation" data-cites="Sigmund1997">Sigmund (<a href="references.html#ref-Sigmund1997" role="doc-biblioref">1997</a>)</span> and <span class="citation" data-cites="Sigmund2001">Sigmund (<a href="references.html#ref-Sigmund2001" role="doc-biblioref">2001</a>)</span>: sensitivity filtering and the 99-line code.</li>
+<li><span class="citation" data-cites="Sigmund1997">Sigmund (<a href="references.html#ref-Sigmund1997" role="doc-biblioref">1997</a>)</span> and <span class="citation" data-cites="Sigmund2001">Sigmund (<a href="references.html#ref-Sigmund2001" role="doc-biblioref">2001a</a>)</span>: sensitivity filtering and the 99-line code.</li>
 <li><span class="citation" data-cites="Bruns2005">Bruns (<a href="references.html#ref-Bruns2005" role="doc-biblioref">2005</a>)</span>: a reevaluation of SIMP with filtering.</li>
 <li><span class="citation" data-cites="DiazSigmund1995">Dı́az and Sigmund (<a href="references.html#ref-DiazSigmund1995" role="doc-biblioref">1995</a>)</span> and <span class="citation" data-cites="SigmundPetersson1998">Sigmund and Petersson (<a href="references.html#ref-SigmundPetersson1998" role="doc-biblioref">1998</a>)</span>: checkerboards and numerical instabilities.</li>
 <li><span class="citation" data-cites="Guest2004">Guest et al. (<a href="references.html#ref-Guest2004" role="doc-biblioref">2004</a>)</span>: nodal design variables and projection for minimum length scale.</li>
@@ -1249,8 +1384,8 @@ Figure&nbsp;7.16: Qian’s half-MBB beam in B-spline spaces of different knot sp
 <li><span class="citation" data-cites="BendsoeSigmund2003">Bendsøe and Sigmund (<a href="references.html#ref-BendsoeSigmund2003" role="doc-biblioref">2003</a>)</span>: textbook treatment of filtering and projection.</li>
 </ul>
 </section>
-<section id="notation" class="level2" data-number="7.12">
-<h2 data-number="7.12" class="anchored" data-anchor-id="notation"><span class="header-section-number">7.12</span> Notation</h2>
+<section id="notation" class="level2" data-number="7.13">
+<h2 data-number="7.13" class="anchored" data-anchor-id="notation"><span class="header-section-number">7.13</span> Notation</h2>
 <p>Symbols that other chapters use differently are listed on the book-wide <a href="./notation.html">Notation</a> page.</p>
 <table class="caption-top table">
 <colgroup>
@@ -1342,8 +1477,8 @@ Figure&nbsp;7.16: Qian’s half-MBB beam in B-spline spaces of different knot sp
 </div>
 </div>
 </section>
-<section id="exercises" class="level2" data-number="7.13">
-<h2 data-number="7.13" class="anchored" data-anchor-id="exercises"><span class="header-section-number">7.13</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="7.14">
+<h2 data-number="7.14" class="anchored" data-anchor-id="exercises"><span class="header-section-number">7.14</span> Exercises</h2>
 <ol type="1">
 <li><strong>A 1D filter by hand.</strong> Build the <span class="math inline">\(5\times5\)</span> row-normalized hat-filter matrix <span class="math inline">\(P\)</span> for five unit elements with <span class="math inline">\(r_{\min}=1.5\)</span> (weights <span class="math inline">\(1.5\)</span> at distance 0 and <span class="math inline">\(0.5\)</span> at distance 1). Compute <span class="math inline">\(P^{\mathsf T}\)</span> and explain why <span class="math inline">\(P\ne P^{\mathsf T}\)</span> near the ends.</li>
 <li><strong>Damping the checkerboard.</strong> Apply the interior rows of the filter in Exercise 1 to <span class="math inline">\((1,0,1,0,1)\)</span> and show that the oscillation amplitude drops from 1 to <span class="math inline">\(0.2\)</span>. Which symmetric three-point weights would remove it completely? <em>Hint:</em> the transfer function of <span class="math inline">\((a,1-2a,a)\)</span> at the Nyquist frequency is <span class="math inline">\(1-4a\)</span>.</li>
@@ -1373,14 +1508,26 @@ Figure&nbsp;7.16: Qian’s half-MBB beam in B-spline spaces of different knot sp
 <div id="ref-AllaireDapognyDelgadoMichailidis2014" class="csl-entry" role="listitem">
 Allaire, Grégoire, Charles Dapogny, Gabriel Delgado, and Georgios Michailidis. 2014. <span>“Multi-Phase Structural Optimization via a Level Set Method.”</span> <em>ESAIM: Control, Optimisation and Calculus of Variations</em> 20 (2): 576–611. <a href="https://doi.org/10.1051/cocv/2013076">https://doi.org/10.1051/cocv/2013076</a>.
 </div>
+<div id="ref-Andreassen2011" class="csl-entry" role="listitem">
+Andreassen, Erik, Anders Clausen, Mattias Schevenels, Boyan S. Lazarov, and Ole Sigmund. 2011. <span>“Efficient Topology Optimization in <span>MATLAB</span> Using 88 Lines of Code.”</span> <em>Structural and Multidisciplinary Optimization</em> 43 (1): 1–16. <a href="https://doi.org/10.1007/s00158-010-0594-7">https://doi.org/10.1007/s00158-010-0594-7</a>.
+</div>
 <div id="ref-BendsoeSigmund2003" class="csl-entry" role="listitem">
 Bendsøe, Martin P., and Ole Sigmund. 2003. <em>Topology Optimization: Theory, Methods, and Applications</em>. 2nd ed. Springer.
+</div>
+<div id="ref-Borrvall2001" class="csl-entry" role="listitem">
+Borrvall, Thomas. 2001. <span>“Topology Optimization of Elastic Continua Using Restriction.”</span> <em>Archives of Computational Methods in Engineering</em> 8 (4): 351–85. <a href="https://doi.org/10.1007/BF02743737">https://doi.org/10.1007/BF02743737</a>.
 </div>
 <div id="ref-Bourdin2001" class="csl-entry" role="listitem">
 Bourdin, Blaise. 2001. <span>“Filters in Topology Optimization.”</span> <em>International Journal for Numerical Methods in Engineering</em> 50 (9): 2143–58. <a href="https://doi.org/10.1002/nme.116">https://doi.org/10.1002/nme.116</a>.
 </div>
 <div id="ref-Bruns2005" class="csl-entry" role="listitem">
 Bruns, Tyler E. 2005. <span>“A Reevaluation of the SIMP Method with Filtering and an Alternative Formulation for Solid–Void Topology Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 30 (6): 428–36. <a href="https://doi.org/10.1007/s00158-005-0537-x">https://doi.org/10.1007/s00158-005-0537-x</a>.
+</div>
+<div id="ref-BrunsTortorelli2001" class="csl-entry" role="listitem">
+Bruns, Tyler E., and Daniel A. Tortorelli. 2001. <span>“Topology Optimization of Non-Linear Elastic Structures and Compliant Mechanisms.”</span> <em>Computer Methods in Applied Mechanics and Engineering</em> 190 (26–27): 3443–59. <a href="https://doi.org/10.1016/S0045-7825(00)00278-4">https://doi.org/10.1016/S0045-7825(00)00278-4</a>.
+</div>
+<div id="ref-BrunsTortorelli2003" class="csl-entry" role="listitem">
+Bruns, Tyler E., and Daniel A. Tortorelli. 2003. <span>“An Element Removal and Reintroduction Strategy for the Topology Optimization of Structures and Compliant Mechanisms.”</span> <em>International Journal for Numerical Methods in Engineering</em> 57 (10): 1413–30. <a href="https://doi.org/10.1002/nme.783">https://doi.org/10.1002/nme.783</a>.
 </div>
 <div id="ref-CourantFriedrichsLewy1928" class="csl-entry" role="listitem">
 Courant, R., K. Friedrichs, and H. Lewy. 1928. <span>“<span>Ü</span>ber Die Partiellen <span>Differenzengleichungen</span> Der Mathematischen <span>Physik</span>.”</span> <em>Mathematische Annalen</em> 100 (1): 32–74. <a href="https://doi.org/10.1007/BF01448839">https://doi.org/10.1007/BF01448839</a>.
@@ -1406,11 +1553,17 @@ Osher, Stanley, and Ronald Fedkiw. 2003. <em>Level Set Methods and Dynamic Impli
 <div id="ref-Qian2013" class="csl-entry" role="listitem">
 Qian, Xiaoping. 2013. <span>“Topology Optimization in b-Spline Space.”</span> <em>Computer Methods in Applied Mechanics and Engineering</em> 265: 15–35. <a href="https://doi.org/10.1016/j.cma.2013.06.001">https://doi.org/10.1016/j.cma.2013.06.001</a>.
 </div>
+<div id="ref-SchevenelsSigmund2016" class="csl-entry" role="listitem">
+Schevenels, Mattias, and Ole Sigmund. 2016. <span>“On the Implementation and Effectiveness of Morphological Close-Open and Open-Close Filters for Topology Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 54 (1): 15–21. <a href="https://doi.org/10.1007/s00158-015-1393-y">https://doi.org/10.1007/s00158-015-1393-y</a>.
+</div>
 <div id="ref-Sigmund1997" class="csl-entry" role="listitem">
 Sigmund, Ole. 1997. <span>“On the Design of Compliant Mechanisms Using Topology Optimization.”</span> <em>Mechanics of Structures and Machines</em> 25 (4): 493–524. <a href="https://doi.org/10.1080/08905459708945415">https://doi.org/10.1080/08905459708945415</a>.
 </div>
 <div id="ref-Sigmund2001" class="csl-entry" role="listitem">
-Sigmund, Ole. 2001. <span>“A 99 Line Topology Optimization Code Written in <span>Matlab</span>.”</span> <em>Structural and Multidisciplinary Optimization</em> 21 (2): 120–27. <a href="https://doi.org/10.1007/s001580050176">https://doi.org/10.1007/s001580050176</a>.
+Sigmund, Ole. 2001a. <span>“A 99 Line Topology Optimization Code Written in <span>Matlab</span>.”</span> <em>Structural and Multidisciplinary Optimization</em> 21 (2): 120–27. <a href="https://doi.org/10.1007/s001580050176">https://doi.org/10.1007/s001580050176</a>.
+</div>
+<div id="ref-Sigmund2001b" class="csl-entry" role="listitem">
+Sigmund, Ole. 2001b. <span>“Design of Multiphysics Actuators Using Topology Optimization – <span>Part II</span>: Two-Material Structures.”</span> <em>Computer Methods in Applied Mechanics and Engineering</em> 190 (49–50): 6605–27. <a href="https://doi.org/10.1016/S0045-7825(01)00252-3">https://doi.org/10.1016/S0045-7825(01)00252-3</a>.
 </div>
 <div id="ref-Sigmund2007" class="csl-entry" role="listitem">
 Sigmund, Ole. 2007. <span>“Morphology-Based Black and White Filters for Topology Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 33 (4-5): 401–24. <a href="https://doi.org/10.1007/s00158-006-0087-x">https://doi.org/10.1007/s00158-006-0087-x</a>.
@@ -1423,6 +1576,9 @@ Tarek, Mohamed. 2021. <span>“Computational Advances in Continuum Topology Opti
 </div>
 <div id="ref-WangLazarovSigmund2011" class="csl-entry" role="listitem">
 Wang, Fengwen, Boyan Stefanov Lazarov, and Ole Sigmund. 2011. <span>“On Projection Methods, Convergence and Robust Formulations in Topology Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 43 (6): 767–84. <a href="https://doi.org/10.1007/s00158-010-0602-y">https://doi.org/10.1007/s00158-010-0602-y</a>.
+</div>
+<div id="ref-WangWang2005" class="csl-entry" role="listitem">
+Wang, Michael Yu, and Shengyin Wang. 2005. <span>“Bilateral Filtering for Structural Topology Optimization.”</span> <em>International Journal for Numerical Methods in Engineering</em> 63 (13): 1911–38. <a href="https://doi.org/10.1002/nme.1347">https://doi.org/10.1002/nme.1347</a>.
 </div>
 </div>
 </section>
