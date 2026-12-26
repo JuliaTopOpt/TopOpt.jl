@@ -173,6 +173,20 @@ def filter_matrix(nelx, nely, rmin, kernel="two_stage", bc=cantilever_bc):
                          shape=(n, n))
 
 
+def stiffness(x, nelx, nely, emin=1e-9, penal=3.0, bc=cantilever_bc):
+    """TopOpt.jl's stiffness matrix K (scipy CSC) and load vector f of the
+    density field x ((nely, nelx) array, row 0 at the top), restricted to the
+    free DOFs, which keep the 88-line DOF order."""
+    import scipy.sparse as sp
+    job = dict(mode="stiffness", nelx=int(nelx), nely=int(nely), bc=_bc_name(bc), emin=float(emin),
+               penal=float(penal), x=_vec(np.asarray(x, float).ravel(order="F")))
+    r = _run(job, script="topopt_eval.jl")
+    n = int(r["n"])
+    K = sp.csc_matrix((np.asarray(r["vals"], float), (np.asarray(r["rows"], int), np.asarray(r["cols"], int))),
+                      shape=(n, n))
+    return K, np.asarray(r["f"], float)
+
+
 def gradcheck(x, d, hs, nelx, nely, rmin, penal=3.0, emin=1e-9, bc=cantilever_bc):
     """Adjoint gradient of c(P x) (TopOpt.jl + Zygote) and c(x ± h d) for each h.
 
