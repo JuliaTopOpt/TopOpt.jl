@@ -1,9 +1,11 @@
 """Computed data for the Chapter "From Density to Stiffness" figures.
 
 The SIMP runs use TopOpt.jl with the 88-line OC update (``manim/topopt_simp.py``;
-plane stress, Q4, penalty-first floor ``E = emin + rho^p (1 - emin)``). The
-custom interpolation laws (RAMP and the like) use the NumPy reference
-``manim/simp88.py``; the rest is closed-form. Run this file
+plane stress, Q4, penalty-first floor ``E = emin + P(rho) (1 - emin)``), also
+for the projected penalty ``ProjectedPenaltyFun``; the compliance curves of
+fixed designs use TopOpt.jl solves (``topopt_simp.compliance``). Only the
+weak-design sweep, whose loads sit on arbitrary nodes, solves with the NumPy
+reference ``manim/simp88.py``; the rest is closed-form. Run this file
 directly to print the numbers quoted in the chapter text and captions.
 
 Set TOPOPT_BOOK_CACHE=/some/dir to cache the expensive runs between renders.
@@ -188,16 +190,13 @@ def env_designs():
 
 def _env_curves(pgrid):
     designs = env_designs()
+    C, CE = topopt_simp.compliance([d["xphys"] for d in designs], ENV_NELX, ENV_NELY,
+                                   [topopt_simp.penalty_spec("power", p) for p in pgrid], emin=1e-3)
     curves = []
-    for d in designs:
-        cs, dcs = [], []
-        for p in pgrid:
-            _, ce, c = fe_solve(d["xphys"], ENV_NELX, ENV_NELY, p, 1e-3, simp88.cantilever_bc)
-            r = np.maximum(d["xphys"], 1e-300)
-            dcdp = float(((1 - 1e-3) * r ** p * (-np.log(r)) * ce).sum())
-            cs.append(c)
-            dcs.append(dcdp)
-        curves.append(dict(p=d["p"], c=np.array(cs), dcdp=np.array(dcs)))
+    for j, d in enumerate(designs):
+        r = np.maximum(d["xphys"], 1e-300)
+        dcdp = [float(((1 - 1e-3) * r ** p * (-np.log(r)) * CE[i, j]).sum()) for i, p in enumerate(pgrid)]
+        curves.append(dict(p=d["p"], c=C[:, j].copy(), dcdp=np.array(dcdp)))
     return curves
 
 
@@ -243,61 +242,24 @@ def heaviside(x, beta):
     return 1 - np.exp(-beta * x) + x * np.exp(-beta)
 
 
-def dheaviside(x, beta):
-    return beta * np.exp(-beta * x) + np.exp(-beta)
+def simp_interp(nelx, nely, penalty, g, volfrac=0.5, rmin=1.5, maxit=300, emin=1e-3, tol=0.01):
+    """88-line OC (TopOpt.jl) with stiffness emin + (1-emin) P(rho_tilde) and volume mean(rho_tilde).
 
-
-def simp_interp(nelx, nely, g, dg, volfrac=0.5, rmin=1.5, bc=simp88.cantilever_bc,
-                maxit=300, emin=1e-3, move=0.2, tol=0.01):
-    """88-line OC with stiffness emin + (1-emin) g(rho_tilde) and volume mean(rho_tilde)."""
-    KE = simp88.element_stiffness()
-    edof = simp88._edof(nelx, nely)
-    iK = np.kron(edof, np.ones((8, 1), dtype=int)).ravel()
-    jK = np.kron(edof, np.ones((1, 8), dtype=int)).ravel()
-    fixed, F = bc(nelx, nely)
-    ndof = F.size
-    free = np.setdiff1d(np.arange(ndof), fixed)
-    H, Hs = simp88._filter_matrix(nelx, nely, rmin)
-    x = np.full(nelx * nely, volfrac)
-    U = np.zeros(ndof)
-    comps = []
-    for it in range(1, maxit + 1):
-        xt = (H @ x) / Hs
-        E = emin + (1 - emin) * g(xt)
-        K = sp.coo_matrix(((KE.ravel()[None, :] * E[:, None]).ravel(), (iK, jK)),
-                          shape=(ndof, ndof)).tocsc()
-        K = (K + K.T) / 2
-        U[:] = 0
-        U[free] = spla.spsolve(K[free][:, free], F[free])
-        ue = U[edof]
-        ce = np.einsum("ij,jk,ik->i", ue, KE, ue)
-        comps.append(float((E * ce).sum()))
-        dc = H @ ((-(1 - emin) * dg(xt) * ce) / Hs)
-        dv = H @ (np.ones_like(x) / Hs)
-        l1, l2 = 0.0, 1e9
-        while (l2 - l1) / (l1 + l2) > 1e-4:
-            lmid = 0.5 * (l1 + l2)
-            xnew = np.clip(x * np.sqrt(np.maximum(-dc, 0) / dv / lmid),
-                           np.maximum(0, x - move), np.minimum(1, x + move))
-            if ((H @ xnew) / Hs).mean() > volfrac:
-                l1 = lmid
-            else:
-                l2 = lmid
-        change = np.abs(xnew - x).max()
-        x = xnew
-        if change < tol and it > 10:
-            break
-    xt = (H @ x) / Hs
-    return dict(xt=xt.reshape(nelx, nely).T.copy(), c=comps[-1], it=it,
-                stiff=g(xt).reshape(nelx, nely).T.copy())
+    penalty: a topopt_simp.penalty_spec; g: the same law in NumPy, for the stiffness field.
+    """
+    snaps, comps = topopt_simp.simp(nelx, nely, volfrac=volfrac, rmin=rmin, maxit=maxit,
+                                    record_every=maxit, emin=emin, tol=tol, penalty=penalty,
+                                    min_it=10)
+    xt = snaps[-1][1]
+    return dict(xt=xt, c=comps[-1], it=len(comps), stiff=g(xt))
 
 
 def projected_penalty_trap():
     def run():
         p, beta = 3.0, 10.0
-        trap = simp_interp(90, 30, lambda r: heaviside(r, beta) ** p,
-                           lambda r: p * heaviside(r, beta) ** (p - 1) * dheaviside(r, beta))
-        plain = simp_interp(90, 30, lambda r: r ** p, lambda r: p * r ** (p - 1))
+        trap = simp_interp(90, 30, topopt_simp.penalty_spec("projected_heaviside", p, beta),
+                           lambda r: heaviside(r, beta) ** p)
+        plain = simp_interp(90, 30, topopt_simp.penalty_spec("power", p), lambda r: r ** p)
         return dict(trap=trap, plain=plain)
     return _cached("projected_penalty_trap", run)
 

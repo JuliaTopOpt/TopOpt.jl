@@ -123,42 +123,21 @@ class JacobianColumnsRows(Scene):
 
 
 def gradient_check_data():
-    import scipy.sparse as sp
-    import scipy.sparse.linalg as spla
-    from simp88 import element_stiffness, _edof, _filter_matrix, cantilever_bc
+    """Adjoint gradient (TopOpt.jl ComplianceFun + DensityFilterFun, through Zygote)
+    against central and forward differences of the same TopOpt.jl compliance."""
+    from topopt_simp import gradcheck
 
-    nelx, nely, p, emin = 20, 10, 3.0, 1e-9
-    KE = element_stiffness()
-    edof = _edof(nelx, nely)
-    iK = np.kron(edof, np.ones((8, 1), int)).ravel()
-    jK = np.kron(edof, np.ones((1, 8), int)).ravel()
-    fixed, F = cantilever_bc(nelx, nely)
-    free = np.setdiff1d(np.arange(F.size), fixed)
-    H, Hs = _filter_matrix(nelx, nely, 1.5)
-
-    def comp(x):
-        xp = (H @ x) / Hs
-        E = emin + xp ** p * (1 - emin)
-        K = sp.coo_matrix(((KE.ravel()[None] * E[:, None]).ravel(), (iK, jK)), shape=(F.size,) * 2).tocsc()
-        U = np.zeros(F.size)
-        U[free] = spla.spsolve(K[free][:, free], F[free])
-        ce = np.einsum("ij,jk,ik->i", U[edof], KE, U[edof])
-        dc = -p * (1 - emin) * xp ** (p - 1) * ce
-        return float((E * ce).sum()), H.T @ (dc / Hs)
-
+    nelx, nely = 20, 10
     rng = np.random.default_rng(1)
     x = 0.3 + 0.4 * rng.random(nelx * nely)
     d = rng.standard_normal(x.size)
     d /= np.linalg.norm(d)
-    c, g = comp(x)
-    exact = g @ d
     hs = 10.0 ** -np.arange(1, 12.01, 0.5)
-    cen, fwd = [], []
-    for h in hs:
-        cp, cm = comp(x + h * d)[0], comp(x - h * d)[0]
-        cen.append(abs((cp - cm) / (2 * h) - exact) / abs(exact))
-        fwd.append(abs((cp - c) / h - exact) / abs(exact))
-    return hs, np.array(cen), np.array(fwd), c, exact
+    r = gradcheck(x, d, hs, nelx, nely, rmin=1.5, penal=3.0, emin=1e-9)
+    c, exact = r["c0"], r["gd"]
+    cen = np.abs((r["cplus"] - r["cminus"]) / (2 * hs) - exact) / abs(exact)
+    fwd = np.abs((r["cplus"] - c) / hs - exact) / abs(exact)
+    return hs, cen, fwd, c, exact
 
 
 class GradientCheck(Scene):
@@ -166,8 +145,8 @@ class GradientCheck(Scene):
         self.camera.background_color = BG
         hs, cen, fwd, c, exact = gradient_check_data()
         self.add(header("A gradient check on a real compliance",
-                        f"20×10 SIMP cantilever, random densities, random unit direction d.  "
-                        f"Adjoint: ∇c·d = {exact:.4f}"))
+                        f"20×10 SIMP cantilever (TopOpt.jl), random densities, random unit direction d.  "
+                        f"Adjoint (Zygote): ∇c·d = {exact:.4f}"))
         lx = lambda h: np.log10(h)
         ly = lambda e: np.log10(max(e, 1e-16))
         c2p, ax = make_plot_axes((-5.6, -2.55), 8.0, 4.9, (-12, -1), (-10, 1),
@@ -198,14 +177,18 @@ class GradientCheck(Scene):
         self.add(M(f"best central: {cen[ib]:.0e} at h = {hs[ib]:.0e}", 16, GREEN).move_to(pb + np.array([0.3, -0.42, 0])))
         self.add(legend_block([legend_row("central (J(x+hd) − J(x−hd)) / 2h", BLUE, font_size=16),
                                legend_row("forward (J(x+hd) − J(x)) / h", ORANGE, font_size=16)], (-1.2, 2.2)))
+        # relative noise of c, read off the left arm: central error ≈ (δ c / h) / |∇c·d|
+        left = hs <= 1e-8
+        noise = np.median(cen[left] * hs[left] * abs(exact) / c) / np.finfo(float).eps
+        noise = int(round(noise, -2))
         pc = (5.0, -0.3)
         self.add(rounded_panel(pc, 3.7, 5.2))
         self.add(VGroup(
             M("<b>Reading the V</b>", 19),
             M("right arm: truncation", 16, INK), M("error ∝ h² (central) or h", 15, MUTED),
             M("left arm: round-off", 16, INK), M("error ∝ noise / h", 15, MUTED),
-            M("the noise in J comes from the", 16, INK), M("sparse solve: about 200 ε<sub>mach</sub>", 15, MUTED),
+            M("the noise in J comes from the", 16, INK), M(f"sparse solve: about {noise} ε<sub>mach</sub>", 15, MUTED),
             M("(read off the left arm)", 15, MUTED),
-            M("so the best h is ≈ 1e-4 here,", 16, GREEN), M("not ε<sub>mach</sub><sup>1/3</sup> ≈ 6e-6", 16, GREEN),
+            M(f"so the best h is ≈ {hs[ib]:.0e} here,", 16, GREEN), M("not ε<sub>mach</sub><sup>1/3</sup> ≈ 6e-6", 16, GREEN),
             M("a bug shows as a floor", 16, ROSE), M("at 1e-3 or worse for all h", 15, ROSE),
         ).arrange(DOWN, buff=0.1).move_to([pc[0], pc[1], 0]))

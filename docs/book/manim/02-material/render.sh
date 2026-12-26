@@ -14,10 +14,10 @@ RESOLUTION="1600,900"
 mkdir -p "$OUT" "$MEDIA"
 
 render_static() {
-    local name="$1" scene="$2"
+    local name="$1" scene="$2" file="${3:-figures.py}"
     local media="$MEDIA/static-$scene"
     "$MANIM_BIN" -qm -r "$RESOLUTION" -s --media_dir "$media" \
-        -o "$scene" "$HERE/figures.py" "$scene"
+        -o "$scene" "$HERE/$file" "$scene"
     local png
     png="$(find "$media/images" -name "$scene.png" -print -quit)"
     cp "$png" "$OUT/$name.png"
@@ -49,5 +49,6 @@ render_anim weak_modes WeakModes
 render_static penalty_envelope PenaltyEnvelope
 render_anim penalty_sweep PenaltySweep
 render_static projected_penalty_trap ProjectedPenaltyTrap
+render_static ramp_concavity_slice RampConcavitySlice extra_figures.py
 
 echo "Wrote figures to $OUT"

@@ -12,8 +12,16 @@
 # Element arrays in the job and result use the column-major order of the
 # 88-line code (element e = ely + elx * nely, ely counted from the top), so the
 # Python side (topopt_simp.py) can keep its array conventions.
+#
+# Optional job keys (absent = the 88-line defaults):
+#   "penalty"  {"kind": "power" | "rational" | "projected_heaviside", "p", "beta"}:
+#              PowerPenaltyFun(p), RationalPenaltyFun(p) (RAMP) or
+#              ProjectedPenaltyFun(PowerPenaltyFun(p), HeavisideProjectionFun(beta));
+#              default PowerPenaltyFun(penal)
+#   "oc_exponent"  OC damping exponent η in x·(−∂c/∂x / λ ∂V/∂x)^η (default 0.5)
+#   "min_it"   iterations before the change test may stop the run (default 5)
 
-using TopOpt, Zygote, JSON, LinearAlgebra, SparseArrays
+using TopOpt, Zygote, ForwardDiff, JSON, LinearAlgebra, SparseArrays
 
 const ALL_KEYS = (
     "nelx",
@@ -44,6 +52,20 @@ function make_problem(bc, nelx, nely)
 end
 
 # perm[c] = index (1-based, 88-line order) of TopOpt.jl cell c
+function make_penalty(job)
+    spec = get(job, "penalty", nothing)
+    spec === nothing && return PowerPenaltyFun(Float64(job["penal"]))
+    kind, p = spec["kind"], Float64(spec["p"])
+    kind == "power" && return PowerPenaltyFun(p)
+    kind == "rational" && return RationalPenaltyFun(p)
+    if kind == "projected_heaviside"
+        return ProjectedPenaltyFun(
+            PowerPenaltyFun(p), HeavisideProjectionFun(Float64(spec["beta"]))
+        )
+    end
+    return error("unknown penalty $kind")
+end
+
 function cell_permutation(problem, nelx, nely)
     grid = problem.ch.dh.grid
     perm = zeros(Int, getncells(grid))
@@ -67,8 +89,12 @@ function run_job(job)
     maxit, record_every = Int(job["maxit"]), Int(job["record_every"])
     emin, tol, move = Float64(job["emin"]), Float64(job["tol"]), Float64(job["move"])
     filt = rmin > 0 ? String(job["filt"]) : "none"
+    oc_exp = Float64(get(job, "oc_exponent", 0.5))
+    min_it = Int(get(job, "min_it", 5))
+    damp(r) = oc_exp == 0.5 ? sqrt(r) : r^oc_exp  # sqrt: bit-identical to the 88-line update
+    pen = make_penalty(job)
     problem = make_problem(job["bc"], nelx, nely)
-    solver = FEASolver(DirectSolver, problem; xmin=emin, penalty=PowerPenaltyFun(penal))
+    solver = FEASolver(DirectSolver, problem; xmin=emin, penalty=pen)
     comp = ComplianceFun(solver)
     n = nelx * nely
     perm = cell_permutation(problem, nelx, nely)
@@ -93,6 +119,7 @@ function run_job(job)
     xPhys = phys(x)
     snaps = Any[]
     comps = Float64[]
+    changes = Float64[]
     lmid = 0.0
     ce = zeros(n)
     dc = zeros(n)
@@ -103,7 +130,8 @@ function run_job(job)
         c, pb = Zygote.pullback(y -> comp(PseudoDensities(y)), xPhys)
         dcP = pb(1.0)[1]
         # solid element energies u_eᵀ K_e⁰ u_e, recovered from the SIMP derivative
-        ce = -dcP ./ max.(penal * (1 - emin) .* xPhys .^ (penal - 1), 1e-300)
+        dpen = [ForwardDiff.derivative(pen, xi) for xi in xPhys]
+        ce = -dcP ./ max.((1 - emin) .* dpen, 1e-300)
         dv = ones(n)
         if filt == "density"
             dc = H' * dcP
@@ -119,7 +147,7 @@ function run_job(job)
         while (l2 - l1) > 1e-3 * (l1 + l2) && l2 > 1e-300
             lmid = 0.5 * (l1 + l2)
             xnew = clamp.(
-                x .* sqrt.(max.(-dc, 0) ./ dv ./ lmid),
+                x .* damp.(max.(-dc, 0) ./ dv ./ lmid),
                 max.(0, x .- move),
                 min.(1, x .+ move),
             )
@@ -134,15 +162,17 @@ function run_job(job)
         x = xnew
         xPhys = phys(x)
         push!(comps, c)
+        push!(changes, change)
         if k % record_every == 0 || k == 1
             push!(snaps, (k, to88(xPhys)))
         end
-        change < tol && k > 5 && break
+        change < tol && k > min_it && break
     end
     snaps[end][1] != it && push!(snaps, (it, to88(xPhys)))
     return Dict(
         "snaps" => [Dict("it" => s[1], "xPhys" => s[2]) for s in snaps],
         "comps" => comps,
+        "changes" => changes,
         "x" => to88(x),
         "xPhys" => to88(xPhys),
         "lam" => lmid,
@@ -247,11 +277,18 @@ function run_projected(job)
     )
 end
 
-job = JSON.parsefile(ARGS[1]; null=nothing)
-for k in ALL_KEYS
-    haskey(job, k) || error("job is missing $k")
+function main(args)
+    job = JSON.parsefile(args[1]; null=nothing)
+    for k in ALL_KEYS
+        haskey(job, k) || error("job is missing $k")
+    end
+    res = haskey(job, "betas") ? run_projected(job) : run_job(job)
+    open(args[2], "w") do io
+        return JSON.print(io, res)
+    end
 end
-res = haskey(job, "betas") ? run_projected(job) : run_job(job)
-open(ARGS[2], "w") do io
-    return JSON.print(io, res)
+
+# run as a script; topopt_eval.jl includes this file for its helpers
+if abspath(PROGRAM_FILE) == @__FILE__
+    main(ARGS)
 end

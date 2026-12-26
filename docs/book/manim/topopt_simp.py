@@ -74,26 +74,79 @@ def _run(job, script="topopt_simp.jl"):
 
 def simp(nelx, nely, volfrac=0.5, penal=3.0, rmin=1.5, bc=cantilever_bc,
          maxit=100, record_every=1, emin=1e-9, filt="density", tol=0.01,
-         move=0.2, x0=None, return_x=False, return_info=False):
+         move=0.2, x0=None, return_x=False, return_info=False, penalty=None,
+         oc_exponent=0.5, min_it=5):
     """Run SIMP with TopOpt.jl and return (snapshots, compliances[, x or info]) like simp88.simp.
 
     snapshots: list of (iteration, xPhys as (nely, nelx) array, row 0 at the top).
     Element vectors (x0, info arrays) use the 88-line order e = ely + elx * nely.
+    penalty: None (PowerPenaltyFun(penal)) or a dict, see `penalty_spec`.
+    oc_exponent: damping exponent of the OC update (0.5 in the 88-line code).
+    min_it: iterations before the change test may stop the run.
+    info (return_info) also holds "changes", the max design change per iteration.
     """
     job = dict(nelx=int(nelx), nely=int(nely), volfrac=float(volfrac), penal=float(penal),
                rmin=float(rmin), bc=_bc_name(bc), maxit=int(maxit), record_every=int(record_every),
                emin=float(emin), filt=str(filt), tol=float(tol), move=float(move),
                x0=None if x0 is None else [float(v) for v in np.asarray(x0, float).ravel()])
+    # optional keys only when set, so the cache keys of default runs do not change
+    if penalty is not None:
+        job["penalty"] = penalty
+    if oc_exponent != 0.5:
+        job["oc_exponent"] = float(oc_exponent)
+    if min_it != 5:
+        job["min_it"] = int(min_it)
     r = _run(job)
     snaps = [(s["it"], np.asarray(s["xPhys"]).reshape(nelx, nely).T.copy()) for s in r["snaps"]]
     comps = list(r["comps"])
     if return_info:
         info = {k: np.asarray(r[k], float) for k in ("x", "xPhys", "ce", "dc")}
         info["lam"] = float(r["lam"])
+        info["changes"] = np.asarray(r.get("changes", []), float)
         return snaps, comps, info
     if return_x:
         return snaps, comps, np.asarray(r["x"], float)
     return snaps, comps
+
+
+def penalty_spec(kind, p, beta=None):
+    """Penalty for `simp`/`compliance`: "power" (PowerPenaltyFun(p)), "rational"
+    (RationalPenaltyFun(p), i.e. RAMP with q = p) or "projected_heaviside"
+    (ProjectedPenaltyFun(PowerPenaltyFun(p), HeavisideProjectionFun(beta)))."""
+    spec = dict(kind=str(kind), p=float(p))
+    if beta is not None:
+        spec["beta"] = float(beta)
+    return spec
+
+
+def _vec(v):
+    return [float(t) for t in np.asarray(v, float).ravel()]
+
+
+def compliance(fields, nelx, nely, penalties, emin=1e-9, bc=cantilever_bc):
+    """Compliance of each physical density field (88-line element order, no filter)
+    under each penalty spec (see `penalty_spec`), in one Julia run.
+
+    Returns (C, CE): C[i, j] is the compliance of field j under penalty i and
+    CE[i, j] its solid element energies u_e^T K_e^0 u_e.
+    """
+    job = dict(mode="compliance", nelx=int(nelx), nely=int(nely), bc=_bc_name(bc), emin=float(emin),
+               penalties=list(penalties), fields=[_vec(f) for f in fields])
+    r = _run(job, script="topopt_eval.jl")
+    return np.asarray(r["comps"], float), np.asarray(r["ce"], float)
+
+
+def gradcheck(x, d, hs, nelx, nely, rmin, penal=3.0, emin=1e-9, bc=cantilever_bc):
+    """Adjoint gradient of c(P x) (TopOpt.jl + Zygote) and c(x ± h d) for each h.
+
+    Returns dict(c0, gd = grad . d, grad, hs, cplus, cminus) as NumPy values.
+    """
+    job = dict(mode="gradcheck", nelx=int(nelx), nely=int(nely), bc=_bc_name(bc), emin=float(emin),
+               penal=float(penal), rmin=float(rmin), x=_vec(x), d=_vec(d), hs=_vec(hs))
+    r = _run(job, script="topopt_eval.jl")
+    out = {k: np.asarray(r[k], float) for k in ("grad", "hs", "cplus", "cminus")}
+    out.update(c0=float(r["c0"]), gd=float(r["gd"]))
+    return out
 
 
 def simp_projected(nelx, nely, volfrac=0.5, penal=3.0, rmin=2.5, bc=halfmbb_bc, betas=(1.0,),

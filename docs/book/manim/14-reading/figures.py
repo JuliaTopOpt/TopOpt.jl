@@ -348,7 +348,7 @@ class HistoryDiagnosticsComputed(Scene):
         self.camera.background_color = BG
         head = header(
             "What a history reveals: one healthy run and two failures",
-            "Computed: TopOpt.jl MMA87 (left, right) and NumPy OC (middle), all on the 60 × 20 cantilever",
+            "Computed: TopOpt.jl MMA87 (left, right) and OC with TopOpt.jl solves (middle), all on the 60 × 20 cantilever",
         )
         out = Group()
         for cx in (-4.75, 0.0, 4.75):
@@ -393,8 +393,8 @@ class HistoryDiagnosticsComputed(Scene):
         out.add(ax2)
         for arr, col in [(osc, ORANGE), (ok, GREEN)]:
             out.add(VMobject(color=col, stroke_width=2.6).set_points_as_corners([c2q(i + 1, np.clip(np.log10(v), 2, 10)) for i, v in enumerate(arr)]))
-        out.add(VGroup(legend_row("move 0.2, η = 0.5", GREEN, font_size=11), legend_row("move 1.0, η = 2", ORANGE, font_size=11)).arrange(DOWN, aligned_edge=LEFT, buff=0.04).move_to([cx + 0.7, 1.45, 0]))
-        out.add(T(f"final c: {ok[-1]:.0f} vs {osc[-1]:.0f}, still jumping", 11, MUTED).move_to([cx + 0.75, 0.85, 0]))  # right of the spikes
+        out.add(VGroup(legend_row("move 0.2, η = 0.5", GREEN, font_size=11), legend_row("move 1.0, η = 2", ORANGE, font_size=11)).arrange(RIGHT, buff=0.3).move_to([cx, 1.4, 0]))
+        out.add(T(f"final c: {ok[-1]:.0f} vs {osc[-1]:.0e}, still jumping".replace("e+0", "e"), 11, MUTED).move_to([cx, 1.8, 0]))  # between title and legend, clear of the spikes
         # (c) infeasible
         cx = 4.75
         inf = np.loadtxt(_RUNS / "path_infeas.txt")
