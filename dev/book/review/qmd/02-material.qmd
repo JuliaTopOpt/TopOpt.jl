@@ -216,7 +216,7 @@ gives a compact account of these results and their assumptions.
 
 @fig-ramp-concavity-slice shows the concavity numerically on a small cantilever. Compliance is evaluated along straight lines through the uniform design $\rho=0.5$ that keep the material volume fixed. The void stiffness is set high on purpose ($E_{\min}=0.1$) so that the change appears at moderate $p$.
 
-![Compliance of a $40\times20$ cantilever with the RAMP law $E(\rho)=E_{\min}+(1-E_{\min})\,\rho/(1+p(1-\rho))$, $E_{\min}=0.1$, along volume-preserving lines $\rho=0.5+t\,d$ with $\sum_e d_e=0$ (computed with the 88-line NumPy port). Left: $c(t)/c(0)-1$ along a random direction $d$ for five values of $p$. The curve bends upward for $p=0$ and downward from $p=5$ on. Right: the normalized curvature $c''(0)/c(0)$ (central difference) against $p$, for the random direction (black) and for a direction that moves material towards the cells with the highest strain energy (purple). The curvature changes sign near $p\approx2.4$ for the first and near $p\approx5.6$ for the second. Along a direction where the compliance is concave, its minimum on a segment lies at an end point, which is the mechanism that favors 0/1 designs.](figures/02-material/ramp_concavity_slice.png){#fig-ramp-concavity-slice fig-alt="Two panels. Left: normalized compliance against step length for RAMP parameters 0, 2, 5, 9 and 20; the p=0 curve is convex and the curves for p of 5 and above are concave. Right: curvature at the uniform design against p for two directions, positive for small p and negative beyond about 2.4 and 5.6."}
+![Compliance of a $40\times20$ cantilever with the RAMP law $E(\rho)=E_{\min}+(1-E_{\min})\,\rho/(1+p(1-\rho))$, $E_{\min}=0.1$, along volume-preserving lines $\rho=0.5+t\,d$ with $\sum_e d_e=0$ (computed with TopOpt.jl: `PointLoadCantilever` and `RationalPenaltyFun`). Left: $c(t)/c(0)-1$ along a random direction $d$ for five values of $p$. The curve bends upward for $p=0$ and downward from $p=5$ on. Right: the normalized curvature $c''(0)/c(0)$ (central difference) against $p$, for the random direction (black) and for a direction that moves material towards the cells with the highest strain energy (purple). The curvature changes sign near $p\approx2.4$ for the first and near $p\approx5.6$ for the second. Along a direction where the compliance is concave, its minimum on a segment lies at an end point, which is the mechanism that favors 0/1 designs.](figures/02-material/ramp_concavity_slice.png){#fig-ramp-concavity-slice fig-alt="Two panels. Left: normalized compliance against step length for RAMP parameters 0, 2, 5, 9 and 20; the p=0 curve is convex and the curves for p of 5 and above are concave. Right: curvature at the uniform design against p for two directions, positive for small p and negative beyond about 2.4 and 5.6."}
 
 **Try it.** The widget below shows five converged designs of the same
 cantilever, one per penalty exponent, next to the curve $g(\rho)=\rho^p$.
@@ -419,16 +419,16 @@ replacement for the penalty, and here it sits *inside the stiffness only*:
 the unprojected density. Because the one-sided Heaviside lifts gray values,
 $\Pi_{10}(0.25)^3\approx0.77$, a density of 0.25 costs a quarter of the
 volume but delivers three quarters of the solid stiffness. Gray material
-becomes a *better* buy than solid (@fig-projected-penalty-trap). In a computed
-run on the $90\times30$ cantilever (density filter $r_{\min}=1.5$, 50%
+becomes a *better* buy than solid (@fig-projected-penalty-trap). In a run with
+TopOpt.jl's `ProjectedPenaltyFun` on the $90\times30$ cantilever (density filter $r_{\min}=1.5$, 50%
 volume), the optimizer exploits this: 99% of the filtered field is gray, yet
-the stiffness field $\Pi(\tilde\rho)^3$ looks almost solid black (8% gray),
-and the reported compliance, 119.9, is far below the 186.8 of the plain
+the stiffness field $\Pi(\tilde\rho)^3$ looks almost solid black (10% gray),
+and the reported compliance, 119.8, is far below the 191.8 of the plain
 $\rho^3$ run. Neither the low compliance nor the black picture describes a
 manufacturable design. Use this composite only together with a projection
 that is also applied to the field the volume constraint sees, or not at all.
 
-![What happens when a projection is applied inside the penalty but not to the volume (computed). Left: stiffness per unit volume; with $\Pi_{10}(\tilde\rho)^3$ (red) intermediate densities are up to 3.2 times *more* efficient than solid (peak near $\tilde\rho=0.2$). Middle: the optimized filtered density, which the volume constraint counts, is almost entirely gray. Right: the stiffness field the analysis uses looks black. A plot of the right panel would hide the problem completely.](figures/02-material/projected_penalty_trap.png){#fig-projected-penalty-trap}
+![What happens when a projection is applied inside the penalty but not to the volume (computed with TopOpt.jl's `ProjectedPenaltyFun` and the 88-line OC update). Left: stiffness per unit volume; with $\Pi_{10}(\tilde\rho)^3$ (red) intermediate densities are up to 3.2 times *more* efficient than solid (peak near $\tilde\rho=0.2$). Middle: the optimized filtered density, which the volume constraint counts, is almost entirely gray. Right: the stiffness field the analysis uses looks black. A plot of the right panel would hide the problem completely.](figures/02-material/projected_penalty_trap.png){#fig-projected-penalty-trap}
 
 Section
 [Filters and Projections](03-filters.qmd) describes the projection formulas,
@@ -1066,7 +1066,7 @@ Symbols that other chapters use differently are listed on the book-wide
 
 - Code listings: Julia 1.12.6; TopOpt 0.18.0.
 - Figure drawing and NumPy computations (`manim/02-material/`): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.
-- SIMP runs in the figures (`manim/topopt_simp.jl`, driven from `manim/topopt_simp.py`): Julia 1.12.6; TopOpt 0.18.2.
+- SIMP runs and fixed-design solves in the figures (`manim/topopt_simp.jl` and `manim/topopt_eval.jl`, driven from `manim/topopt_simp.py`): Julia 1.12.6; TopOpt 0.18.2.
 
 Newer releases may print slightly different numbers or iteration counts.
 

@@ -103,7 +103,7 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-847a3a158921879617e88753e9c54843.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -1009,14 +1009,14 @@ dJ=\bar u^{\mathsf T}du=-\bar u^{\mathsf T}K^{-1}dK\,u=-\lambda^{\mathsf T}dK\,u
 <p><a href="#fig-gradient-check" class="quarto-xref">Figure&nbsp;<span>9.3</span></a> repeats the check on a real compliance. Will the best step be larger or smaller than the <span class="math inline">\(6\times10^{-6}\)</span> of a function computed to full precision, and will the best error be better or worse than <span class="math inline">\(10^{-10}\)</span>?</p>
 </div>
 </div>
-<p><a href="#fig-gradient-check" class="quarto-xref">Figure&nbsp;<span>9.3</span></a> shows a real check on a <span class="math inline">\(20\times10\)</span> SIMP cantilever. The noise in <span class="math inline">\(c\)</span> is about <span class="math inline">\(200\,\epsilon_{\mathrm{mach}}\)</span>, the best central-difference error is <span class="math inline">\(3\times10^{-9}\)</span> at <span class="math inline">\(h\approx3\times10^{-4}\)</span>, and forward differences bottom out near <span class="math inline">\(2\times10^{-6}\)</span>. Errors of <span class="math inline">\(10^{-6}\)</span> to <span class="math inline">\(10^{-9}\)</span> are a pass for a finite-element gradient.</p>
+<p><a href="#fig-gradient-check" class="quarto-xref">Figure&nbsp;<span>9.3</span></a> shows a real check on a <span class="math inline">\(20\times10\)</span> SIMP cantilever, with the compliance and its adjoint gradient from TopOpt.jl (<code>ComplianceFun</code> after <code>DensityFilterFun</code>, differentiated by Zygote). The noise in <span class="math inline">\(c\)</span> is about <span class="math inline">\(300\,\epsilon_{\mathrm{mach}}\)</span>, the best central-difference error is <span class="math inline">\(6\times10^{-9}\)</span> at <span class="math inline">\(h\approx3\times10^{-4}\)</span>, and forward differences bottom out near <span class="math inline">\(1.4\times10^{-6}\)</span>. Errors of <span class="math inline">\(10^{-6}\)</span> to <span class="math inline">\(10^{-9}\)</span> are a pass for a finite-element gradient.</p>
 <div id="fig-gradient-check" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-gradient-check-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/ad/gradient_check.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-gradient-check-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;9.3: A gradient check on the compliance of a 20×10 SIMP cantilever with random densities, along a random unit direction (computed with the NumPy reference code). Central differences (blue) fall with slope 2 to a best relative error of <span class="math inline">\(3\times10^{-9}\)</span> near <span class="math inline">\(h=3\times10^{-4}\)</span>, then rise with slope <span class="math inline">\(-1\)</span> as round-off from the linear solve takes over. Forward differences (orange) fall only with slope 1.
+Figure&nbsp;9.3: A gradient check on the compliance of a 20×10 SIMP cantilever with random densities, along a random unit direction (computed with TopOpt.jl: the adjoint gradient by Zygote, the differences from the same <code>ComplianceFun</code>). Central differences (blue) fall with slope 2 to a best relative error of <span class="math inline">\(6\times10^{-9}\)</span> near <span class="math inline">\(h=3\times10^{-4}\)</span>, then rise with slope <span class="math inline">\(-1\)</span> as round-off from the linear solve takes over. Forward differences (orange) fall only with slope 1.
 </figcaption>
 </figure>
 </div>
@@ -1152,7 +1152,8 @@ Figure&nbsp;9.3: A gradient check on the compliance of a 20×10 SIMP cantilever 
 <h2 class="unnumbered software-versions anchored" data-anchor-id="software-versions">Software versions</h2>
 <ul>
 <li>Code listings: Julia 1.12.6; FiniteDifferences 0.12.35, LinearAlgebra (standard library), TopOpt 0.18.0, Zygote 0.7.10.</li>
-<li>Figure drawing and NumPy computations (<code>manim/ad/</code>): Python 3.12.13 with NumPy 2.5.5, SciPy 1.18.1 and Manim Community 0.22.1.</li>
+<li>Figure drawing (<code>manim/ad/</code>): Python 3.12.13 with NumPy 2.5.5 and Manim Community 0.22.1.</li>
+<li>Gradient check in the figure (<code>manim/topopt_eval.jl</code>, driven from <code>manim/topopt_simp.py</code>): Julia 1.12.6; TopOpt 0.18.2, Zygote 0.7.10.</li>
 </ul>
 <p>Newer releases may print slightly different numbers or iteration counts.</p>
 <!-- software-versions:end -->
