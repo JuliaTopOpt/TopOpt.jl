@@ -38,10 +38,10 @@ main.content {
   right: 1rem;
   z-index: 1040;
 }
-body.toc-hidden #quarto-margin-sidebar {
+html.toc-hidden #quarto-margin-sidebar {
   display: none !important;
 }
-body.toc-hidden #quarto-document-content {
+html.toc-hidden #quarto-document-content {
   grid-column: body-content-start / page-end-inset !important;
 }
 @media (max-width: 1320px) {

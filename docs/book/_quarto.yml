@@ -111,6 +111,7 @@ format:
     canonical-url: true
     image: preview.png
     include-in-header:
+      - toc-early.html
       - umami.html
       - mobile-nav.html
       - seo.html
