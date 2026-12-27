@@ -13,10 +13,10 @@ RESOLUTION="1600,900"
 mkdir -p "$OUT" "$MEDIA"
 
 render_static() {
-    local name="$1" scene="$2"
+    local name="$1" scene="$2" src="${3:-figures.py}"
     local media="$MEDIA/static-$scene"
     "$MANIM_BIN" -qm -r "$RESOLUTION" -s --media_dir "$media" \
-        -o "$scene" "$HERE/figures.py" "$scene"
+        -o "$scene" "$HERE/$src" "$scene"
     local png
     png="$(find "$media/images" -name "$scene.png" -print -quit)"
     cp "$png" "$OUT/$name.png"
@@ -56,6 +56,7 @@ render_static boundary_value_problem BoundaryValueProblem
 render_static plane_stress_strain PlaneStressStrain
 render_static virtual_work VirtualWork
 render_static q4_shape_functions Q4ShapeFunctions
+render_static q4_eigenmodes Q4Eigenmodes extra_figures.py
 render_static gauss_quadrature GaussQuadrature
 render_static dof_numbering_spy DofNumberingSpy
 render_static bc_spectrum BCSpectrum

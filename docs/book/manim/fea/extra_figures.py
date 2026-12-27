@@ -108,8 +108,8 @@ class Q4Eigenmodes(Scene):
             for a in range(4):
                 self.add(Dot(warp(XI[a], ETA[a]), radius=0.05, color=col))
             self.add(T(name, 19, INK, BOLD).move_to([cx, cy + 1.02, 0]))
-            self.add(M(f"λ = {abs(lam):.4f}", 16, col).move_to([cx, cy - 0.98, 0]))
-            self.add(M(f"1×1 rule: {abs(e1):.4f}", 15, MUTED).move_to([cx, cy - 1.28, 0]))
+            self.add(M(f"energy λ, 2×2 rule: {abs(lam):.4f}", 16, col).move_to([cx, cy - 0.98, 0]))
+            self.add(M(f"1×1 rule: {abs(e1):.4f}", 16, MUTED).move_to([cx, cy - 1.28, 0]))
         self.add(M("<span foreground='#475569'>gray</span>: rigid-body modes, zero energy;   "
                    "<span foreground='#EA580C'>orange</span>: energy only with 2×2 points (hourglass, zero for the 1×1 rule);   "
                    "<span foreground='#2563EB'>blue</span>: seen by both rules", 15, INK).move_to([0, -3.75, 0]))

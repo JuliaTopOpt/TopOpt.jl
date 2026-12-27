@@ -691,6 +691,9 @@ def _report_distant_changes(scene, before, after, gap=3.0):
             boxes.append([lo[0], lo[1], hi[0], hi[1]])
     fw, fh = config.frame_width, config.frame_height
     boxes = [b for b in boxes if (b[2] - b[0]) < 0.8 * fw or (b[3] - b[1]) < 0.8 * fh]
+    # ignore invisible bookkeeping (ValueTrackers, empty groups): zero-size or off-frame boxes
+    boxes = [b for b in boxes if (b[2] - b[0]) + (b[3] - b[1]) > 1e-3
+             and b[2] > -fw / 2 and b[0] < fw / 2 and b[3] > -fh / 2 and b[1] < fh / 2]
     if not boxes:
         return
     # merge boxes closer than 1 unit into clusters

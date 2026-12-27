@@ -211,6 +211,7 @@ class BarAssembly(Scene):
         k2 = local_matrix([-2.50, -1.02, 0], AMBER_BG, AMBER_STROKE, AMBER, "K<sub>2</sub><sup>0</sup>", ORANGE)
         lcap1 = T("nodes 1–2", 15.5, MUTED).move_to([-4.60, -1.88, 0])
         lcap2 = T("nodes 2–3", 15.5, MUTED).move_to([-2.50, -1.88, 0])
+        k0note = TL(r"$K_e^0$: stiffness of element $e$ with $EA/\ell=1$", 16, MUTED).move_to([-3.55, -2.25, 0])
 
         rtitle = T("Assembled matrix K", 22, INK, BOLD).move_to([3.55, 1.55, 0])
         cell = 0.72
@@ -268,7 +269,7 @@ class BarAssembly(Scene):
             k1,
             k2,
             lcap1,
-            lcap2,
+            lcap2, k0note,
             rtitle,
             matrix_group,
             brackets,
@@ -839,9 +840,13 @@ class Q4ShapeFunctions(Scene):
             sx = "−" if xa < 0 else "+"
             sy = "−" if ya < 0 else "+"
             self.add(M(f"M<sub>{a + 1}</sub> = ¼(1 {sx} ξ)(1 {sy} η)", 17, INK).move_to([cx, -1.6, 0]))
+        key = VGroup(*[Rectangle(width=0.12, height=0.22, stroke_width=0, fill_color=soft_blue_color(i / 29), fill_opacity=1)
+                       for i in range(30)]).arrange(RIGHT, buff=0).move_to([0.6, -2.12, 0])
+        self.add(key, TL(r"colour = value of $M_a$:", 16, MUTED).next_to(key, LEFT, buff=0.55),
+                 TL("0", 16, MUTED).next_to(key, LEFT, buff=0.12), TL("1", 16, MUTED).next_to(key, RIGHT, buff=0.12))
         self.add(M("Each is bilinear: linear along every edge, so neighbouring elements agree on shared edges.\n"
                    "They sum to 1 everywhere, which is why a rigid translation is represented exactly.",
-                   17, MUTED).move_to([0, -2.85, 0]))
+                   17, MUTED).move_to([0, -3.0, 0]))
 
 
 class IsoparametricMap(Scene):
@@ -967,6 +972,16 @@ class IsoparametricMapStatic(Scene):
             txt.move_to([cx, -2.15, 0])
             g.add(txt)
             panels.add(g)
+        def ramp(c0, c1, n=24):
+            return VGroup(*[Rectangle(width=0.1, height=0.26, stroke_width=0, fill_opacity=1,
+                                      fill_color=interpolate_color(ManimColor(c0), ManimColor(c1), i / (n - 1)))
+                            for i in range(n)]).arrange(RIGHT, buff=0)
+        key = VGroup(TL("colour of each cell:", 20, MUTED),
+                     ramp(ROSE, "#FECDD3"), TL(r"$\det J<0$ (folded)", 20, ROSE),
+                     ramp("#DBEAFE", BLUE), TL(r"$\det J>0$, darker = larger", 20, BLUE)).arrange(RIGHT, buff=0.2)
+        key[3].shift(RIGHT * 0.5); key[4].shift(RIGHT * 0.5)
+        key.next_to(panels, DOWN, buff=0.3)
+        panels.add(key)
         head = header("The isoparametric map and det J",
                       "x(ξ) = Σ M<sub>a</sub>(ξ) x<sub>a</sub>; the colour shows det J, the local area change")
         head.next_to(panels, UP, buff=0.3)
@@ -1084,13 +1099,14 @@ class DofNumberingSpy(Scene):
             return g
 
         self.add(spy(K22, np.array([-5.3, -2.35, 0]), 2.0, BLUE),
-                 M(f"{K22.nnz} nonzeros of 324", 14, MUTED).move_to([-5.3, -3.55, 0]))
+                 M(f"{K22.nnz} nonzeros of 324", 16, MUTED).move_to([-5.3, -3.55, 0]))
         self.add(spy(Kp, np.array([-0.8, -0.2, 0]), 3.8, ROSE), spy(Kr, np.array([3.9, -0.2, 0]), 3.8, TEAL))
         self.add(M(f"random numbering: bandwidth {b1}", 17, ROSE).move_to([-0.8, 2.0, 0]),
                  M(f"after reverse Cuthill–McKee: bandwidth {b2}", 17, TEAL).move_to([3.9, 2.0, 0]))
         self.add(VGroup(M(f"Same matrix ({Kp.shape[0]} DOFs, {Kp.nnz} nonzeros), different order.", 16, MUTED),
-                        M("A banded order keeps the Cholesky factor's fill-in small.", 16, MUTED))
-                 .arrange(DOWN, buff=0.1).move_to([1.55, -2.75, 0]))
+                        M("A banded order keeps the Cholesky factor's fill-in small.", 16, MUTED),
+                        TL(r"Each square is a nonzero $K_{ij}$: row $i$ and column $j$ are DOF numbers", 16, INK))
+                 .arrange(DOWN, buff=0.1).move_to([1.55, -2.9, 0]))
 
 
 class RigidBodyModes(Scene):
@@ -1611,8 +1627,8 @@ class GalerkinProjection(Scene):
             Line(c2p(s0x, s0y), c2p(s0x + 1, s0y - 2 * np.log10(2)), color=MUTED, stroke_width=2),
         )
         tt = M("÷4 per halving: O(h²)", 15, MUTED).next_to(tri, UP, buff=0.08)
-        rows = [M("c<sub>h</sub> / c", 17, INK, BOLD)] + [
-            M(f"{int(r['n_through_depth']):>2d}:  {r['ratio']:.4f}", 17, INK) for r in runs
+        rows = [M("elements → c<sub>h</sub> / c", 16, INK, BOLD)] + [
+            M(f"{int(r['n_through_depth']):>2d}  →  {r['ratio']:.4f}", 16, INK) for r in runs
         ]
         table = VGroup(*rows).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([5.85, -0.45, 0])
         cap = M(f"pure bending of a 4 × 1 beam, exact c = M²L/(EI) = {d['c_exact']:g}; Q4, plane stress, TopOpt.jl", 15, MUTED)
@@ -1915,7 +1931,7 @@ class ConvergenceRates(Scene):
         c2pl = panels[1][3]
         self.add(slope(c2pl, -2.9, -2.85, 1.09, r"slope $2\lambda=1.09$", MUTED))
         nb = TL(r"$\times4$ per halving with Q4, $\times16$ with Q9", 15, MUTED).move_to([-3.55, -3.55, 0])
-        nl = TL(r"corner: $u\sim r^{0.544}$; both degrees converge at the same rate", 15, MUTED).move_to([3.55, -3.55, 0])
+        nl = TL(r"corner: $u\sim r^{\lambda}$, $\lambda=0.544$; both degrees converge alike", 16, MUTED).move_to([3.55, -3.55, 0])
         self.add(head, nb, nl)
 
 
