@@ -2124,3 +2124,334 @@ class TestFunctionGalerkin(_TestFunctionBase):
         st["v"] = lambda x: self.bump(x, self.c.get_value(), w=0.4)
         self.play(FadeOut(a2), FadeOut(a2b), FadeIn(a3), FadeIn(a3b), run_time=0.8)
         self.wait(5.0, frozen_frame=False)
+
+
+class EquilibriumPiece(Scene):
+    """Force balance on a slice of the bar (1D) and on a small square (2D) gives the strong form."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        head = header("Equilibrium of a small piece gives the strong form",
+                      TL(r"Only forces along $x$ are drawn; each arrow is the force a neighbour exerts on the piece", 19, MUTED))
+        pl = rounded_panel([-3.55, -0.6], 6.75, 6.15)
+        pr = rounded_panel([3.55, -0.6], 6.75, 6.15)
+        tl = VGroup(TL(r"\textbf{1D: a slice of the bar, from $x$ to $x+dx$}", 19, INK),
+                    TL(r"$N$: axial force, positive when the bar is pulled (tension)", 15, MUTED)
+                    ).arrange(DOWN, buff=0.08).move_to([-3.55, 1.95, 0])
+        tr = VGroup(TL(r"\textbf{2D: a small square, $dx$ wide and $dy$ high}", 19, INK),
+                    TL(r"$\sigma_{xy}$: force along $x$ per unit length, on a face whose normal is $y$", 15, MUTED)
+                    ).arrange(DOWN, buff=0.08).move_to([3.55, 1.95, 0])
+
+        # ---- left: the bar and one slice
+        yb = 0.6
+        bar = Rectangle(width=6.0, height=0.5, fill_color="#EEF2FF", fill_opacity=1, stroke_color=GRID,
+                        stroke_width=1.5).move_to([-3.55, yb, 0])
+        sl = Rectangle(width=1.6, height=0.5, fill_color="#DBEAFE", fill_opacity=1, stroke_color=BLUE,
+                       stroke_width=3).move_to([-3.55, yb, 0])
+        xl, xr = -4.35, -2.75
+        nl = arrow([xl, yb, 0], [xl - 1.1, yb, 0], color=ROSE, stroke_width=5, tip_length=0.17)
+        nr = arrow([xr, yb, 0], [xr + 1.1, yb, 0], color=ROSE, stroke_width=5, tip_length=0.17)
+        nll = TL(r"$N(x)$", 19, ROSE).next_to(nl, DOWN, buff=0.32)
+        nrl = TL(r"$N(x+dx)$", 19, ROSE).next_to(nr, DOWN, buff=0.32)
+        qa = VGroup(*[arrow([x, yb, 0], [x + 0.28, yb, 0], color=ORANGE, stroke_width=2.6, tip_length=0.09)
+                      for x in (-4.15, -3.7, -3.25)])
+        ql = TL(r"load $q\,dx$", 17, ORANGE).next_to(sl, DOWN, buff=0.32)
+        dxb = BraceBetweenPoints([xl, yb + 0.3, 0], [xr, yb + 0.3, 0], direction=UP, color=MUTED, buff=0.02)
+        dxl = TL(r"$dx$", 16, MUTED).next_to(dxb, UP, buff=0.04)
+        lsteps = VGroup(
+            TL(r"\textbf{1.} Add the three forces on the slice:", 17, INK),
+            TX(r"N(x+dx)-N(x)+q\,dx=0", 21),
+            TL(r"\textbf{2.} Divide by $dx$ and let $dx\to0$:", 17, INK),
+            TX(r"N'(x)+q(x)=0", 21),
+            TL(r"\textbf{3.} Hooke: force $=$ stiffness $\times$ strain, $N=EA\,u'$:", 17, INK),
+            TX(r"-\bigl(EA\,u'\bigr)'=q", 23, BLUE),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.12).move_to([-3.55, -2.05, 0])
+
+        # ---- right: the square, x-forces only
+        c = np.array([3.55, 0.55, 0])
+        s = 1.1
+        sq = Square(side_length=s, fill_color="#DBEAFE", fill_opacity=1, stroke_color=BLUE, stroke_width=3).move_to(c)
+        L_, R_, T_, B_ = c[0] - s / 2, c[0] + s / 2, c[1] + s / 2, c[1] - s / 2
+        sxl = arrow([L_, c[1], 0], [L_ - 1.75, c[1], 0], color=ROSE, stroke_width=5, tip_length=0.17)
+        sxr = arrow([R_, c[1], 0], [R_ + 1.75, c[1], 0], color=ROSE, stroke_width=5, tip_length=0.17)
+        sxll = TL(r"$\sigma_{xx}(x)\,dy$", 17, ROSE).next_to(sxl, DOWN, buff=0.12)
+        sxll.align_to(sxl, LEFT)
+        sxrl = TL(r"$\sigma_{xx}(x{+}dx)\,dy$", 17, ROSE).next_to(sxr, DOWN, buff=0.12)
+        sxrl.align_to(sxr, RIGHT)
+        tt = arrow([c[0] - 0.5, T_ + 0.09, 0], [c[0] + 0.5, T_ + 0.09, 0], color=PURPLE, stroke_width=5, tip_length=0.17)
+        tb = arrow([c[0] + 0.5, B_ - 0.09, 0], [c[0] - 0.5, B_ - 0.09, 0], color=PURPLE, stroke_width=5, tip_length=0.17)
+        ttl = TL(r"$\sigma_{xy}(y{+}dy)\,dx$", 17, PURPLE).next_to(tt, UP, buff=0.06)
+        tbl = TL(r"$\sigma_{xy}(y)\,dx$", 17, PURPLE).next_to(tb, DOWN, buff=0.06)
+        bx = arrow(c + [-0.28, -0.12, 0], c + [0.28, -0.12, 0], color=ORANGE, stroke_width=3.5, tip_length=0.11)
+        bxl = TL(r"$b_x\,dx\,dy$", 15, ORANGE).next_to(bx, UP, buff=0.05)
+        rsteps = VGroup(
+            TL(r"\textbf{1.} Add the $x$-forces (stress $\times$ face length):", 17, INK),
+            TX(r"\bigl(\sigma_{xx}(x{+}dx)-\sigma_{xx}(x)\bigr)\,dy", 20),
+            TX(r"{}+\bigl(\sigma_{xy}(y{+}dy)-\sigma_{xy}(y)\bigr)\,dx+b_x\,dx\,dy=0", 20),
+            TL(r"\textbf{2.} Divide by $dx\,dy$ and shrink the square:", 17, INK),
+            TX(r"\frac{\partial\sigma_{xx}}{\partial x}+\frac{\partial\sigma_{xy}}{\partial y}+b_x=0", 21),
+            TL(r"\textbf{3.} The same balance along $y$; both rows together:", 17, INK),
+            TX(r"-\nabla\cdot\sigma=b", 23, BLUE),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.11).move_to([3.55, -2.15, 0])
+        for g, p in ((lsteps, pl), (rsteps, pr)):
+            if g.width > p.width - 0.4:
+                g.scale_to_fit_width(p.width - 0.4)
+        self.add(head, pl, pr, tl, tr, bar, sl, nl, nr, nll, nrl, qa, ql, dxb, dxl, lsteps,
+                 sq, sxl, sxr, sxll, sxrl, tt, tb, ttl, tbl, bx, bxl, rsteps)
+
+
+class NodalBalance(Scene):
+    """The finite-element bar balances forces at the nodes, not inside the elements (TopOpt.jl data)."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        d = _load("weakform_bar.json")
+        x, u, q = d["x"], d["u"], d["q"]
+        Nh = [(u[i + 1] - u[i]) / (x[i + 1] - x[i]) for i in range(3)]  # EA = 1: axial force per element
+        fi = [q * 1.0, q * 1.0, q * 0.5]                                   # nodal loads of nodes 2, 3, 4
+        head = header("The finite-element bar balances forces at its nodes, not inside its elements",
+                      TL(r"Three linear elements, $EA=1$, load $q=1$, left end fixed, right end free; computed with TopOpt.jl", 18, MUTED))
+        pl = rounded_panel([-2.8, -0.6], 8.3, 6.15)
+        pr = rounded_panel([4.3, -0.6], 5.3, 6.15)
+        c2p, ax = make_plot_axes((-5.55, -2.55), 5.0, 4.3, (0, 3), (0, 3), [0, 1, 2, 3], [0, 1, 2, 3],
+                                 x_label=r"position $x$", y_label=r"axial force $N$")
+        exact = DashedLine(c2p(0, 3), c2p(3, 0), color=MUTED, stroke_width=3, dash_length=0.12)
+        exl = TL(r"exact $N=3-x$", 16, MUTED).move_to(c2p(0.55, 3.0) + np.array([0.6, 0.1, 0]))
+        steps = VGroup(*[Line(c2p(i, Nh[i]), c2p(i + 1, Nh[i]), color=BLUE, stroke_width=6) for i in range(3)])
+        stl = TL(r"finite element $N_h=EA\,u_h'$ (one value per element)", 16, BLUE)
+        stl.next_to(c2p(0.62, 2.5), UP, buff=0.1).align_to(c2p(0.62, 0), LEFT)
+        exl.next_to(c2p(0.3, 3.0), RIGHT, buff=0.1)
+        drops = VGroup()
+        tops = [Nh[0], Nh[1], Nh[2]]
+        bots = [Nh[1], Nh[2], 0.0]
+        names = [r"$f_2=1$", r"$f_3=1$", r"$f_4=\tfrac12$"]
+        for k, xn in enumerate((1, 2, 3)):
+            a = arrow(c2p(xn, tops[k]), c2p(xn, bots[k]), color=ORANGE, stroke_width=4.5, tip_length=0.15)
+            lab = TL(r"drop $=$ " + names[k], 15, ORANGE).next_to(a, RIGHT, buff=0.08)
+            drops.add(a, lab)
+        inner = VGroup(TL(r"inside an element $N_h$ is flat,", 15, ROSE),
+                       TL(r"yet $q=1$ acts: residual $r=-q$", 15, ROSE)).arrange(DOWN, aligned_edge=LEFT, buff=0.06)
+        inner.next_to(c2p(0.12, 0.5), RIGHT, buff=0)
+        node_dots = VGroup(*[Dot(c2p(xn, 0), radius=0.06, color=INK) for xn in x])
+
+        # right panel: free body of one node, then the hat test
+        rt = TL(r"\textbf{Free body of node $i$}", 18, INK).move_to([4.3, 2.0, 0])
+        nc = np.array([4.3, 0.95, 0])
+        dot = Dot(nc, radius=0.11, color=INK)
+        al = arrow(nc, nc + [-1.45, 0, 0], color=ROSE, stroke_width=5, tip_length=0.16)
+        ar = arrow(nc, nc + [1.45, 0, 0], color=ROSE, stroke_width=5, tip_length=0.16)
+        af = arrow(nc + [-0.35, 0.42, 0], nc + [0.45, 0.42, 0], color=ORANGE, stroke_width=4, tip_length=0.14)
+        all_ = TL(r"$N_{\mathrm{left}}$", 16, ROSE).next_to(al, DOWN, buff=0.1)
+        arl = TL(r"$N_{\mathrm{right}}$", 16, ROSE).next_to(ar, DOWN, buff=0.1)
+        afl = TL(r"nodal load $f_i$", 16, ORANGE).next_to(af, UP, buff=0.06)
+        g1 = VGroup(
+            TL(r"The two elements pull on the node, the load pushes:", 15, INK),
+            TX(r"N_{\mathrm{right}}-N_{\mathrm{left}}+f_i=0", 19),
+            TL(r"so $N_h$ drops by exactly $f_i$ at node $i$.", 15, INK),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.1)
+        g2 = VGroup(
+            TL(r"\textbf{Testing with the hat $N_i$} sees both parts:", 15, INK),
+            TL(r"inside: $\int r\,N_i\,dx=-f_i$; at the node: $+f_i$", 15, INK),
+            TL(r"total $0$: this is row $i$ of $Ku=f$.", 15, BLUE),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.1)
+        g3 = VGroup(
+            TL(r"\textbf{A bump inside one element}", 15, INK),
+            TL(r"misses the nodes: $-\int q\,v\,dx\neq0$.", 15, ROSE),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.1)
+        rsteps = VGroup(g1, g2, g3).arrange(DOWN, aligned_edge=LEFT, buff=0.32).move_to([4.3, -1.5, 0])
+        if rsteps.width > pr.width - 0.35:
+            rsteps.scale_to_fit_width(pr.width - 0.35)
+        self.add(head, pl, pr, ax, exact, exl, steps, stl, drops, inner, node_dots,
+                 rt, dot, al, ar, af, all_, arl, afl, rsteps)
+
+
+class QuadratureRules(Scene):
+    """One point, two end points, two Gauss points on the same parabola.
+
+    The Gauss points and weights are Ferrite.jl's (julia_out/quadrature.json)."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        q = _load("quadrature.json")["monomials"]
+        g = lambda x: x ** 2 + 0.5
+        exact = 2 / 3 + 1
+        rules = [
+            ("1 point at the centre", q["1"]["points"], q["1"]["weights"], [(-1, 1)]),
+            ("2 end points (trapezoid)", [-1.0, 1.0], [1.0, 1.0], [(-1, 0), (0, 1)]),
+            ("2 Gauss points", q["2"]["points"], q["2"]["weights"], [(-1, 0), (0, 1)]),
+        ]
+        self.add(header("Where the samples go matters",
+                        "Three rules Σ w<sub>q</sub> g(ξ<sub>q</sub>) for g(ξ) = ξ² + ½ on [−1, 1]; "
+                        "exact area ∫ g(ξ) dξ = 5/3 ≈ 1.667"))
+        xs = np.linspace(-1, 1, 160)
+        for k, (name, pts, wts, cells) in enumerate(rules):
+            ox = -6.55 + 4.45 * k
+            c2p, ax = make_plot_axes((ox, -1.25), 3.6, 3.0, (-1, 1), (0, 1.6), [-1, 0, 1], [0, 0.5, 1, 1.5],
+                                     ["−1", "0", "1"], ["0", "0.5", "1", "1.5"], x_label="ξ")
+            self.add(ax)
+            self.add(Polygon(*([c2p(-1, 0)] + [c2p(x, g(x)) for x in xs] + [c2p(1, 0)]), stroke_width=0,
+                             fill_color=BLUE, fill_opacity=0.12))
+            for (lo, hi), xq in zip(cells, pts):
+                self.add(Polygon(c2p(lo, 0), c2p(hi, 0), c2p(hi, g(xq)), c2p(lo, g(xq)), stroke_color=ORANGE,
+                                 stroke_width=2.5, fill_color=ORANGE, fill_opacity=0.14))
+            self.add(VMobject(color=BLUE, stroke_width=4).set_points_as_corners([c2p(x, g(x)) for x in xs]))
+            for xq in pts:
+                self.add(Dot(c2p(xq, g(xq)), color=ORANGE, radius=0.08))
+            approx = sum(w * g(x) for x, w in zip(pts, wts))
+            ok = abs(approx - exact) < 1e-12
+            ptxt = ", ".join(("0" if abs(x) < 1e-12 else ("±1/√3" if abs(abs(x) - 1 / np.sqrt(3)) < 1e-9 else "±1"))
+                             for x in pts[:1]) if len(pts) == 1 else ("±1/√3" if abs(abs(pts[0]) - 1 / np.sqrt(3)) < 1e-9 else "±1")
+            wtxt = " , ".join(f"{w:g}" for w in sorted(set(wts)))
+            verdict = ("exact" if ok else ("too small" if approx < exact else "too large"))
+            self.add(VGroup(
+                M(f"<b>{name}</b>", 18, INK),
+                M(f"ξ<sub>q</sub> = {ptxt},  w<sub>q</sub> = {wtxt}", 16, MUTED),
+                M(f"sum = {approx:.3f}: {verdict}", 18, GREEN if ok else ROSE),
+            ).arrange(DOWN, buff=0.12).move_to([ox + 1.8, -3.0, 0]))
+        self.add(M("Blue: the area to compute.  Orange: each rectangle has width w<sub>q</sub> and height g(ξ<sub>q</sub>); "
+                   "the rule's answer is their total area.", 16, MUTED).move_to([0, 2.35, 0]))
+
+
+class HigherOrderBar(Scene):
+    """Linear vs quadratic shape functions, and the bar solved both ways.
+
+    Three linear elements: TopOpt.jl (weakform_bar.json). One quadratic element:
+    Ferrite.jl (higherorder.json)."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        d = _load("higherorder.json")
+        lin = _load("weakform_bar.json")
+        bar = d["bar"]
+        self.add(header("Higher-order elements: more nodes per element, curved shape functions",
+                        "Left: the shape functions on one element.  Right: the bar −u″ = 1, u(0) = 0, N(3) = 0, "
+                        "solved with 3 linear elements and with 1 quadratic element"))
+        # ---- left: shape functions -------------------------------------------------
+        cols = [BLUE, ORANGE, PURPLE]
+        xi = np.array(d["xi"])
+        c2p, ax = make_plot_axes((-6.35, 0.35), 3.3, 1.75, (-1, 1), (-0.25, 1.05), [-1, 0, 1], [0, 1],
+                                 ["−1", "0", "1"], ["0", "1"], x_label=None)
+        self.add(ax, M("<b>Linear</b>: 2 nodes, straight lines", 17, INK).next_to(ax, UP, buff=0.12))
+        for k, f in enumerate((lambda s: (1 - s) / 2, lambda s: (1 + s) / 2)):
+            self.add(plot_curve(c2p, f, (-1, 1), cols[k], 3.6))
+            self.add(Dot(c2p(-1 + 2 * k, 1), color=cols[k], radius=0.07))
+        c2p, ax = make_plot_axes((-6.35, -2.75), 3.3, 1.75, (-1, 1), (-0.25, 1.05), [-1, 0, 1], [0, 1],
+                                 ["−1", "0", "1"], ["0", "1"], x_label="ξ")
+        self.add(ax, M("<b>Quadratic</b>: 3 nodes, parabolas", 17, INK).next_to(ax, UP, buff=0.12))
+        order = np.argsort(d["xi_nodes"])                     # left, middle, right
+        for k, a in enumerate(order):
+            sh = d["shapes"][a]
+            self.add(VMobject(color=[BLUE, PURPLE, ORANGE][k], stroke_width=3.6)
+                     .set_points_as_corners([c2p(x, y) for x, y in zip(xi, sh)]))
+            self.add(Dot(c2p(d["xi_nodes"][a], 1), color=[BLUE, PURPLE, ORANGE][k], radius=0.07))
+        self.add(M("Each: 1 at its own node, 0 at the others.", 15, MUTED)
+                 .move_to([-4.7, -3.62, 0]))
+        # ---- right: the bar ----------------------------------------------------------------
+        xs = np.array(bar["x"])
+        xl, ul = np.array(lin["x"]), np.array(lin["u"])
+        c2p, ax = make_plot_axes((-1.85, 0.35), 3.9, 1.85, (0, 3), (0, 5), [0, 1, 1.5, 2, 3], [0, 2, 4],
+                                 ["0", "1", "1.5", "2", "3"], ["0", "2", "4"], y_label="u")
+        self.add(ax, M("<b>Displacement</b> u(x)", 17, INK).next_to(ax, UP, buff=0.12))
+        self.add(VMobject(color=ORANGE, stroke_width=7, stroke_opacity=0.55)
+                 .set_points_as_corners([c2p(x, u) for x, u in zip(xs, bar["u"])]))
+        self.add(plot_curve(c2p, lambda x: 3 * x - x * x / 2, (0, 3), INK, 2.4, dashed=True, num_dashes=30))
+        self.add(VMobject(color=BLUE, stroke_width=3.4).set_points_as_corners([c2p(x, u) for x, u in zip(xl, ul)]))
+        for x, u in zip(xl, ul):
+            self.add(Dot(c2p(x, u), color=BLUE, radius=0.065))
+        for x, u in zip(bar["x_nodes"], bar["u_nodes"]):
+            self.add(Square(0.15, color=ORANGE, fill_opacity=1, stroke_width=0).move_to(c2p(x, u)))
+        c2p, ax = make_plot_axes((-1.85, -2.75), 3.9, 1.85, (0, 3), (0, 3.4), [0, 1, 1.5, 2, 3], [0, 1, 2, 3],
+                                 ["0", "1", "1.5", "2", "3"], ["0", "1", "2", "3"], x_label="x", y_label="N")
+        self.add(ax, M("<b>Axial force</b> N = EA u′", 17, INK).next_to(ax, UP, buff=0.12))
+        self.add(VMobject(color=ORANGE, stroke_width=7, stroke_opacity=0.55)
+                 .set_points_as_corners([c2p(x, n) for x, n in zip(xs, bar["N"])]))
+        self.add(plot_curve(c2p, lambda x: 3 - x, (0, 3), INK, 2.4, dashed=True, num_dashes=30))
+        for e in range(3):
+            n = (ul[e + 1] - ul[e]) / (xl[e + 1] - xl[e])
+            self.add(Line(c2p(xl[e], n), c2p(xl[e + 1], n), color=BLUE, stroke_width=3.4))
+        # ---- legend and reading ---------------------------------------------------------
+        pc = (4.85, -0.55)
+        self.add(rounded_panel(pc, 4.2, 5.6))
+        leg = VGroup(
+            legend_row("exact: u = 3x − x²/2", INK, dashed=True, font_size=14),
+            legend_row("3 linear elements (4 nodes)", BLUE, font_size=14),
+            VGroup(Line(LEFT * 0.21, RIGHT * 0.21, color=ORANGE, stroke_width=7, stroke_opacity=0.55),
+                   M("1 quadratic element (3 nodes)", 14, INK)).arrange(RIGHT, buff=0.18),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.14)
+        notes = VGroup(
+            M("<b>Linear</b>: u<sub>h</sub> is exact at the", 14, BLUE),
+            M("nodes but straight between them;", 14, BLUE),
+            M("N<sub>h</sub> is one constant per element.", 14, BLUE),
+            M("<b>Quadratic</b>: u<sub>h</sub> is a parabola and", 14, ORANGE),
+            M("N<sub>h</sub> a sloped line, so both match", 14, ORANGE),
+            M("the exact solution everywhere,", 14, ORANGE),
+            M("with fewer nodes.", 14, ORANGE),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.08)
+        VGroup(leg, notes).arrange(DOWN, aligned_edge=LEFT, buff=0.35).move_to([pc[0], pc[1], 0])
+        self.add(leg, notes)
+
+
+def _q9_shapes(s, t):
+    l = lambda x: (x * (x - 1) / 2, 1 - x * x, x * (x + 1) / 2)   # nodes at −1, 0, 1
+    a, b = l(s), l(t)
+    return {(i, j): a[i] * b[j] for i in range(3) for j in range(3)}
+
+
+class ParametricKinds(Scene):
+    """Iso-, sub- and superparametric elements: geometry nodes vs field nodes."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        self.add(header("Geometry and displacement need not use the same shape functions",
+                        "Squares: geometry nodes (they define x(ξ)).  Dots: displacement nodes (they carry u)."))
+        # a 2 × 2 element whose right edge bulges outwards (its mid-node moved right)
+        X9 = {(i, j): np.array([1.0 * i, 1.0 * j]) for i in range(3) for j in range(3)}
+        X9[(2, 1)] = np.array([2.45, 1.0])
+        X9[(1, 1)] = np.array([1.12, 1.0])
+        corners = {(i, j): X9[(i, j)] for i in (0, 2) for j in (0, 2)}
+
+        def map9(s, t):
+            N = _q9_shapes(s, t)
+            return sum(N[k] * X9[k] for k in N)
+
+        def map4(s, t):
+            return sum(((1 + (1 if i else -1) * s) * (1 + (1 if j else -1) * t) / 4) * corners[(i, j)]
+                       for i in (0, 2) for j in (0, 2))
+
+        kinds = [
+            ("Isoparametric", "geometry: 9 nodes, quadratic\ndisplacement: 9 nodes, quadratic",
+             map9, "all9", "all9", "same functions: edges may curve", GREEN,
+             "linear fields u = α + βx + γy\nare represented exactly", GREEN),
+            ("Subparametric", "geometry: 4 corners, bilinear\ndisplacement: 9 nodes, quadratic",
+             map4, "corners", "all9", "lower-degree geometry: straight edges", BLUE,
+             "linear fields u = α + βx + γy\nare represented exactly", GREEN),
+            ("Superparametric", "geometry: 9 nodes, quadratic\ndisplacement: 4 corners, bilinear",
+             map9, "all9", "corners", "higher-degree geometry: curved edges", PURPLE,
+             "u = x is a parabola in ξ, which a\nbilinear field cannot represent", ROSE),
+        ]
+        ts = np.linspace(-1, 1, 41)
+        for k, (title, spec, mp, geo, fld, tag, tagc, verdict, vc) in enumerate(kinds):
+            cx = -4.6 + 4.6 * k
+            sc, off = 1.05, np.array([cx - 1.2, -1.55])
+            P = lambda s, t: np.array([*(off + sc * mp(s, t)), 0])
+            self.add(rounded_panel((cx, -0.35), 4.35, 6.1))
+            self.add(M(f"<b>{title}</b>", 20, tagc).move_to([cx, 2.35, 0]))
+            self.add(VGroup(*[M(line, 15, MUTED) for line in spec.split("\n")]).arrange(DOWN, buff=0.06)
+                     .move_to([cx, 1.75, 0]))
+            outline = [P(s, -1) for s in ts] + [P(1, t) for t in ts] + [P(s, 1) for s in ts[::-1]] + \
+                      [P(-1, t) for t in ts[::-1]]
+            self.add(Polygon(*outline, color=INK, stroke_width=3, fill_color="#DBEAFE", fill_opacity=0.6))
+            for c in (-0.5, 0, 0.5):
+                self.add(VMobject(color=GRID, stroke_width=1.6).set_points_as_corners([P(c, t) for t in ts]))
+                self.add(VMobject(color=GRID, stroke_width=1.6).set_points_as_corners([P(s, c) for s in ts]))
+            ref = {(i, j): (i - 1.0, j - 1.0) for i in range(3) for j in range(3)}
+            gkeys = list(ref) if geo == "all9" else [(0, 0), (2, 0), (2, 2), (0, 2)]
+            fkeys = list(ref) if fld == "all9" else [(0, 0), (2, 0), (2, 2), (0, 2)]
+            for key in gkeys:
+                p = off + sc * X9[key] if geo == "all9" else off + sc * corners[key]
+                self.add(Square(0.24, color=INK, stroke_width=2.4).move_to([*p, 0]))
+            for key in fkeys:
+                self.add(Dot(P(*ref[key]), color=ORANGE, radius=0.075))
+            self.add(M(tag, 15, tagc).move_to([cx, -2.25, 0]))
+            self.add(VGroup(*[M(line, 15, vc) for line in verdict.split("\n")]).arrange(DOWN, buff=0.05)
+                     .move_to([cx, -2.9, 0]))

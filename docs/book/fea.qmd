@@ -11,31 +11,42 @@ turns the design into a response, and the sensitivities of that response (the
 derivatives of the response with respect to the design variables, the
 optimization unknowns) drive the next design.
 
-This sub-chapter develops the finite-element equations that the rest of the book
-uses. It starts from the strong form of linear elasticity (the pointwise
-differential equations of equilibrium), derives the weak form (an equivalent
-integral equation suitable for approximation), discretizes it (approximates the
-continuous equations with finitely many unknowns) with isoparametric finite
-elements (elements whose polynomial basis functions, called shape functions,
-define both the geometry map and the field), and
-assembles the global system $Ku=f$ (unknown nodal displacements $u$ related to
-applied loads $f$ through the stiffness matrix $K$). It then explains how
-boundary conditions are imposed, how direct solvers (which factorize the
-matrix) and iterative solvers (which improve an approximate solution step by
-step) solve the system, and how the same structure appears in heat conduction
-and trusses. The following sub-chapters cover linear solvers, the TopOpt.jl solver interface,
-physics variants, and the verification checks that should be run before trusting
-any FEA result. The presentation
-follows the continuum-mechanics derivations in @Tarek2021thesis and the
-standard finite-element treatments of @Bathe1996, @CookMalkusPlesha1989,
-@Hughes2000, and @ZienkiewiczTaylorZhu2005. TopOpt.jl implements this
-finite-element layer with Ferrite.jl, which supplies meshes (subdivisions of
-the domain into elements), interpolation (local shape functions on each
-element), cell and facet values (quantities evaluated on elements and on element edges or
-faces), the degree-of-freedom (DOF) handler (which numbers and tracks the
-independent unknowns), quadrature (numerical integration), and assembly
-(summing element contributions into the global system); this chapter describes
-both the Ferrite objects and the TopOpt.jl wrappers built on them.
+This chapter builds that simulation from the ground up for linear elasticity.
+It takes one question at a time, and each answer is the starting point of the
+next:
+
+1. **What equations does a loaded body obey?** Balancing the forces on a
+   small piece of the body gives the *strong form*: differential equations
+   that must hold at every point.
+2. **How can a computer check an equation at infinitely many points?**
+   Multiplying by *test functions* and integrating gives the *weak form*, an
+   equivalent set of integral equations that needs one derivative fewer.
+3. **How can finitely many numbers describe a displacement field?** The body
+   is cut into *elements*, and inside each element the displacement is
+   interpolated from the displacements of its corners (its *nodes*) by
+   *shape functions*.
+4. **How do those numbers become the equations $Ku=f$?** Testing the weak
+   form with each shape function gives one equation per unknown. Each element
+   contributes a small *element stiffness matrix*, and *assembly* adds them
+   into the global stiffness matrix $K$.
+5. **How are supports and loads imposed, and what does the solution mean?**
+   Supports fix some unknowns and loads fill the right-hand side $f$. The
+   solution minimizes the potential energy, which makes compliance a natural
+   objective and makes every finite-element model slightly too stiff.
+6. **How accurate is the result?** The error shrinks at a predictable rate
+   as the elements get smaller, except near sharp corners.
+
+A one-dimensional bar runs through the whole chapter. Every idea is shown on
+the bar first, where each number can be checked by hand, and then for the
+elastic body. The sub-chapters that follow cover linear solvers, the
+TopOpt.jl solver interface, physics variants (heat conduction, trusses), and
+the checks to run before trusting any FEA result. The presentation follows
+the continuum-mechanics derivations in @Tarek2021thesis and the standard
+finite-element texts @Bathe1996, @CookMalkusPlesha1989, @Hughes2000, and
+@ZienkiewiczTaylorZhu2005. TopOpt.jl implements this layer with Ferrite.jl,
+which supplies meshes, shape functions, the numbering of the unknowns,
+numerical integration and assembly; each Ferrite object and TopOpt.jl wrapper
+is named where its idea appears.
 
 ## Why the optimizer needs FEA
 
@@ -117,6 +128,16 @@ $\sigma_{11}=(\lambda+2\mu)\varepsilon_{11}+\lambda\varepsilon_{22}$,
 $\sigma_{22}=\lambda\varepsilon_{11}+(\lambda+2\mu)\varepsilon_{22}$, and
 $\sigma_{12}=2\mu\varepsilon_{12}$.
 
+The two terms of Hooke's law have separate jobs. The sum
+$\varepsilon_{kk}=\varepsilon_{11}+\varepsilon_{22}+\varepsilon_{33}$ is the
+relative change of volume. The first term, $\lambda\,\varepsilon_{kk}\,\delta_{ij}$,
+is the same normal stress in every direction, like a pressure, and it
+responds only to a change of volume. The second term, $2\mu\,\varepsilon_{ij}$,
+responds to every strain component, including the shear strains that change
+the shape without changing the volume. In pure shear ($\varepsilon_{kk}=0$)
+only $\mu$ acts, $\sigma_{12}=2\mu\varepsilon_{12}$, which is why $\mu$ is
+called the shear modulus.
+
 ### Where the Lamé constants come from
 
 The two constants $E$ and $\nu$ are measured in a simple uniaxial tension
@@ -159,10 +180,68 @@ rubber-like materials and for plane-strain problems with $\nu$ close to
 $1/2$; it is cured by mixed or reduced-integration formulations. The values
 used in this book ($\nu=0.3$) are far from that limit.
 
+### Equilibrium of a small piece
+
+The last ingredient is force balance. Cut a small square, $dx$ wide and $dy$
+high, out of a body at rest (@fig-equilibrium-piece, right). Its neighbours
+push and pull on its four faces, and the force on a face is the stress on it
+times the face length. Here $\sigma_{ij}$ is the force in direction $i$ per
+unit length (per unit area in 3D) on a face whose outward normal points in
+direction $j$. Collect the forces in the $x$ direction:
+
+- the right face (normal $+x$) carries $\sigma_{xx}(x+dx)\,dy$, and the left
+  face (normal $-x$) carries $-\sigma_{xx}(x)\,dy$, because the neighbour on
+  the left pulls the other way;
+- the top face (normal $+y$) carries $\sigma_{xy}(y+dy)\,dx$, and the bottom
+  face carries $-\sigma_{xy}(y)\,dx$;
+- the body force adds $b_x\,dx\,dy$.
+
+A body at rest has zero net force on every piece, so
+
+$$
+\bigl(\sigma_{xx}(x+dx)-\sigma_{xx}(x)\bigr)dy
++\bigl(\sigma_{xy}(y+dy)-\sigma_{xy}(y)\bigr)dx
++b_x\,dx\,dy=0 .
+$$
+
+Divide by the area $dx\,dy$ and let the square shrink to a point. Each
+difference quotient becomes a derivative:
+
+$$
+\frac{\partial\sigma_{xx}}{\partial x}+\frac{\partial\sigma_{xy}}{\partial y}+b_x=0,
+\qquad
+\frac{\partial\sigma_{xy}}{\partial x}+\frac{\partial\sigma_{yy}}{\partial y}+b_y=0,
+$$
+
+where the second equation is the same balance in the $y$ direction. The two
+rows together are $-\nabla\cdot\sigma=b$. In words: the divergence
+$\nabla\cdot\sigma$ is the net force that the neighbours exert on a piece,
+per unit volume, and at rest it must cancel the body force. In 3D there are
+three rows of three terms each. Balancing the *moments* on the same square
+gives $\sigma_{xy}=\sigma_{yx}$, which is why the stress tensor is
+symmetric.
+
+The same argument on a small piece that touches the boundary shows what the
+stress does there: the force per unit area that the body transmits through a
+surface with outward unit normal $n$ is the vector $\sigma n$, called the
+*traction*. Where a load $\bar t$ is applied to the surface, the traction
+must equal it.
+
+The bar (@fig-equilibrium-piece, left) is the one-dimensional version, and
+it is used throughout the chapter. Its internal force is the axial force
+$N(x)$, positive in tension. A slice from $x$ to $x+dx$ is pulled by
+$N(x+dx)$ on the right, by $-N(x)$ on the left, and by the load $q\,dx$, so
+$N(x+dx)-N(x)+q\,dx=0$, and in the limit $N'+q=0$. With Hooke's law for a
+bar, $N=EA\,u'$ (axial stiffness times strain), this is $-(EA\,u')'=q$.
+
+![**Where the equilibrium equations come from.** Left: a slice of a bar is pulled by the axial force $N$ at each end and loaded by $q\,dx$; the balance $N(x+dx)-N(x)+q\,dx=0$ becomes $N'+q=0$, and with $N=EA\,u'$ the bar equation $-(EA\,u')'=q$. Right: a small square is loaded on each face by stress times face length (only the $x$-forces are drawn) and by the body force; dividing the balance by $dx\,dy$ and shrinking the square gives $\partial\sigma_{xx}/\partial x+\partial\sigma_{xy}/\partial y+b_x=0$, and with the $y$ balance, $-\nabla\cdot\sigma=b$.](figures/fea/equilibrium_piece.png){#fig-equilibrium-piece fig-alt="Two panels. Left: a bar with a highlighted slice of width dx, red arrows N(x) pointing left and N(x+dx) pointing right, small orange load arrows, and the three steps of the 1D force balance. Right: a small square with red normal-stress arrows on the left and right faces, purple shear arrows on the top and bottom faces, an orange body-force arrow, and the three steps of the 2D force balance."}
+
+### The strong form
+
 Equilibrium, the stress-strain relation (the constitutive law), and the
-strain-displacement relation (the kinematic relation) give the strong form
-(the pointwise differential equations and boundary conditions) of the boundary
-value problem:
+strain-displacement relation (the kinematic relation) together give the
+strong form (the pointwise differential equations and boundary conditions)
+of the boundary value problem:
 
 $$
 \begin{aligned}
@@ -172,16 +251,28 @@ u &= \bar u && \text{on }\Gamma_D, \\
 \end{aligned}
 $$
 
-Here $n$ is the outward unit normal vector to the boundary and $\bar u$ is the
-prescribed displacement. The strong form requires a displacement field that is
-twice differentiable. The boundary conditions prescribe displacement on
-$\Gamma_D$ (Dirichlet conditions) and traction on $\Gamma_N$ (Neumann
-conditions). A traction-free part of the boundary is the special case
-$\bar t=0$.
+Read line by line:
+
+- **First line:** force balance at every interior point, derived above.
+- **Second line (Dirichlet condition):** on the supported part $\Gamma_D$ of
+  the boundary the displacement is prescribed, $u=\bar u$ (usually
+  $\bar u=0$: the support does not move).
+- **Third line (Neumann condition):** on the rest of the boundary,
+  $\Gamma_N$, the traction $\sigma n$ that the body transmits to its
+  surface equals the applied traction $\bar t$. A free surface is the
+  special case $\bar t=0$.
+
+Here $n$ is the outward unit normal vector to the boundary. Count the
+derivatives: the strain contains first derivatives of $u$, the stress is a
+multiple of the strain, and the divergence differentiates once more. So the
+strong form contains **second derivatives** of $u$, and a displacement field
+must be twice differentiable for the equation even to make sense. Keep this
+in mind: it is exactly the requirement that the weak form removes, and
+removing it is what allows simple finite elements.
 
 ![The boundary-value problem on a body $\Omega$. The hatched part $\Gamma_D$ is supported (displacement prescribed), the orange part $\Gamma_N$ carries the traction $\bar t$, the body force $b$ acts in the interior, and $n$ is the outward unit normal. The rest of the boundary is traction-free ($\bar t=0$, also part of $\Gamma_N$).](figures/fea/boundary_value_problem.png){#fig-bvp}
 
-### Plane stress and plane strain
+### Plane stress and plane strain {#sec-plane}
 
 In two dimensions, the in-plane deformation has three independent strain
 components (two normal strains $\varepsilon_{xx},\varepsilon_{yy}$ and one
@@ -303,13 +394,18 @@ repeat it for the elastic body [@Hughes2000, §1.2–1.4; @Garikipati2013].
 
 Take a bar $x\in[0,L]$ (the one discretized in @sec-bar-1d), axial stiffness $EA(x)$, axial load
 $q(x)$ per unit length, the left end fixed and an end force $F$ at the right
-end. Its strong form is
+end. Its strong form, derived from a slice of the bar in
+@fig-equilibrium-piece, is
 
 $$
 -\bigl(EA\,u'\bigr)'=q\ \text{ on }(0,L),\qquad
 u(0)=0,\qquad
 EA\,u'(L)=F .
 $$
+
+The three parts say: the force balance $N'+q=0$ holds at every point (with
+the axial force $N=EA\,u'$), the left end does not move, and the axial force
+at the right end equals the applied force.
 
 Collect the differential equation into a **residual**
 $r(x)=-\bigl(EA\,u'\bigr)'(x)-q(x)$. The strong form says that $r(x)=0$ at
@@ -329,13 +425,27 @@ of zeros is zero whatever the weights are. The identity is *inherited* from
 the strong form, which is why it holds for every $v$ at once. The only
 requirement so far is that the integral makes sense.
 
-**Step 2: move a derivative onto $v$.** Integration by parts (the product
-rule integrated over the bar) moves one derivative from $u$ to $v$ and
-produces a boundary term:
+**Step 2: move a derivative onto $v$.** Write the integral of Step 1 as
+$\int_0^L-(EA\,u')'\,v\,dx=\int_0^L q\,v\,dx$. The left side contains the
+second derivative of $u$. The product rule moves one of the two derivatives
+onto $v$:
+
+$$
+\bigl(EA\,u'\,v\bigr)'=\bigl(EA\,u'\bigr)'\,v+EA\,u'\,v' .
+$$
+
+Integrate this over the bar. The left side is the derivative of something,
+so its integral is just the difference of end values,
+$\bigl[EA\,u'\,v\bigr]_0^L=EA\,u'(L)\,v(L)-EA\,u'(0)\,v(0)$. Solving for the
+term we have gives $\int_0^L-(EA\,u')'\,v\,dx=\int_0^L EA\,u'\,v'\,dx-\bigl[EA\,u'\,v\bigr]_0^L$,
+and the identity of Step 1 becomes
 
 $$
 \int_0^L EA\,u'\,v'\,dx-\Bigl[EA\,u'\,v\Bigr]_0^L=\int_0^L q\,v\,dx .
 $$
+
+This is integration by parts. Nothing was approximated: the equation still
+holds for every $v$, exactly as Step 1 did.
 
 Now only first derivatives of $u$ appear, which is what lets
 piecewise-linear "hat" functions, which have kinks, serve as approximations
@@ -359,10 +469,15 @@ reaction.** In the language of virtual work, a support does not move in a
 virtual displacement, so the reaction does no virtual work.
 
 **Step 4: ask only for finite integrals.** After integration by parts the
-integrals contain $u'$ and $v'$. They are finite when $v$ and $v'$ are square
-integrable (the Sobolev space $H^1$). That is the second property, and the
-reason for it is only that every term must make sense. Continuity of $v$ is
-needed, but $v'$ may jump: hat functions qualify.
+integrals contain $u'$ and $v'$, and they must be finite numbers. They are
+finite when $v$ and $v'$ are *square integrable*, that is,
+$\int_0^L v^2\,dx<\infty$ and $\int_0^L (v')^2\,dx<\infty$; functions with
+this property form the Sobolev space $H^1$. That is the second property, and
+the reason for it is only that every term must make sense. $v$ must be
+continuous (a jump in $v$ would make $v'$ infinite at the jump), but $v'$ may
+jump. A hat function is continuous, and its derivative is a constant on each
+element with jumps at the nodes, so its square has a finite integral: hat
+functions qualify.
 
 Nothing else is asked of $v$. It need not satisfy the load condition at
 $x=L$, need not be smooth, need not resemble $u$, and need not be "small".
@@ -391,19 +506,26 @@ $$
 
 The weak form contains only first derivatives and integrals, so it looks
 weaker than the strong form. It is not, provided it holds for *every*
-admissible $v$. Suppose $u$ is smooth and satisfies the weak form. Integrating
-by parts backwards gives
+admissible $v$. Suppose $u$ is smooth and satisfies the weak form. Run
+Step 2 backwards: replace $\int_0^L EA\,u'\,v'\,dx$ in the weak form by
+$\int_0^L-(EA\,u')'\,v\,dx+EA\,u'(L)\,v(L)$ (the term at $x=0$ is zero
+because $v(0)=0$), and move everything to one side. With the residual
+$r=-(EA\,u')'-q$ this gives
 
 $$
 \int_0^L r(x)\,v(x)\,dx+\bigl(EA\,u'(L)-F\bigr)\,v(L)=0
 \qquad\text{for every } v \text{ with } v(0)=0 .
 $$
 
-- **The equation inside the bar.** Choose $v=\varphi\,r$, where
+- **The equation inside the bar.** The identity holds for every admissible
+  $v$, so we may pick one that exposes $r$. Choose $v=\varphi\,r$, where
   $\varphi(x)>0$ inside the bar and $\varphi(0)=\varphi(L)=0$, for example
-  $\varphi=x(L-x)$. The boundary term drops out and
-  $\int_0^L\varphi\,r^2\,dx=0$. The integrand is never negative, so $r=0$
-  everywhere [@Hughes2000, §1.4]. In pictures: if $r$ were nonzero
+  $\varphi=x(L-x)$. The factor $\varphi$ does two jobs: it makes $v(0)=0$, so
+  $v$ is admissible, and it makes $v(L)=0$, so the boundary term drops out.
+  What is left is $\int_0^L\varphi\,r^2\,dx=0$. The integrand $\varphi\,r^2$
+  is never negative, and a continuous function that is never negative can
+  integrate to zero only if it is zero everywhere. Since $\varphi>0$ inside
+  the bar, $r=0$ everywhere [@Hughes2000, §1.4]. In pictures: if $r$ were nonzero
   anywhere, a test function shaped like a bump at that place would detect it
   (@fig-test-function); the exact solution, by contrast, passes every test
   (@fig-test-function-exact).
@@ -438,8 +560,21 @@ the force $EA\,u'$ balances, not that $u'$ is smooth.
 In two and three dimensions the residual is a vector,
 $r=-\nabla\cdot\sigma-b$, and the test function is a vector field $v$ (a
 virtual displacement). Step 1 is unchanged:
-$\int_\Omega r\cdot v\,dx=0$ for every $v$. Step 2 uses the divergence
-theorem in place of one-dimensional integration by parts:
+$\int_\Omega r\cdot v\,dx=0$ for every $v$, where $r\cdot v$ is the dot
+product of two vectors.
+
+Step 2 needs two tools. The first is the *double contraction* of two
+matrices (or tensors), $A:B=\sum_{i,j}A_{ij}B_{ij}$, the sum of the products
+of matching entries; it plays the role that the ordinary product plays in
+1D. The second is the product rule in several dimensions,
+$\nabla\cdot(\sigma v)=(\nabla\cdot\sigma)\cdot v+\sigma:\nabla v$, where
+$\sigma v$ is the vector $\sum_j\sigma_{ij}v_j$ and $\nabla v$ is the matrix of
+derivatives $\partial v_i/\partial x_j$. Integrate it over the body. The
+*divergence theorem*, $\int_\Omega\nabla\cdot w\,dx=\int_{\partial\Omega}w\cdot n\,ds$,
+turns the integral of a divergence into a boundary integral, just as the
+integral of a derivative became the difference of end values in 1D. With
+$w=\sigma v$, and $(\sigma v)\cdot n=(\sigma n)\cdot v$ because $\sigma$ is
+symmetric:
 
 $$
 -\int_\Omega(\nabla\cdot\sigma)\cdot v\,dx
@@ -449,9 +584,15 @@ $$
 Step 3 treats the boundary term piece by piece, exactly as at the two ends of
 the bar. On $\Gamma_N$ the traction $\sigma n=\bar t$ is known, and the term
 becomes the load $\int_{\Gamma_N}\bar t\cdot v\,ds$. On $\Gamma_D$ the traction
-$\sigma n$ is the unknown support reaction, so $v=0$ on $\Gamma_D$. Because
-$\sigma$ is symmetric, only the symmetric part of $\nabla v$ survives the
-contraction, $\sigma:\nabla v=\sigma:\varepsilon(v)$. Substituting
+$\sigma n$ is the unknown support reaction, so $v=0$ on $\Gamma_D$.
+
+One more simplification. Split $\nabla v$ into its symmetric part, which is
+the strain $\varepsilon(v)=\tfrac12(\nabla v+\nabla v^{\mathsf T})$, and its
+antisymmetric part $\tfrac12(\nabla v-\nabla v^{\mathsf T})$, which describes a
+small rotation. The double contraction of a symmetric matrix with an
+antisymmetric one is zero (the entries $ij$ and $ji$ cancel in pairs), so the
+symmetric $\sigma$ sees only the strain: $\sigma:\nabla v=\sigma:\varepsilon(v)$.
+Physically, a rotation does no work against the stresses. Substituting
 $\sigma=C:\varepsilon(u)$ gives
 
 $$
@@ -462,8 +603,11 @@ $$
 \int_{\Gamma_N}\bar t\cdot v\,ds .
 $$
 
-Here the colon in $\varepsilon(v):C:\varepsilon(u)$ denotes the double
-contraction (a sum over matching tensor components). The converse also
+Here $\varepsilon(v):C:\varepsilon(u)=\sum_{ijk\ell}\varepsilon_{ij}(v)\,C_{ijk\ell}\,\varepsilon_{k\ell}(u)$
+is the double contraction applied twice; in Voigt notation (@sec-plane) it is
+the ordinary product $\boldsymbol\varepsilon(v)^{\mathsf T}C\,\boldsymbol\varepsilon(u)$.
+Compare with the bar: $EA\,u'\,v'$ there, strain of $v$ times stiffness times
+strain of $u$ here. The converse also
 carries over: a test field $v=\varphi\,r$ that vanishes on the whole
 boundary gives $r=0$ in $\Omega$, and test fields that are free on
 $\Gamma_N$ then recover $\sigma n=\bar t$ there. The resulting
@@ -509,11 +653,17 @@ elements possible. Precisely, $\mathcal U$ and $\mathcal V$ contain fields
 whose first derivatives are square integrable (the Sobolev space $H^1$).
 
 The bilinear form $a$ (linear in each argument) is symmetric,
-$a(u,v)=a(v,u)$, and, for a material that stores positive energy in every
-nonzero strain and with enough Dirichlet support to rule out rigid-body motion,
-it is **coercive** on $\mathcal V$: $a(v,v)\ge\alpha\|v\|_{H^1}^2$ for some
-$\alpha>0$. Coercivity is what guarantees that the weak problem has exactly
-one solution (the Lax–Milgram theorem). Its discrete counterpart is that the
+$a(u,v)=a(v,u)$, because $C$ is. The number $\tfrac12a(v,v)$ is the strain
+energy stored when the body deforms by $v$. For a material that stores
+positive energy in every nonzero strain, $a(v,v)$ can be zero only when
+$\varepsilon(v)=0$ everywhere, that is, when $v$ is a rigid-body motion
+(a translation or a small rotation, which moves the body without straining
+it). Supports that prevent every rigid-body motion therefore make $a(v,v)>0$
+for every nonzero $v$ in $\mathcal V$. Quantitatively, $a$ is then
+**coercive** on $\mathcal V$: $a(v,v)\ge\alpha\|v\|_{H^1}^2$ for some
+$\alpha>0$, where $\|v\|_{H^1}^2=\int_\Omega\bigl(|v|^2+|\nabla v|^2\bigr)dx$
+measures the size of $v$ and its derivatives. Coercivity is what guarantees
+that the weak problem has exactly one solution (the Lax–Milgram theorem). Its discrete counterpart is that the
 free-DOF stiffness matrix $K_{ff}$ is symmetric positive definite. The
 linear form $\ell$ collects the body and surface loads.
 
@@ -541,25 +691,59 @@ which parameterization produced $\rho$.
 
 Before the general implementation, a single linear bar element shows every step
 of the finite-element construction. Let the bar occupy $x\in[0,L]$, have axial
-stiffness $EA$ (Young's modulus times area), and carry an axial body force
-$q$ per unit length and end forces $F_0,F_L$. Equilibrium gives
+stiffness $EA$ (Young's modulus times cross-section area), and carry an axial
+load $q$ per unit length and end forces $F_0$ (at $x=0$) and $F_L$ (at $x=L$),
+both positive in the $+x$ direction. Equilibrium of a slice
+(@fig-equilibrium-piece) gives
 
 $$
 -\frac{d}{dx}\left(EA\frac{du}{dx}\right)=q
 \quad\text{on }(0,L).
 $$
 
-Multiplying by a test function $v$ that is zero at a fixed end (the
-one-dimensional analog of the condition on $\Gamma_D$) and integrating
-by parts once gives the weak form $\int_0^L EA\,u'(x)\,v'(x)\,dx = \int_0^L q(x)\,v(x)\,dx + F_0v(0)+F_Lv(L)$. Approximate $u$ and $v$ by linear functions on the bar:
-$N_1(x)=1-x/L$, $N_2(x)=x/L$ (the shape functions), so
-$u_h(x)=N_1(x)u_1+N_2(x)u_2$, where the subscript $h$ denotes the
-finite-element approximation and $u_1,u_2$ are the nodal displacements. The
-derivatives are constants, $N_1'=-1/L$ and $N_2'=1/L$. Choosing $v=N_1$ and
-$v=N_2$ gives the $2\times2$ element stiffness. Entry by entry,
-$\int_0^LEA\,N_1'N_1'\,dx=EA\cdot\tfrac1{L^2}\cdot L=EA/L$ and
-$\int_0^LEA\,N_1'N_2'\,dx=-EA/L$, so (superscript $0$ denotes the
-solid, unpenalized material and subscript $e$ the element):
+**Step 1: the weak form.** Multiply by a test function $v$ and integrate by
+parts exactly as in @sec-weak-form. The boundary term is
+$-\bigl[EA\,u'\,v\bigr]_0^L$. At $x=L$ the axial force $EA\,u'(L)$ equals
+the applied $F_L$; at $x=0$ the force that the end applies to the bar is
+$F_0=-EA\,u'(0)$ (a force in $+x$ at the left end compresses the bar). So
+
+$$
+\int_0^L EA\,u'\,v'\,dx = \int_0^L q\,v\,dx + F_0\,v(0)+F_L\,v(L).
+$$
+
+If an end is fixed, its force is an unknown reaction and $v$ is zero there,
+as in @tbl-test-function.
+
+**Step 2: the shape functions.** Approximate $u$ by the straight line through
+the two end displacements $u_1=u(0)$ and $u_2=u(L)$:
+
+$$
+u_h(x)=N_1(x)\,u_1+N_2(x)\,u_2,\qquad N_1(x)=1-\frac xL,\quad N_2(x)=\frac xL .
+$$
+
+The subscript $h$ marks the finite-element approximation. $N_1$ is 1 at the
+left node and 0 at the right one, and $N_2$ is the reverse, so $u_h$ takes
+the value $u_1$ at the left node and $u_2$ at the right node. These are the
+*shape functions* of the element. Their derivatives are constants,
+$N_1'=-1/L$ and $N_2'=1/L$, so $u_h'=(u_2-u_1)/L$: the strain is the change
+in length divided by the length, as expected.
+
+**Step 3: one equation per test function.** The approximation has two
+unknowns, so we need two equations. Galerkin's choice is to test with the
+shape functions themselves. With $v=N_1$:
+
+$$
+\int_0^L EA\,N_1'\,\bigl(N_1'u_1+N_2'u_2\bigr)dx
+=\frac{EA}{L}\,(u_1-u_2)
+=\int_0^L q\,N_1\,dx+F_0 ,
+$$
+
+because $\int_0^L EA\,N_1'N_1'\,dx=EA\cdot\tfrac1{L^2}\cdot L=EA/L$,
+$\int_0^L EA\,N_1'N_2'\,dx=-EA/L$, $N_1(0)=1$ and $N_1(L)=0$. With $v=N_2$
+the same steps give $\tfrac{EA}{L}(-u_1+u_2)=\int_0^L q\,N_2\,dx+F_L$. In
+matrix form, the two equations are $K_e^0u_e=f_e+(F_0,F_L)^{\mathsf T}$ with
+$u_e=(u_1,u_2)^{\mathsf T}$ and (superscript $0$ marks the solid, unpenalized
+material and subscript $e$ the element)
 
 $$
 K_e^0
@@ -573,30 +757,69 @@ K_e^0
 \end{pmatrix}.
 $$
 
-For a constant body force $q$, the element load vector is
+Entry $(a,b)$ is $\int EA\,N_a'N_b'\,dx$: row $a$ comes from the test function
+$N_a$ and column $b$ from the unknown $u_b$.
+
+**What the matrix means.** Read $K_e^0$ column by column. Column 2,
+$\tfrac{EA}{L}(-1,1)^{\mathsf T}$, lists the two nodal forces needed to hold the
+element in the shape $u_1=0$, $u_2=1$. That shape stretches the bar by 1, a
+strain of $1/L$ and an axial force $EA/L$, so node 2 must be pulled to the
+right by $EA/L$ and node 1 to the left by the same amount. The element is a
+spring of stiffness $EA/L$, the same stiffness as a truss bar in
+[Truss Optimization](10-truss.qmd). Each column sums to zero, because the
+forces that hold a piece in any shape must balance; consequently a rigid
+translation $u_1=u_2$ needs no force at all.
+
+**The element load vector.** The load enters through
+$\int_0^L q\,N_a\,dx$, so
 
 $$
 f_e
 = \int_0^L q
 \begin{pmatrix}N_1\\N_2\end{pmatrix}dx
 = \frac{qL}{2}
-\begin{pmatrix}1\\1\end{pmatrix},
+\begin{pmatrix}1\\1\end{pmatrix}
+\quad\text{for constant } q .
 $$
 
-so the body force is split equally between the two end nodes. If there are two
-bar elements between three nodes, each element contributes its $2\times2$
-matrix to the global matrix at the corresponding node rows and columns. The
-middle node receives stiffness $EA/L$ from both elements, so its diagonal entry
-is the sum $2EA/L$, while the coupling to the outer nodes is $-EA/L$. Adding
-element contributions into the global rows and columns is the **assembly**
-step in its simplest form. A single linear truss bar in [Truss Optimization](10-truss.qmd) has the same
-$EA/L$ element stiffness; the finite-element method replaces the spring
-constant by integrals of shape-function derivatives over each element.
+Each node collects the load weighted by its own shape function: $N_1$ is 1
+at node 1 and fades to 0 at node 2, so node 1 takes most of the load near it
+and little of the load far from it. For a constant $q$ the two shares are
+equal, half of the total $qL$ each. These shares are called *consistent
+nodal loads*.
 
-**A fully solved example.** Take $L_{\mathrm{tot}}=2$, $EA=1$, two elements of
-length 1, the left end fixed, a uniform load $q=1$, and no end force. The
-nodal loads are $f=(\tfrac12,1,\tfrac12)$ (each element gives $\tfrac12$ to each of its
-nodes). Removing the fixed node 1 leaves
+**Step 4: assembly.** A longer bar is a chain of elements. Two elements
+between three nodes share node 2. Element 1 contributes its $2\times2$ matrix
+to rows and columns 1–2 of the global matrix, element 2 to rows and columns
+2–3, and the entries add where they overlap:
+
+$$
+K=\frac{EA}{L}\begin{pmatrix}1&-1&0\\-1&1&0\\0&0&0\end{pmatrix}
++\frac{EA}{L}\begin{pmatrix}0&0&0\\0&1&-1\\0&-1&1\end{pmatrix}
+=\frac{EA}{L}\begin{pmatrix}1&-1&0\\-1&2&-1\\0&-1&1\end{pmatrix}.
+$$
+
+The shared node gets stiffness from both elements, so its diagonal entry is
+$2EA/L$. The load vectors add the same way. Adding element contributions
+into the global rows and columns is the **assembly** step in its simplest
+form. Row 2 of $K$ is still a force balance: it is the balance of node 2,
+pulled by the two elements on either side.
+
+**Step 5: a fully solved example.** Take a bar of total length 2, $EA=1$, two
+elements of length 1, the left end fixed, a uniform load $q=1$, and no end
+force. The assembled system is
+
+$$
+\begin{pmatrix}1&-1&0\\-1&2&-1\\0&-1&1\end{pmatrix}
+\begin{pmatrix}u_1\\u_2\\u_3\end{pmatrix}
+=\begin{pmatrix}\tfrac12+R\\1\\\tfrac12\end{pmatrix},
+$$
+
+where each element gave $\tfrac12$ to each of its nodes, so node 2 collects
+$\tfrac12+\tfrac12=1$, and $R$ is the unknown support reaction at node 1. The
+support fixes $u_1=0$. Row 1 is the one that contains $R$, so it is set aside
+(it gives the reaction once $u$ is known), and column 1 multiplies $u_1=0$,
+so it drops out. What remains is
 
 $$
 \begin{pmatrix}2&-1\\-1&1\end{pmatrix}\begin{pmatrix}u_2\\u_3\end{pmatrix}
@@ -604,11 +827,24 @@ $$
 \quad\Longrightarrow\quad u_2=1.5,\; u_3=2 .
 $$
 
-The exact solution of $-u''=1$ with $u(0)=0$, $u'(2)=0$ is
+(From the second row, $u_3=u_2+\tfrac12$; substituting into the first,
+$2u_2-u_2-\tfrac12=1$, so $u_2=1.5$.) Row 1 then gives the reaction:
+$u_1-u_2=\tfrac12+R$, so $R=-1.5-\tfrac12=-2$: the support pulls to the left
+with force 2, exactly balancing the total load $q\cdot2=2$.
+
+The exact solution of $-u''=1$ with $u(0)=0$ and $u'(2)=0$ is
 $u(x)=2x-x^2/2$, which gives $u(1)=1.5$ and $u(2)=2$. The finite-element
-solution is exact at the nodes (a special property of linear elements in 1D)
-and linear in between, while the exact solution is a parabola. Refining the
-mesh shrinks the gap between the chords and the parabola.
+solution is linear between the nodes, while the exact solution is a
+parabola, but at the nodes the two agree exactly. This is a special property
+of linear elements in one dimension. The displacement at a node is what a
+unit point load at that node "measures", and in 1D the response of the bar
+to a unit point load is itself a piecewise-linear function with a kink at
+the node, a function the mesh can represent exactly. Galerkin's method
+reproduces every quantity that a function of the mesh measures (this follows
+from Galerkin orthogonality, @sec-too-stiff), so the nodal values come out
+exact. In 2D and 3D the response to a point load is not piecewise
+polynomial, and nodal values carry errors too. Refining the mesh shrinks the
+gap between the chords and the parabola.
 
 **From element shape functions to global hats.** The element functions
 $N_1,N_2$ live on one element each. Gluing the right half of one element's
@@ -657,7 +893,7 @@ DOFs 3, 4, 9 and 10 appear in both columns, so their entries receive two
 contributions, the 2D analog of the shared node of the bar
 (@fig-assembly-scatter).
 
-![Assembly of two linear bar elements (with $EA/L=1$). Each element contributes its $2\times2$ stiffness block on its two nodes; element 1 (blue) and element 2 (orange) overlap at node 2, adding to $2$ on the shared diagonal of the global $3\times3$ stiffness matrix. Every row sums to zero, so $K[1,1,1]^{\mathsf T}=0$: a rigid translation stores no energy, and $K$ stays singular until a support removes that mode (@fig-dirichlet-partition).](figures/fea/bar_assembly.png){#fig-bar-assembly}
+![Assembly of two linear bar elements (with $EA/L=1$). Each element contributes its $2\times2$ stiffness block on its two nodes; element 1 (blue) and element 2 (orange) overlap at node 2, adding to $2$ on the shared diagonal of the global $3\times3$ stiffness matrix. Every row sums to zero, so $K\,(1,1,1)^{\mathsf T}=0$: a rigid translation stores no energy, and $K$ stays singular until a support removes that mode (@fig-dirichlet-partition).](figures/fea/bar_assembly.png){#fig-bar-assembly}
 
 ::: {#fig-assembly-scatter}
 {{< video figures/fea/assembly_scatter.mp4 >}}
@@ -667,32 +903,96 @@ contributions, the 2D analog of the shared node of the bar
 
 ## Galerkin discretization
 
-The Galerkin discretization uses the same shape functions for the trial
-(approximate displacement) and test (weighting) functions. The finite-element
-method replaces the infinite-dimensional spaces $\mathcal U$ and $\mathcal V$
-with finite-dimensional subspaces. Partition $\Omega$ into elements $\Omega_e$
-(on a mesh, the subdivision of the domain) and let $N_i(x)$ be the global basis
-function associated with node $i$. On a mesh with $n$ nodes, the displacement
-approximation is $u_h(x) = \sum_{i=1}^{n} N_i(x)\,d_i$, where each $d_i\in\mathbb{R}^d$ collects the displacement components at node
-$i$. In Voigt notation, the strain at a point in element $e$ is $\varepsilon(u_h) = B_e(x)\,u_e$, where $u_e$ is the vector of element nodal displacements and $B_e$ is the
-strain-displacement matrix built from gradients of the element shape
-functions.
+The bar showed the whole construction on one line. This section does the
+same for the elastic body, in the same five steps, and arrives at $Ku=f$.
 
-If the same basis is used for the test space, choosing $v=N_i$ for every free
-(unconstrained) degree of freedom turns $a(u_h,v)=\ell(v)$ into the linear
-system $K(\rho)\,u = f$, where $K(\rho) = \sum_e \rho_e K_e^0, \qquad K_e^0 = \int_{\Omega_e} B_e^{\mathsf T} C_0 B_e\,dx$, and
+**Step 1: a finite-dimensional field.** Partition the body $\Omega$ into
+elements $\Omega_e$ (the mesh). Give each node $i$ a *global shape function*
+$N_i(x)$: the 2D or 3D version of the hat of @fig-hat-intro, equal to 1 at
+node $i$, 0 at every other node, and nonzero only on the elements that touch
+node $i$. The displacement is approximated by
 
 $$
-f = \sum_e \int_{\Omega_e} N_e^{\mathsf T} b\,dx
-  + \sum_e \int_{\partial\Omega_e\cap\Gamma_N} N_e^{\mathsf T}\bar t\,ds
-  + f_{\mathrm{point}} .
+u_h(x)=\sum_{i=1}^{n}N_i(x)\,d_i ,
 $$
 
-Here $K_e^0$ is the solid element stiffness matrix, already containing the
-solid material tensor $C_0$ and the element volume; $N_e$ collects the element
-shape functions, and $f_{\mathrm{point}}$ is the vector of concentrated nodal
-loads. For SIMP, $\rho_e$ is replaced by the interpolated factor $g(\rho_e)$
-discussed in [From Density to Stiffness](02-material.qmd).
+where $d_i\in\mathbb{R}^d$ holds the displacement components of node $i$
+($d=2$ or $3$). Collect all of them in one vector $u$ of length $d\,n$, the
+*degrees of freedom* (DOFs). Choosing $u$ chooses the whole field $u_h$, so
+the infinite-dimensional problem has become a problem with $d\,n$ unknowns.
+
+**Step 2: the field and its strain inside one element.** Inside element $e$
+only the shape functions of its own $n_e$ nodes are nonzero. Write them as
+$M_1,\dots,M_{n_e}$ (they are constructed on a reference element in the next
+section) and collect the element's nodal displacements in
+$u_e=(u_{1x},u_{1y},u_{2x},u_{2y},\dots)^{\mathsf T}$; the gather matrix of
+@sec-bar-1d picks them out of the global vector, $u_e=L_eu$. Then
+
+$$
+u_h=N_e\,u_e,\qquad N_e=\begin{pmatrix}M_1&0&M_2&0&\cdots\\0&M_1&0&M_2&\cdots\end{pmatrix}\ (\text{in 2D}),
+\qquad
+\boldsymbol\varepsilon(u_h)=B_e\,u_e .
+$$
+
+The second formula says that the Voigt strain at any point is a fixed matrix
+$B_e$, built from derivatives of the shape functions, times the nodal
+displacements; @sec-strain-displacement constructs $B_e$ row by row.
+
+**Step 3: test with functions of the same kind.** Galerkin's method uses
+test functions built from the same shape functions,
+$v_h=\sum_iN_i\,w_i$ with arbitrary nodal values $w$ (zero at supported
+DOFs, @tbl-test-function). Inside element $e$, $v_h=N_e\,w_e$ and
+$\boldsymbol\varepsilon(v_h)=B_e\,w_e$.
+
+**Step 4: substitute into the weak form.** In Voigt notation the integrand
+of $a$ is $\boldsymbol\varepsilon(v_h)^{\mathsf T}C_0\,\boldsymbol\varepsilon(u_h)=w_e^{\mathsf T}B_e^{\mathsf T}C_0B_e\,u_e$.
+The nodal vectors do not depend on $x$, so they come out of the integral
+over each element, and the integral over the body is the sum over the
+elements:
+
+$$
+a(u_h,v_h)=\sum_e w_e^{\mathsf T}\Bigl(\int_{\Omega_e}B_e^{\mathsf T}C_0B_e\,dx\Bigr)u_e
+=\sum_e w_e^{\mathsf T}K_e^0\,u_e
+=w^{\mathsf T}\Bigl(\sum_eL_e^{\mathsf T}K_e^0L_e\Bigr)u
+=w^{\mathsf T}K\,u .
+$$
+
+The bracket is the **element stiffness matrix**
+$K_e^0=\int_{\Omega_e}B_e^{\mathsf T}C_0B_e\,dx$, the 2D and 3D version of
+$\int EA\,N_a'N_b'\,dx$ for the bar. The third equality uses $u_e=L_eu$ and
+$w_e=L_ew$, and the sum $\sum_eL_e^{\mathsf T}K_e^0L_e$ is assembly. The load side
+works the same way, with $v_h=N_e\,w_e$ in each integral:
+
+$$
+\ell(v_h)=w^{\mathsf T}f,\qquad
+f = \sum_e L_e^{\mathsf T}\Bigl(\int_{\Omega_e} N_e^{\mathsf T} b\,dx
+  + \int_{\partial\Omega_e\cap\Gamma_N} N_e^{\mathsf T}\bar t\,ds\Bigr)
+  + f_{\mathrm{point}} ,
+$$
+
+where $f_{\mathrm{point}}$ collects concentrated nodal loads.
+
+**Step 5: one equation per free DOF.** The weak form now reads
+$w^{\mathsf T}Ku=w^{\mathsf T}f$, that is, $w^{\mathsf T}(Ku-f)=0$, for every
+vector $w$ that is zero at the supported DOFs. Choose $w$ equal to 1 in one
+free DOF $i$ and 0 elsewhere (the test function $v_h=N_i$ in one direction):
+the product picks out entry $i$, so $(Ku-f)_i=0$. Doing this for every free
+DOF gives
+
+$$
+K u = f \qquad\text{(the rows of the free DOFs)},
+$$
+
+one equation per unknown. The rows of the supported DOFs are not equations
+for $u$: they contain the unknown support reactions, exactly like row 1 of
+the bar example.
+
+For a design with densities, each element's stiffness is scaled,
+$K(\rho)=\sum_eL_e^{\mathsf T}g(\rho_e)K_e^0L_e$, where $K_e^0$ is the
+stiffness of the element when it is fully solid (it already contains the
+solid material tensor $C_0$ and the element size) and $g(\rho_e)$ is the
+interpolation factor of [From Density to Stiffness](02-material.qmd), such as
+SIMP's $\rho_e^p$.
 
 ### Finitely many tests
 
@@ -723,8 +1023,65 @@ test functions and shrinks what can hide between them.
 ::: {#fig-test-function-galerkin}
 {{< video figures/fea/test_function_galerkin.mp4 >}}
 
-**The finite-element solution passes only the tests it can represent (animation, computed with TopOpt.jl on three linear elements).** Inside each element $u_h$ is linear, so $r=-1$ there, and the axial force jumps at the nodes (orange arrows). Testing with the hats $N_2,N_3,N_4$ of the free nodes (dashed) gives exactly zero each time: these three tests are the three rows of $Ku=f$. A bump placed inside one element is not a sum of hats; it sees $-\int q\,v\,dx\neq0$. Galerkin's method enforces only the tests it can represent.
+**The finite-element solution passes only the tests it can represent (animation, computed with TopOpt.jl on three linear elements).** Inside each element $u_h$ is linear, so the axial force $N_h=EA\,u_h'$ is constant there and the load $q=1$ is not balanced: the residual is $r=-1$. At each node the force instead drops, by exactly that node's load (orange arrows; @fig-nodal-balance explains why). Testing with the hats $N_2,N_3,N_4$ of the free nodes (dashed) gives exactly zero each time, because a hat sees both the error inside its two elements ($-f_i$) and the drop at its node ($+f_i$): these three tests are the three rows of $Ku=f$. A bump placed inside one element is not a sum of hats and touches no node; it sees only the error, $-\int q\,v\,dx\neq0$. Galerkin's method enforces only the tests it can represent.
 :::
+
+**Where the finite-element solution balances its forces, and where it does
+not.** The bar shows exactly where the residual hides
+(@fig-nodal-balance). Take the three-element bar of @fig-hat-functions
+($EA=1$, $q=1$, left end fixed, right end free), whose nodal displacements
+are $0$, $2.5$, $4$ and $4.5$.
+
+- **Inside the elements.** $u_h$ is linear in each element, so the axial
+  force $N_h=EA\,u_h'$ is constant there: $2.5$, $1.5$ and $0.5$ (the
+  differences of the nodal values). The exact force $N=3-x$ decreases
+  steadily, because the load removes force continuously along the bar,
+  $N'=-q$. A constant force cannot do that. Inside every element the
+  balance $N'+q=0$ fails by the whole load: the residual is
+  $r=-N_h'-q=-q=-1$.
+- **At the nodes.** Instead of decreasing gradually, $N_h$ drops all at once
+  at each node: from $2.5$ to $1.5$ at $x=1$, from $1.5$ to $0.5$ at $x=2$,
+  and from $0.5$ to $0$ (nothing beyond the free end) at $x=3$. Each drop
+  equals the nodal load of that node, $f_i=\int q\,N_i\,dx$: $1$, $1$ and
+  $\tfrac12$.
+
+The drops are not a coincidence. Row $i$ of $Ku=f$ *is* the force balance
+of node $i$. The element on its left, in tension, pulls the node to the left
+with $N_{\mathrm{left}}$; the element on its right pulls it to the right
+with $N_{\mathrm{right}}$; and the nodal load adds $f_i$:
+
+$$
+N_{\mathrm{right}}-N_{\mathrm{left}}+f_i=0 .
+$$
+
+This is the slice balance of @fig-equilibrium-piece again, with the
+distributed load $q\,dx$ replaced by its nodal share $f_i$. So the
+finite-element solution balances the forces **exactly at every node**, after
+the distributed load has been moved to the nodes, and does **not** balance
+them inside the elements.
+
+This explains every test in @fig-test-function-galerkin. The weak form
+tested with $v$ is $\int_0^3N_h\,v'\,dx-\int_0^3q\,v\,dx$ (with $EA=1$ and no
+end force). Take the hat $v=N_i$ of an interior node: its slope is $+1$ on
+the element to the left of node $i$ and $-1$ on the element to the right,
+so
+
+$$
+\int N_h\,N_i'\,dx-\int q\,N_i\,dx=N_{\mathrm{left}}-N_{\mathrm{right}}-f_i=0 ,
+$$
+
+which is the node balance above. The two parts have a clear meaning: the
+error inside the two elements next to the node, $\int r\,N_i\,dx=-\int q\,N_i\,dx=-f_i$,
+is cancelled by the drop of the force at the node,
+$N_{\mathrm{left}}-N_{\mathrm{right}}=+f_i$, where the hat equals 1. A bump
+$v$ that lies inside one element vanishes at both of its ends and never
+touches a node. On that element $N_h$ is a constant, so
+$\int N_h\,v'\,dx=N_h\,\bigl(v(\text{end})-v(\text{start})\bigr)=0$, and only
+the error inside is left: $-\int q\,v\,dx\neq0$. Refining the mesh lets the
+force drop in more, smaller steps, and the staircase approaches the straight
+line.
+
+![**Where the finite-element bar balances its forces** (three linear elements, $EA=1$, $q=1$, left end fixed; computed with TopOpt.jl). Left: the exact axial force $N=3-x$ (dashed) falls steadily, because the load acts everywhere. The finite-element force $N_h=EA\,u_h'$ (blue) is constant in each element, so inside the elements the load is not balanced (residual $r=-q$); instead $N_h$ drops at each node by exactly that node's load $f_i$ (orange). Right: each drop is the force balance of a node, $N_{\mathrm{right}}-N_{\mathrm{left}}+f_i=0$. A hat test sees the error inside its two elements and the drop at its node, which cancel; a bump inside one element sees only the error.](figures/fea/nodal_balance.png){#fig-nodal-balance fig-alt="Left: a plot of axial force against position: a dashed falling line N = 3 - x and a blue staircase with steps 2.5, 1.5 and 0.5, with orange downward arrows at x = 1, 2 and 3 labelled drop = f_2 = 1, drop = f_3 = 1, drop = f_4 = 1/2. Right: a free-body diagram of a node with N_left pulling left, N_right pulling right and the nodal load f_i, and three short explanations."}
 
 Using the same functions for trial and test (the *Bubnov–Galerkin* choice)
 makes $K$ symmetric whenever $a$ is symmetric, and it makes $u_h$ the best
@@ -740,33 +1097,88 @@ convection-dominated flow, but not in this book.
 
 ### Shape functions and the isoparametric map
 
-A reference (parent) element $\hat\Omega_e$ with coordinates
-$\xi\in[-1,1]^d$ carries local shape functions $M_a(\xi)$. Every physical
-element is obtained by mapping the reference element onto it: its physical
-coordinate is interpolated from its $n_e$ nodes by $x(\xi) = \sum_{a=1}^{n_e} x_a M_a(\xi)$. This is the isoparametric construction: the same shape functions $M_a$
-describe the geometry and the solution field. The Jacobian matrix of the map
-is $J_e(\xi) = \frac{\partial x}{\partial\xi} = (\partial x_i/\partial\xi_j)$, the matrix of
-partial derivatives of physical with respect to reference coordinates; its
-determinant measures the local change of area or volume. The chain rule gives
-$\nabla_x M_a = J_e^{-\mathsf T}\nabla_\xi M_a$, where $\nabla_x$ and
-$\nabla_\xi$ denote gradients with respect to the physical and reference
-coordinates. For a bilinear quadrilateral (a four-node quadrilateral whose
-shape functions are linear in each coordinate), the reference element has
-$M_a(\xi)=M_{a,1}(\xi_1)M_{a,2}(\xi_2)$ with
-$M_1(\xi_i)=(1-\xi_i)/2$ and $M_2(\xi_i)=(1+\xi_i)/2$. With the usual
-counter-clockwise node numbering starting at $(-1,-1)$, the four shape
-functions are
-$M_1=\tfrac14(1-\xi_1)(1-\xi_2)$, $M_2=\tfrac14(1+\xi_1)(1-\xi_2)$,
-$M_3=\tfrac14(1+\xi_1)(1+\xi_2)$, $M_4=\tfrac14(1-\xi_1)(1+\xi_2)$: each is
-1 at its own node, 0 at the other three, and they sum to 1 everywhere. If two
-nodes are listed in the wrong order, the element folds over itself (a
-"bow-tie") and $\det J_e$ becomes negative somewhere, which a code should
-detect and reject (@fig-q4-shape and @fig-isoparametric-map). The tensor-product
-construction extends directly to trilinear hexahedra (eight-node bricks). The
-volume element is $dx=|\det J_e|\,d\xi$. TopOpt.jl uses linear (first-order)
-quadrilateral and hexahedral elements by default and supports quadratic
-(second-order) quadrilateral elements in 2D; the mesh and shape functions are
-provided by Ferrite.jl.
+Every element of a mesh has its own position, size and shape, yet all
+quadrilateral elements are built from one template. This takes three steps.
+
+**Step 1: one reference element.** All formulas are written once, on the
+*reference* (or parent) square of coordinates
+$\xi=(\xi_1,\xi_2)\in[-1,1]^2$. Its corners are the nodes $a=1,\dots,4$,
+numbered counter-clockwise starting at $(-1,-1)$. On it live four shape
+functions:
+
+$$
+M_1=\tfrac14(1-\xi_1)(1-\xi_2),\quad
+M_2=\tfrac14(1+\xi_1)(1-\xi_2),\quad
+M_3=\tfrac14(1+\xi_1)(1+\xi_2),\quad
+M_4=\tfrac14(1-\xi_1)(1+\xi_2).
+$$
+
+Each is the product of a linear function of $\xi_1$ and a linear function of
+$\xi_2$ (the 1D shape functions $(1\mp\xi)/2$ of the bar, written on
+$[-1,1]$); that is what *bilinear* means. Each equals 1 at its own node and 0
+at the other three: for example $M_1(-1,-1)=\tfrac14\cdot2\cdot2=1$, while
+$M_1$ has the factor $(1-\xi_1)=0$ at nodes 2 and 3 and the factor
+$(1-\xi_2)=0$ at node 4. The four always add up to 1, so a constant field is
+reproduced exactly (@fig-q4-shape).
+
+**Step 2: the map to the real element.** A point $\xi$ of the reference
+square is sent to the physical point
+
+$$
+x(\xi)=\sum_{a=1}^{4}M_a(\xi)\,x_a ,
+$$
+
+where $x_a$ are the coordinates of the element's nodes. Because $M_a$ is 1 at
+node $a$ and 0 at the others, each corner of the square lands on the
+matching node of the real element. Along an edge of the square only two shape
+functions are nonzero, and both are linear along that edge (on
+$\xi_2=-1$, for example, $M_3=M_4=0$ and $x$ is linear in $\xi_1$), so each
+edge lands on the straight edge between two nodes. The displacement inside
+the element is interpolated with the same functions,
+$u_h(\xi)=\sum_aM_a(\xi)\,u_a$. Using the *same* shape functions for the
+geometry and for the field is the *isoparametric* idea (*iso*: same).
+
+**Step 3: derivatives and areas.** The strain needs derivatives with respect
+to the physical coordinates $x$, but the shape functions are written in
+terms of $\xi$. Two facts convert between them.
+
+- The *Jacobian matrix* of the map, $J_e(\xi)=\partial x/\partial\xi$, with
+  entries $(J_e)_{ij}=\partial x_i/\partial\xi_j=\sum_a x_{a,i}\,\partial M_a/\partial\xi_j$,
+  says how a small step in the reference square stretches into a step in the
+  element: $dx=J_e\,d\xi$. Its determinant is the local ratio of areas
+  (volumes in 3D). A tiny square $d\xi_1\,d\xi_2$ in the reference element
+  becomes a small parallelogram of area $\det J_e\,d\xi_1\,d\xi_2$ in the real
+  element, so an integral over the element is computed on the square as
+  $\int_{\Omega_e}g\,dx=\int_{[-1,1]^2}g\,|\det J_e|\,d\xi$.
+- The *chain rule* links the two gradients. A shape function depends on
+  $\xi$ through $x$, so
+  $\partial M_a/\partial\xi_j=\sum_i(\partial M_a/\partial x_i)(\partial x_i/\partial\xi_j)$,
+  which in matrix form is $\nabla_\xi M_a=J_e^{\mathsf T}\nabla_xM_a$. Solving
+  for the physical gradient,
+
+$$
+\nabla_xM_a=J_e^{-\mathsf T}\,\nabla_\xi M_a .
+$$
+
+**Example: a rectangle.** For a rectangle of width $a$ and height $b$ with
+corners $(0,0)$, $(a,0)$, $(a,b)$, $(0,b)$, the map is
+$x_1=\tfrac a2(1+\xi_1)$, $x_2=\tfrac b2(1+\xi_2)$. Its Jacobian is the
+constant matrix $J_e=\operatorname{diag}(a/2,\,b/2)$, so
+$\det J_e=ab/4$: the reference square has area 4 and the element has area
+$ab$. Derivatives are rescaled by the inverse half-widths,
+$\partial M_a/\partial x_1=\tfrac2a\,\partial M_a/\partial\xi_1$ and
+$\partial M_a/\partial x_2=\tfrac2b\,\partial M_a/\partial\xi_2$. For the unit
+square, $J_e=\tfrac12I$ and $\det J_e=\tfrac14$.
+
+**What can go wrong.** If two nodes are listed in the wrong order, the map
+folds the square over itself into a "bow-tie", and $\det J_e<0$ in part of
+the element: that part would count with negative area. A code should detect
+this and reject the element (@fig-isoparametric-map).
+
+The same construction with products of three 1D functions gives the
+trilinear hexahedron (an eight-node brick). Elements with more nodes and
+curved shape functions, and elements whose geometry and displacement use
+*different* functions, are the subject of @sec-higher-order.
 
 ![The four Q4 shape functions on the reference square, shaded from 0 (white) to 1 (dark blue). Each $M_a$ equals 1 at its own node (red) and 0 at the other three. Along each edge it is linear, so two elements that share an edge agree on it and $u_h$ is continuous.](figures/fea/q4_shape_functions.png){#fig-q4-shape}
 
@@ -776,11 +1188,25 @@ provided by Ferrite.jl.
 **The isoparametric map and $\det J$.** The reference square is mapped to a distorted quadrilateral. The shading shows $\det J_e$, the local area scaling: it varies over the element but stays positive, so the map is valid. When nodes 3 and 4 are listed in the wrong order, the element folds into a bow-tie and $\det J_e<0$ (red) in part of it. Such an element must be rejected.
 :::
 
-### Strain-displacement matrix
+### Strain-displacement matrix {#sec-strain-displacement}
 
-In two dimensions, for node $a$ with displacement components
-$(u_{a,x},u_{a,y})$, the contribution to the Voigt strain is (writing
-$\partial_x M_a$ for $\partial M_a/\partial x$ and similarly for $y$)
+Inside an element, $u_h=\sum_aM_a\,u_a$, where $u_a=(u_{a,x},u_{a,y})$ are the
+displacements of node $a$. Differentiate each Voigt strain component
+(writing $\partial_xM_a$ for $\partial M_a/\partial x$, computed with the
+chain rule above):
+
+$$
+\begin{aligned}
+\varepsilon_{xx}&=\frac{\partial u_x}{\partial x}=\sum_a\partial_xM_a\,u_{a,x},\\
+\varepsilon_{yy}&=\frac{\partial u_y}{\partial y}=\sum_a\partial_yM_a\,u_{a,y},\\
+\gamma_{xy}&=\frac{\partial u_x}{\partial y}+\frac{\partial u_y}{\partial x}=\sum_a\bigl(\partial_yM_a\,u_{a,x}+\partial_xM_a\,u_{a,y}\bigr).
+\end{aligned}
+$$
+
+Every strain component is a linear combination of the nodal displacements,
+so the Voigt strain is a matrix times the element vector
+$u_e=(u_{1,x},u_{1,y},u_{2,x},u_{2,y},\dots)^{\mathsf T}$:
+$\boldsymbol\varepsilon=B_e\,u_e$ with $B_e=\bigl(B_1\ B_2\ B_3\ B_4\bigr)$ and
 
 $$
 B_a =
@@ -788,14 +1214,29 @@ B_a =
 \partial_x M_a & 0 \\
 0 & \partial_y M_a \\
 \partial_y M_a & \partial_x M_a
-\end{pmatrix},
+\end{pmatrix}.
 $$
 
-where the last row multiplies the engineering shear strain
-$\gamma_{xy}=2\varepsilon_{xy}$. For plane stress and plane strain the same
+Each row of $B_a$ is read off one line of the formulas above: row 1 gives
+$\varepsilon_{xx}$, row 2 gives $\varepsilon_{yy}$, and row 3 gives the
+engineering shear strain $\gamma_{xy}=2\varepsilon_{xy}$; the two columns
+multiply $u_{a,x}$ and $u_{a,y}$. For plane stress and plane strain the same
 $B$ is used, with the corresponding constitutive matrix $C$. In three
-dimensions the six-row $B_a$ matrix uses the three Cartesian gradients and
-the three engineering shear strains. The element stiffness is then $K_e^0 = \int_{\hat\Omega_e} B(\xi)^{\mathsf T} C_0 B(\xi)\,|\det J_e(\xi)|\,d\xi$.
+dimensions $B_a$ has six rows (three normal and three engineering shear
+strains) and three columns.
+
+With $B_e$ in hand, the element stiffness of the Galerkin derivation,
+$K_e^0=\int_{\Omega_e}B_e^{\mathsf T}C_0B_e\,dx$, is computed on the reference
+square:
+
+$$
+K_e^0 = \int_{[-1,1]^2} B(\xi)^{\mathsf T} C_0\, B(\xi)\,|\det J_e(\xi)|\,d\xi .
+$$
+
+Its meaning: for any nodal displacements $u_e$,
+$u_e^{\mathsf T}K_e^0u_e=\int_{\Omega_e}\boldsymbol\varepsilon^{\mathsf T}C_0\,\boldsymbol\varepsilon\,dx$
+is twice the strain energy that the element stores when its nodes move by
+$u_e$.
 
 **A number to check against.** For a unit-square Q4 element in plane stress
 with $E=1$, $\nu=0.3$, unit thickness, nodes ordered counter-clockwise from
@@ -846,7 +1287,12 @@ eigvals(Symmetric(Ke))       # three zeros (rigid-body modes), then 0.4945, …
 
 Running it reproduces the row above and shows three zero eigenvalues: the
 element alone can translate in $x$ and $y$ and rotate without storing
-energy.
+energy. One detail of the listing: `dM` stores the reference derivatives
+with one row per $\xi$ direction, so `J = dM * xy` has entries
+$\partial x_j/\partial\xi_i$, which is $J_e^{\mathsf T}$. Then `J \ dM` is
+$J_e^{-\mathsf T}\nabla_\xi M_a$, the physical gradients of the formula above,
+and $\det J_e^{\mathsf T}=\det J_e$. The 2×2 Gauss points and unit weights
+are explained in the next section.
 
 @fig-q4-eigenmodes draws all eight eigenvectors. Each eigenvalue is a stiffness: the energy $\tfrac12u^{\mathsf T}K_eu$ of a unit-norm mode is half of it.
 
@@ -854,16 +1300,125 @@ energy.
 
 ### Numerical quadrature
 
-The element integrals are evaluated by Gauss quadrature (a numerical
-integration rule that samples the integrand at selected points):
-$\int_{\hat\Omega_e} g(\xi)\,d\xi \approx \sum_{q=1}^{n_q} w_q\,g(\xi_q)$, where $\xi_q$ are the Gauss points and $w_q$ are the weights. For example, the
-two-point Gauss rule on $[-1,1]$ is obtained by requiring exact integration
-of $1,\xi,\xi^2,\xi^3$: $\sum_q w_q=2,\quad \sum_q w_q\xi_q=0,\quad \sum_q w_q\xi_q^2=\frac23,\quad \sum_q w_q\xi_q^3=0$. Symmetry suggests equal weights $w_1=w_2=1$ and opposite nodes
-$\xi_2=-\xi_1$. The second-moment equation then gives
-$2\xi_1^2=2/3$, so $\xi_{1,2}=\mp1/\sqrt3$. The rule is exact for cubic
-polynomials because the odd moments vanish and the even moments match.
+**Why integrate numerically.** Every entry of an element matrix and every
+element load is an integral over the element: $K_e^0=\int B^{\mathsf T}CB\,dx$,
+$f_e=\int N_e^{\mathsf T}b\,dx$. For the bar these integrals were done by hand.
+A code cannot do that: on a distorted element the integrand is not even a
+polynomial (see "Exactness on distorted elements" below), and every element
+would need its own formula. Instead, every integral is replaced by a
+*weighted sum of samples*. Map the element to the reference interval or
+square, evaluate the integrand at a few fixed points $\xi_q$, multiply each
+value by a fixed weight $w_q$, and add:
+
+$$
+\int_{-1}^{1} g(\xi)\,d\xi \;\approx\; \sum_{q=1}^{n} w_q\,g(\xi_q).
+$$
+
+The points and weights are chosen once, for the reference element, and
+reused for every element and every integrand. Such a recipe is a
+*quadrature rule*. The only question is how to choose the points and
+weights.
+
+**The simplest rule: one point.** Sample at the middle, $\xi_1=0$, and give
+that sample the whole length of the interval as its weight, $w_1=2$:
+$\int_{-1}^1g\,d\xi\approx2\,g(0)$. This is the area of one rectangle of
+width 2 and height $g(0)$. Test it on the simplest functions:
+
+- $g=1$: exact integral 2, rule $2\cdot1=2$. Exact.
+- $g=\xi$: exact integral 0 (the positive and negative halves cancel), rule
+  $2\cdot0=0$. Exact.
+- $g=\xi^2$: exact integral $\tfrac23$, rule $2\cdot0=0$. Wrong.
+
+So the one-point rule integrates every straight line $a+b\xi$ exactly (the
+error above the midpoint cancels the error below it) and fails for
+parabolas. A rule that integrates every polynomial up to degree $d$ exactly
+is said to have *degree of exactness* $d$; the one-point rule has $d=1$.
+
+**Why exactness for polynomials is the right goal.** Both the integral and
+the rule are linear: the integral of $\alpha g+\beta h$ is
+$\alpha\int g+\beta\int h$, and the same holds for the sum. So if a rule is
+exact for the four functions $1,\xi,\xi^2,\xi^3$, it is exact for every
+combination $a+b\xi+c\xi^2+d\xi^3$, which is every cubic. Checking a rule
+on a whole class of functions reduces to checking it on a few powers of
+$\xi$. And on rectangular elements the integrands of the stiffness matrix
+*are* polynomials, of a degree we can count (below), so a rule of high
+enough degree gives the exact element matrix.
+
+**Two points, placed well: Gauss quadrature.** The
+two-point Gauss rule on $[-1,1]$ has four numbers to choose, two points
+$\xi_1,\xi_2$ and two weights $w_1,w_2$, so it can be made exact for four
+functions: $1,\xi,\xi^2,\xi^3$. Their exact integrals over $[-1,1]$ are
+$2,0,\tfrac23,0$, which gives four equations:
+$\sum_q w_q=2,\quad \sum_q w_q\xi_q=0,\quad \sum_q w_q\xi_q^2=\frac23,\quad \sum_q w_q\xi_q^3=0$.
+The interval is symmetric about 0, so try symmetric points $\xi_2=-\xi_1$
+with equal weights. Then the two odd equations hold automatically, the
+first gives $w_1=w_2=1$, and the third gives $2\xi_1^2=2/3$, so
+$\xi_{1,2}=\mp1/\sqrt3\approx\mp0.577$. By the linearity argument above,
+the rule is exact for every cubic polynomial (@fig-gauss-quadrature).
 
 ![Two-point Gauss quadrature applied to a cubic. Each Gauss point contributes a rectangle of width $w_q=1$ and height $f(\xi_q)$. The rectangles miss some of the area under the curve and add some area outside it, and for any cubic these errors cancel exactly: both sums are $1.466667$.](figures/fea/gauss_quadrature.png){#fig-gauss-quadrature}
+
+**Why not the two end points?** The obvious two-point rule samples the ends,
+$\xi=\pm1$, with weights 1: the trapezoid rule. It is exact for $1$ and
+$\xi$, but for $\xi^2$ it gives $1+1=2$ instead of $\tfrac23$, so its degree
+of exactness is 1, no better than one point. Fixing the points in advance
+leaves only the two weights free, enough for two equations. Gauss
+quadrature lets the points move too. That doubles the number of free
+numbers, and with it the number of powers that can be matched: $n$ Gauss
+points have degree of exactness $2n-1$, the most any $n$-point rule can
+reach. @fig-quadrature-rules compares the three rules on one parabola.
+
+::: {#fig-quadrature-rules}
+![](figures/fea/quadrature_rules.png){fig-alt="Three plots of the parabola xi squared plus one half on [-1,1], each overlaid with the orange rectangles of a quadrature rule. One centre point gives one low rectangle, total 1.000, too small. Two end points give two tall rectangles, total 3.000, too large. Two Gauss points at plus and minus one over root three give two rectangles whose excess and shortfall cancel, total 1.667, exact."}
+
+**One parabola, three rules.** Each rule replaces the area under $g(\xi)=\xi^2+\tfrac12$ (blue, exact value $\tfrac53$) by the total area of its orange rectangles, one per sample, of width $w_q$ and height $g(\xi_q)$. One sample at the centre sees only the bottom of the parabola and underestimates it. Two samples at the ends see only its highest values and overestimate it. Two samples at $\pm1/\sqrt3$ sit where the rectangle above the curve (near the centre) and the gaps under it (near the ends) have exactly equal area; the same cancellation happens for every polynomial up to degree 3 (@fig-gauss-quadrature). Points and weights from Ferrite.jl's Gauss rules.
+:::
+
+**A worked example.** $\int_{-1}^1(\xi^3+3\xi^2+1)\,d\xi=0+3\cdot\tfrac23+2=4$.
+The two-point rule gives $g(-1/\sqrt3)+g(1/\sqrt3)$. The cubic terms are
+$\mp3^{-3/2}$ and cancel; the quadratic terms are $3\cdot\tfrac13=1$ each;
+the constants are 1 each. Total: $2+2=4$. Exact, with two function
+evaluations.
+
+**Other intervals.** An element of the bar runs from $x_1$ to $x_2$, not
+from $-1$ to $1$. The substitution $x=\tfrac{x_1+x_2}2+\tfrac{h}2\xi$, with
+$h=x_2-x_1$, maps $[-1,1]$ onto it, and $dx=\tfrac h2\,d\xi$. So
+$\int_{x_1}^{x_2}g\,dx\approx\tfrac h2\sum_qw_q\,g(x(\xi_q))$: the points
+move with the element and the weights scale with its length. The factor
+$\tfrac h2$ is the 1D Jacobian determinant.
+
+**Two and three dimensions.** On the reference square, integrate in
+$\xi_1$ with the 1D rule, then integrate the result in $\xi_2$ with the 1D
+rule again:
+
+$$
+\int_{-1}^1\!\!\int_{-1}^1 g\,d\xi_1\,d\xi_2\;\approx\;\sum_{p=1}^{n}\sum_{q=1}^{n}w_pw_q\,g(\xi_p,\xi_q).
+$$
+
+This *tensor-product* rule has $n^2$ points. With $n=2$ they are the four
+points $(\pm1/\sqrt3,\pm1/\sqrt3)$, each with weight $1\cdot1=1$; they are
+the red dots of @fig-isoparametric-quadrature, and the loop `for ξ in (-g, g), η in (-g, g)` (all weights 1) of
+the `q4_stiffness` listing above. Since the 1D rule is exact for every power
+$\xi_1^k$ with $k\le3$ and every $\xi_2^l$ with $l\le3$, the 2D rule is
+exact for every product $\xi_1^k\xi_2^l$ with $k,l\le3$. In 3D the same
+construction gives $n^3$ points.
+
+**Inside the element.** Combining the rule with the change of variables of
+the isoparametric map turns the element stiffness matrix into a short loop
+over the Gauss points:
+
+$$
+K_e^0=\int_{\Omega_e}B^{\mathsf T}CB\,dx
+=\int_{[-1,1]^2}B^{\mathsf T}CB\,\lvert\det J_e\rvert\,d\xi
+\;\approx\;\sum_{q}B(\xi_q)^{\mathsf T}\,C\,B(\xi_q)\,\lvert\det J_e(\xi_q)\rvert\,w_q .
+$$
+
+Only the values of $B$ and $\det J_e$ at the Gauss points are ever needed.
+They depend on the element's geometry but not on the design, which is why
+TopOpt.jl computes them once and stores them (see "Elements and the element
+stiffness cache" below).
+
+The first three Gauss rules on $[-1,1]$ are:
 
 | Points $n$ | Locations $\xi_q$ | Weights $w_q$ | Exact for polynomials of degree |
 |---|---|---|---|
@@ -871,10 +1426,15 @@ polynomials because the odd moments vanish and the even moments match.
 | 2 | $\pm1/\sqrt3$ | $1,1$ | 3 |
 | 3 | $0,\ \pm\sqrt{3/5}$ | $8/9,\ 5/9,\ 5/9$ | 5 |
 
-An $n$-point Gauss rule is exact up to degree $2n-1$ [@Hughes2000]. For an undistorted
-Q4 element the stiffness integrand $B^{\mathsf T}CB$ is quadratic in each
-reference coordinate, so the $2\times2$ rule integrates it exactly ("full"
-integration). A $1\times1$ rule does not, and it misses deformation modes
+The table lists the first three Gauss rules; the three-point rule follows
+from six equations, one for each power $\xi^0,\dots,\xi^5$, in the same way
+as the two-point rule [@Hughes2000]. For a rectangular Q4 element the
+stiffness integrand $B^{\mathsf T}CB$ is quadratic in each reference
+coordinate: a derivative such as $\partial M_1/\partial\xi_1=-\tfrac14(1-\xi_2)$
+is constant in $\xi_1$ and linear in $\xi_2$, so each entry of $B$ has degree
+at most 1 in each coordinate, and a product of two entries has degree at most
+2. The $2\times2$ rule, exact up to degree 3 in each direction, therefore
+integrates it exactly ("full" integration). A $1\times1$ rule does not, and it misses deformation modes
 whose strain vanishes at the element centre: the **hourglass** modes, in
 which the element's edges bend into an alternating pattern that stores no
 energy at the single Gauss point (@fig-hourglass).
@@ -923,6 +1483,183 @@ and the assembly loop reuses them for every design update.
 The Gauss points are also the best places to read the stress. In a Q4 element the strain is linear in each reference coordinate, so the stress at the centroid is only an element average. Postprocessors therefore extrapolate the Gauss-point values to the nodes and average them over the elements that share each node. @fig-stress-recovery compares the three readings on a beam.
 
 ![Reading the bending stress of a $40\times8$ Q4 cantilever (88-line element and supports, plane stress, unit tip load; computed). Left: element-centroid values are constant in each element, while Gauss values extrapolated to the nodes and averaged give a continuous field. Right: $\sigma_{xx}$ through the thickness at mid-span, divided by the beam-theory slope $M(x)/I$ at each sample point. The Gauss points lie within 5% of the beam-theory line. The centroid values form a staircase whose top step reads $3.47$ instead of $4$: the peak stress at the surface is underestimated by 13%. Extrapolating and averaging recovers it ($4.02$). Stress constraints that use one value per element see the staircase.](figures/fea/stress_recovery.png){#fig-stress-recovery fig-alt="Left: two color images of a long beam, tension on top and compression at the bottom, one blocky and one smooth. Right: a plot of normalized stress against height, with a dashed diagonal for beam theory, blue Gauss-point dots on it, orange vertical bars forming a staircase for the element centroids, and teal squares at the nodes."}
+
+### Higher-order elements and the isoparametric idea {#sec-higher-order}
+
+Everything so far used *linear* elements: two nodes per bar element, four
+per quadrilateral, and shape functions that are straight along every edge.
+@fig-nodal-balance showed their main weakness. The displacement is a straight
+line in each element, so its derivative, the strain, and with it the stress
+and the axial force, is constant in each element and jumps at the nodes,
+even where the true stress varies smoothly. The remedy used so far is more,
+smaller elements. The other remedy is better elements: keep the mesh and
+raise the polynomial degree inside each element.
+
+**Step 1: a quadratic bar element.** Add a third node in the middle of the
+element. On the reference interval the nodes sit at $\xi=-1,0,1$, and each
+node needs a shape function that is 1 at that node and 0 at the other two.
+A parabola is fixed by three values, so each is the unique parabola through
+those three values. Build them from their zeros: the function of the left
+node must vanish at $\xi=0$ and $\xi=1$, so it is $c\,\xi(\xi-1)$, and the
+condition "1 at $\xi=-1$" gives $c\cdot(-1)(-2)=1$, $c=\tfrac12$. The same
+reasoning for the other two nodes gives
+
+$$
+L_1(\xi)=\tfrac12\xi(\xi-1),\qquad
+L_2(\xi)=1-\xi^2,\qquad
+L_3(\xi)=\tfrac12\xi(\xi+1)
+\qquad(\text{nodes at }\xi=-1,\,0,\,1).
+$$
+
+Check them: $L_2(-1)=L_2(1)=0$ and $L_2(0)=1$; and
+$L_1+L_2+L_3=\tfrac12(\xi^2-\xi)+1-\xi^2+\tfrac12(\xi^2+\xi)=1$, so a
+constant field is reproduced, exactly as for the hats. Unlike hats, $L_1$
+and $L_3$ dip below zero between the nodes (@fig-higher-order-bar, left).
+That is harmless: a shape function is not a weight or a probability, only a
+building block, and what matters is that combinations of the three can
+represent *every* parabola $a+b\xi+c\xi^2$ (take the nodal values of the
+parabola as the coefficients). A polynomial of degree $p$ needs $p+1$
+coefficients, so a degree-$p$ element in 1D has $p+1$ nodes; the shape
+functions built this way are called *Lagrange* polynomials.
+
+**Step 2: its stiffness matrix and load vector.** They follow from the
+same weak form as before, with $L_a$ in place of the hats. On an element of
+length $h$ the map is $x=x_c+\tfrac h2\xi$, so $dx=\tfrac h2d\xi$ and
+$dL_a/dx=\tfrac2h\,dL_a/d\xi$. Then
+
+$$
+(K_e)_{ab}=\int_{-1}^{1}EA\,\frac{2}{h}\frac{dL_a}{d\xi}\,\frac{2}{h}\frac{dL_b}{d\xi}\,\frac{h}{2}\,d\xi,
+\qquad
+(f_e)_a=\int_{-1}^{1}q\,L_a\,\frac h2\,d\xi .
+$$
+
+For example $(K_e)_{22}=\tfrac{2EA}{h}\int_{-1}^1(-2\xi)^2d\xi=\tfrac{2EA}{h}\cdot\tfrac83=\tfrac{16EA}{3h}$
+and $(f_e)_2=\tfrac{qh}2\int_{-1}^1(1-\xi^2)\,d\xi=\tfrac{2qh}{3}$. All
+entries:
+
+$$
+K_e=\frac{EA}{3h}\begin{pmatrix}7&-8&1\\-8&16&-8\\1&-8&7\end{pmatrix},
+\qquad
+f_e=\frac{qh}{6}\begin{pmatrix}1\\4\\1\end{pmatrix}
+\qquad(\text{nodes: left, middle, right}).
+$$
+
+Each row of $K_e$ still sums to zero (a rigid shift stores no energy). The
+load now gives the middle node four times as much as each end: the middle
+shape function covers more area ($\int L_2\,dx=\tfrac23h$, against
+$\tfrac16h$ for each end). The integrand of $K_e$ is a product of two linear
+functions of $\xi$, a quadratic, so the two-point Gauss rule integrates it
+exactly.
+
+**Step 3: the bar with one quadratic element.** Take the bar of
+@sec-bar-1d ($L=3$, $EA=1$, $q=1$, fixed at $x=0$, free at $x=3$) and mesh it
+with a *single* quadratic element, $h=3$, nodes at $x=0,\,1.5,\,3$. Then
+$K_e=\tfrac19\left(\begin{smallmatrix}7&-8&1\\-8&16&-8\\1&-8&7\end{smallmatrix}\right)$
+and $f_e=(0.5,\,2,\,0.5)^{\mathsf T}$. The left displacement is zero, so
+delete the first row and column and solve for the middle and right values
+$u_m,u_r$:
+
+$$
+\tfrac19(16u_m-8u_r)=2,\qquad \tfrac19(-8u_m+7u_r)=0.5 .
+$$
+
+The first equation gives $u_m=(18+8u_r)/16$. Substituting into the second,
+$-\tfrac12(18+8u_r)+7u_r=4.5$, so $3u_r=13.5$: $u_r=4.5$ and
+$u_m=3.375$. The exact solution $u=3x-x^2/2$ gives $u(1.5)=3.375$ and
+$u(3)=4.5$. The exact solution is itself a parabola, so it lies in the
+quadratic element's space, and Galerkin's method, which picks the best
+field of the space (@sec-too-stiff), picks it: $u_h=u$ *everywhere*, not
+only at the nodes, and the axial force $N_h=EA\,u_h'=3-x$ is the exact
+sloped line, with no jumps. Three linear elements, with one more node, give
+the staircase (@fig-higher-order-bar, right).
+
+::: {#fig-higher-order-bar}
+![](figures/fea/higher_order_bar.png){fig-alt="Left: two plots on the reference interval. The two linear shape functions are crossing straight lines. The three quadratic shape functions are parabolas: one peaks at the middle node, the two end ones dip slightly below zero. Right: the bar's displacement and axial force. The exact parabola and the one-element quadratic solution coincide; the three-element linear solution is a polygon through the exact nodal values. The exact force is a sloped line, the quadratic solution lies on it, and the linear solution is a three-step staircase."}
+
+**One quadratic element against three linear ones**, on the bar $-u''=1$, $u(0)=0$, $N(3)=0$. Left: the shape functions of one element. Linear elements have two straight ones. Quadratic elements have three parabolas, each 1 at its own node and 0 at the other two; the end ones dip below zero between the nodes. Right: the exact displacement $3x-x^2/2$ and force $3-x$ (dashed), three linear elements (blue, TopOpt.jl), and one quadratic element (wide orange, Ferrite.jl, the library under TopOpt.jl). The quadratic element contains the exact parabola and returns it; the linear elements return the exact nodal values joined by straight lines, and a force that is constant in each element.
+:::
+
+**Step 4: quadrilaterals of higher degree.** In 2D the products of the
+quadratic $L_i(\xi_1)$ and $L_j(\xi_2)$ give nine shape functions
+$M_{ij}=L_i(\xi_1)L_j(\xi_2)$, with nodes at the four corners, the four edge
+midpoints and the centre: the nine-node *Q9* (biquadratic) element. Each
+is 1 at its own node and 0 at the other eight, for the same reason as for
+Q4: a product vanishes as soon as one factor does. Along an edge only the
+three functions of that edge's nodes are nonzero, and they form the 1D
+quadratic $L_1,L_2,L_3$ of the edge coordinate, so two elements sharing an
+edge agree on the whole edge (three common values fix a parabola) and
+$u_h$ is continuous. In 3D the products of three $L$s give the 27-node
+hexahedron. The eight-node *serendipity* quadrilateral (Q8) drops the
+centre node and keeps the edges quadratic; triangles and tetrahedra have
+their own linear (P1) and quadratic (P2) versions.
+
+**Why they converge faster.** A degree-$p$ element represents every
+polynomial of degree $p$ exactly, so its error comes from the
+$(p+1)$-th Taylor term of the true solution, of size $h^{p+1}$ for the
+displacement and $h^p$ for its derivatives. @sec-convergence makes this
+precise: halving the element size cuts the compliance error by 4 with Q4
+and by 16 with Q9, as long as the solution is smooth. The price is more
+nodes per element, a denser element matrix ($18\times18$ for Q9 against
+$8\times8$ for Q4), and more Gauss points.
+
+**How many Gauss points?** Count degrees as in the Q4 case. A Q9 shape
+function has degree 2 in each coordinate; its derivative
+$\partial M_{ij}/\partial\xi_1=L_i'(\xi_1)L_j(\xi_2)$ has degree 1 in
+$\xi_1$ and 2 in $\xi_2$. A product of two such derivatives has degree up to
+4 in a coordinate, and the $n$-point rule needs $2n-1\ge4$: $n=3$, the
+$3\times3$ rule, exact on rectangles. TopOpt.jl uses order 2 for linear and
+order 3 for quadratic elements by default.
+
+**Step 5: the isoparametric choice, and the other two.** An element uses
+shape functions twice: once to place its points in space,
+$x(\xi)=\sum_ax_aM_a^{\text{geo}}(\xi)$, and once to describe the
+displacement, $u_h(\xi)=\sum_bu_bM_b(\xi)$. Nothing forces these to be the
+same functions. There are three cases (@fig-parametric-kinds).
+
+- **Isoparametric**: the same functions for both, as in Q4 so far. A Q9
+  element whose edge mid-nodes are moved off the straight line has
+  *curved* edges, each a parabola through its three nodes. That is how
+  curved boundaries (holes, fillets) are followed with few elements.
+- **Subparametric**: geometry of *lower* degree than the displacement, for
+  example a quadratic displacement on an element whose shape is fixed by
+  its four corners. Its edges are straight. This is the natural choice when
+  the geometry is simple and only the solution needs the higher degree.
+  On a rectangle with mid-nodes at the midpoints the two maps are the same
+  map, so the two choices coincide.
+- **Superparametric**: geometry of *higher* degree than the displacement,
+  for example a bilinear displacement on a curved, nine-node shape.
+
+The cases differ in one test that matters for convergence. Every element
+must represent a *linear* field, $u=\alpha+\beta x+\gamma y$, exactly (the *patch test*):
+it contains rigid-body motions and constant strain, and an element that
+cannot reproduce constant strain does not converge to the right answer as
+the mesh is refined. In reference coordinates such a field reads
+$u(\xi)=\alpha+\beta\,x(\xi)+\gamma\,y(\xi)=\sum_a M_a^{\text{geo}}(\xi)\,(\alpha+\beta x_a+\gamma y_a)$,
+using $\sum_aM_a^{\text{geo}}=1$. So it is a combination of the *geometry*
+functions. The element can represent it if the geometry functions are
+among (or combinations of) the displacement functions. That holds when they
+are the same (isoparametric) and when the geometry functions have lower
+degree (subparametric: every bilinear function is a biquadratic one). It
+fails in general when the geometry has higher degree: on a curved
+superparametric element, $u=x$ is a parabola in $\xi$ that no bilinear field
+can follow. This is the main reason the isoparametric choice is the
+default: it passes the patch test automatically, follows curved geometry,
+and makes neighbouring elements agree along shared edges, since the edge
+geometry and the edge displacement are both fixed by the same edge nodes.
+
+::: {#fig-parametric-kinds}
+![](figures/fea/parametric_kinds.png){fig-alt="Three panels of a quadrilateral element with geometry nodes drawn as squares and displacement nodes as orange dots. Isoparametric: nine squares and nine dots coincide, and the right edge is curved. Subparametric: four corner squares, nine dots, straight edges. Superparametric: nine squares, only four corner dots, curved right edge; a red note says u = x is a parabola in xi that a bilinear field cannot represent."}
+
+**Iso-, sub- and superparametric elements.** Squares are the nodes that define the shape, $x(\xi)=\sum_ax_aM^{\text{geo}}_a(\xi)$; dots are the nodes that carry the displacement. The grey lines are the images of the lines $\xi_1,\xi_2\in\{-\tfrac12,0,\tfrac12\}$ of the reference square. Isoparametric: one set of nodes and functions for both; moving the right mid-node outwards curves the edge. Subparametric: the shape comes from the corners only, so the edges are straight, while the displacement is quadratic. Superparametric: curved shape, bilinear displacement. The first two represent every linear displacement field exactly; the third does not in general.
+:::
+
+TopOpt.jl offers linear (Q4 and eight-node hexahedra) and, in 2D, quadratic
+(Q9) elements, chosen with `celltype = :Linear` or `celltype = :Quadratic`;
+both are isoparametric. Ferrite.jl, which supplies the shape functions,
+keeps the two interpolations separate: its `CellValues(qr, ip, ip_geo)`
+takes a quadrature rule, the displacement interpolation and the geometry
+interpolation, and the three cases above differ only in the last two
+arguments.
 
 ### Degrees of freedom, sparsity, and numbering
 
@@ -1257,8 +1994,11 @@ total work of all the nodal forces through their displacements.
 The equilibrium equation is the stationarity condition (zero derivative) of
 the total potential energy $\Pi(u)=\frac12u^{\mathsf T}Ku-f^{\mathsf T}u$, which
 combines stored strain energy (the elastic energy stored by the deformation)
-with the work done by the loads. Differentiating
-with respect to $u$ gives $\nabla\Pi(u)=Ku-f=0$, which is $Ku=f$. Because $K$
+with the work done by the loads. Differentiate with respect to $u$: the
+derivative of $f^{\mathsf T}u$ is $f$, and the derivative of
+$\tfrac12u^{\mathsf T}Ku$ is $\tfrac12(K+K^{\mathsf T})u=Ku$ because $K$ is
+symmetric. So $\nabla\Pi(u)=Ku-f$, and setting it to zero gives $Ku=f$:
+the equilibrium displacement is the one with the lowest potential energy. Because $K$
 is symmetric, at equilibrium
 
 $$
@@ -1325,7 +2065,7 @@ $\partial c/\partial\rho_e\le0$ in [Sensitivities](04-sensitivities.qmd).
 
 ![Potential-energy contours for the two free DOFs of the bar of @fig-bar-assembly (node 1 clamped, unit load on node 3; computed). Left: both elements have stiffness 1; the bowl's lowest point is $u^\ast=(1,2)$ with $\Pi^\ast=-1$, so $c=2$. Right: element 2 stiffened to 2. The bowl becomes steeper and its minimum *rises* to $\Pi^\ast=-0.75$ at $u^\ast=(1,1.5)$, so $c=1.5$. The hollow circle marks the old equilibrium, where the new energy is $-0.5$, higher than before by $\tfrac12u^{\mathsf T}\Delta Ku=0.5$.](figures/fea/energy_bowl_2d.png){#fig-energy-bowl}
 
-### Why a finite-element model is too stiff
+### Why a finite-element model is too stiff {#sec-too-stiff}
 
 The same minimization explains the most important property of the method.
 The exact displacement $u$ minimizes the potential energy over *all*
@@ -1341,13 +2081,27 @@ $$
 
 A finite-element model is therefore always *too stiff*: it underestimates
 compliance and displacements under a fixed load. The size of the gap
-follows from the weak form. Subtracting the discrete equations from the
-exact ones gives **Galerkin orthogonality**, $a(u-u_h,v_h)=0$ for every
-$v_h\in V_h$: the error is orthogonal to the finite-element space in the
-energy inner product $a(\cdot,\cdot)$, the inner product whose norm
-$\lVert v\rVert_E^2=a(v,v)$ is twice the strain energy. Thus $u_h$ is the
-projection of $u$ onto $V_h$, the closest field to $u$ in the energy norm,
-and Pythagoras' theorem gives
+follows from the weak form in three short steps.
+
+1. Every test function of the mesh is also an admissible test function of the
+   exact problem ($V_h\subset\mathcal V$), so the exact solution satisfies
+   $a(u,v_h)=\ell(v_h)$ for every $v_h\in V_h$. The finite-element solution
+   satisfies $a(u_h,v_h)=\ell(v_h)$ for the same $v_h$. Subtracting gives
+   **Galerkin orthogonality**:
+   $$
+   a(u-u_h,v_h)=0\qquad\text{for every }v_h\in V_h .
+   $$
+2. $a(\cdot,\cdot)$ behaves like a dot product between displacement fields
+   (the *energy inner product*), and $\lVert v\rVert_E^2=a(v,v)$, twice the
+   strain energy of $v$, is the matching squared length (the *energy norm*).
+   Step 1 says that the error $u-u_h$ is perpendicular to every field of the
+   mesh. So $u_h$ is the orthogonal projection of $u$ onto $V_h$: the field
+   of the mesh closest to $u$ in the energy norm.
+3. Write $u=u_h+(u-u_h)$ and expand
+   $a(u,u)=a(u_h,u_h)+2a(u-u_h,u_h)+a(u-u_h,u-u_h)$. The middle term is zero
+   by step 1 (take $v_h=u_h$). This is Pythagoras' theorem, and with
+   $c=a(u,u)$ and $c_h=a(u_h,u_h)$ (compliance is twice the strain energy) it
+   gives
 
 $$
 \lVert u\rVert_E^2=\lVert u_h\rVert_E^2+\lVert u-u_h\rVert_E^2
@@ -1506,8 +2260,13 @@ Symbols that other chapters use differently are listed on the book-wide
 ::: {.callout-tip}
 
 ## Key points
-- The weak form of linear elasticity is discretized with shape functions $u_h=\sum_i N_i d_i$, giving $K(\rho)=\sum_e L_e^{\mathsf T}g(\rho_e)K_e^0L_e$ and $Ku=f$.
+- Force balance on a small piece gives the strong form $-\nabla\cdot\sigma=b$ (for a bar, $-(EA\,u')'=q$); it contains second derivatives of $u$.
+- Multiplying by a test function $v$ and integrating by parts gives the weak form, which needs only first derivatives. $v$ must vanish where $u$ is prescribed, because the force there is an unknown reaction; holding for *every* such $v$ makes the weak form equivalent to the strong form.
+- Galerkin's method approximates $u_h=\sum_i N_i d_i$ and tests with each $N_i$: row $i$ of $Ku=f$ is the weak form tested with $N_i$, and $K(\rho)=\sum_e L_e^{\mathsf T}g(\rho_e)K_e^0L_e$.
+- The finite-element solution balances forces exactly at the nodes (with the load moved to the nodes as $f_i=\int qN_i$) but not inside the elements; tests the mesh cannot represent still see the error.
 - Element stiffness is $K_e^0=\int_{\Omega_e}B_e^{\mathsf T}C_0B_e\,dx$, evaluated by quadrature through the isoparametric Jacobian.
+- Quadrature replaces each element integral by a weighted sum of samples, $\sum_qw_q\,g(\xi_q)$. Gauss rules choose both the points and the weights, so $n$ points integrate every polynomial of degree $2n-1$ exactly: $2\times2$ points for Q4 and $3\times3$ for Q9 on rectangles.
+- Higher-order elements add nodes and raise the polynomial degree $p$ inside each element; the error then falls like $h^p$ in energy instead of $h$. Isoparametric elements use the same shape functions for the geometry and the displacement; subparametric (lower-degree geometry) elements also pass the patch test, superparametric ones in general do not.
 - Dirichlet conditions require consistent elimination or diagonal replacement; `apply_boundary_with_zerodiag!` and `apply_boundary_with_meandiag!` are the two ways TopOpt.jl applies boundary conditions to a matrix.
 - Compliance is twice the strain energy and equals $-2\Pi$ at equilibrium, which makes it a natural objective and links element sensitivities to local strain energy.
 - TopOpt.jl's 2D default is plane strain; pass `planestress=true` to compare with the classic plane-stress literature.
@@ -1537,6 +2296,34 @@ Symbols that other chapters use differently are listed on the book-wide
    $u_1$ scale with $\beta$? What happens to the condition number?
 7. **Compliance as work.** For the 1D example, compute $c=f^{\mathsf T}u$ and
    $u^{\mathsf T}Ku$ and check they are equal (only the free DOFs contribute, because $u_1=0$). *Hint:* $c=2.5$.
+8. **Force drops at the nodes.** For the three-element bar of Exercise 3,
+   compute the axial force $N_h$ in each element from the nodal values
+   $0, 2.5, 4, 4.5$, and check that the drop of $N_h$ at each free node equals
+   its nodal load $f_i=\int q\,N_i\,dx$. Then test with the bump
+   $v=\sin^2\bigl(\pi(x-1)\bigr)$ on the middle element ($v=0$ elsewhere):
+   show that $\int N_h\,v'\,dx=0$ and $\int q\,v\,dx=\tfrac12$, so this test
+   fails by $-\tfrac12$. *Hint:* $N_h=2.5,1.5,0.5$.
+9. **Equilibrium in $y$.** Repeat the force balance of @fig-equilibrium-piece
+   for the forces in the $y$ direction and derive
+   $\partial\sigma_{xy}/\partial x+\partial\sigma_{yy}/\partial y+b_y=0$.
+10. **The Jacobian of a parallelogram.** Map the reference square to the
+    parallelogram with corners $(0,0)$, $(2,0)$, $(3,1)$, $(1,1)$. Compute $J_e$
+    and $\det J_e$, and check that $4\det J_e$ equals the parallelogram's
+    area. *Hint:* $\det J_e=\tfrac12$.
+11. **Why move the points?** Show that the two-point trapezoid rule
+    ($\xi=\pm1$, $w=1$) is exact for $1$ and $\xi$ but not for $\xi^2$, and
+    that the three-point rule $\xi=-1,0,1$ with weights
+    $\tfrac13,\tfrac43,\tfrac13$ (Simpson's rule) is exact up to degree 3.
+    How many points does Gauss need for degree 3? *Hint:* 2.
+12. **A quadratic bar element.** Derive the shape functions $L_1,L_2,L_3$
+    and compute $(K_e)_{11}$ and $(K_e)_{12}$ of the quadratic element of
+    @sec-higher-order. Check that each row of $K_e$ sums to zero.
+    *Hint:* $(K_e)_{11}=7EA/(3h)$, $(K_e)_{12}=-8EA/(3h)$.
+13. **The patch test.** On the reference square, take the superparametric
+    map whose only non-bilinear part is the right edge bulging outwards,
+    $x(\xi_1,\xi_2)=1+\xi_1+0.45\,\tfrac{1+\xi_1}{2}(1-\xi_2^2)$. Show that
+    the field $u=x$ contains the term $\xi_1\xi_2^2$, and explain why no
+    bilinear $u_h=\sum_aM_a u_a$ can represent it.
 
 <!-- software-versions:start -->
 
