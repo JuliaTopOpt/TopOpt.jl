@@ -1,0 +1,270 @@
+---
+title: "Hyperelasticity and Finite-Strain Plane Stress"
+toc: true
+---
+
+> **Theory:** [Nonlinear Mechanics, Compliant Mechanisms, and Stability](../book/nonlinear-mechanics.html) derives the total-Lagrangian formulation, hyperelastic constitutive laws, and consistent tangents. Prerequisite: [Nonlinear Mechanics and Stability](nonlinear_mechanics.html).
+
+## Description
+
+`NonlinearFEASolver` supports five compressible finite-strain continuum
+models: St. Venant–Kirchhoff, neo-Hookean, Mooney–Rivlin, Yeoh, and
+five-term Arruda–Boyce. Each model supplies its strain-energy density
+$W(F)$, first Piola–Kirchhoff stress $P=\partial W/\partial F$, and material
+tangent $\partial P/\partial F$. Two-dimensional unwrapped models use the
+plane-strain embedding $F_{33}=1$.
+
+For true finite-strain plane stress, wrap a continuum model in
+`PlaneStressHyperelastic(model)`. The wrapper solves $P_{33}(F_2,\lambda_3)=0$
+for the thickness stretch $\lambda_3$ and condenses the in-plane tangent. The
+`planestress=true` keyword on `StVenantKirchhoff` instead selects the
+plane-stress Lamé parameter while keeping $F_{33}=1$; it matches plane stress
+only in the small-strain limit.
+
+This tutorial compares the five models on the same finite-strain cantilever,
+evaluates stress measures with `stress_measure`, verifies `material_tangent`
+and the assembled solver tangent against finite differences, and shows the
+difference between 2D plane-strain embedding and the plane-stress wrapper.
+
+[← Back to tutorials](index.html)
+
+## Setup
+
+```{julia}
+#| output: false
+include("_tutorial_helpers.jl")
+tutorial_setup()
+using TopOpt, LinearAlgebra
+```
+
+## The five hyperelastic models
+
+All models are wrapped in `PlaneStressHyperelastic` so they share the same
+finite-strain plane-stress kinematics. Choose the parameters so the small-strain
+shear modulus is $\mu=E/(2(1+\nu))$ for every model:
+
+- St. Venant–Kirchhoff: `StVenantKirchhoff(E, ν)` gives the 3D Lamé parameters.
+- Neo-Hookean: `NeoHookean(μ, κ)`.
+- Mooney–Rivlin: shear modulus is $2(C_{10}+C_{01})$, so choose
+  $C_{10}+C_{01}=\mu/2$.
+- Yeoh: small-strain shear modulus is $2C_{10}=\mu$; higher terms control large
+  stretch.
+- Arruda–Boyce: `ArrudaBoyce(μ, λₘ, κ)` with locking stretch $\lambda_m$.
+
+```{julia}
+E, ν = 1.0, 0.3
+μ = E / (2 * (1 + ν))
+κ = E / (3 * (1 - 2ν))
+models = [
+    "St. Venant–Kirchhoff" => PlaneStressHyperelastic(StVenantKirchhoff(E, ν)),
+    "neo-Hookean" => PlaneStressHyperelastic(NeoHookean(μ, κ)),
+    "Mooney–Rivlin" => PlaneStressHyperelastic(MooneyRivlin(0.3μ, 0.2μ, κ)),
+    "Yeoh" => PlaneStressHyperelastic(Yeoh(μ / 2, 0.05 * (μ / 2), 0.01 * (μ / 2), κ)),
+    "Arruda–Boyce" => PlaneStressHyperelastic(ArrudaBoyce(μ, 3.0, κ)),
+]
+for (name, model) in models
+    println(rpad(name, 22), typeof(model).name.name)
+end
+```
+
+The material nonlinearity is visible even without an FEA solve. Plotting the
+axial Cauchy stress against an in-plane stretch shows how the models diverge at
+finite deformation:
+
+```{julia}
+#| label: fig-hyperelastic-stress-stretch
+#| fig-cap: "Axial Cauchy stress σ₁₁ for the five hyperelastic models in plane stress with F = diag(λ, 1), normalized by the shear modulus μ."
+stretches = range(0.8, 1.3; length=101)
+fig = Figure(; size=(650, 340))
+ax = Axis(fig[1, 1]; xlabel="in-plane stretch λ", ylabel="Cauchy stress σ₁₁ / μ", title="PlaneStressHyperelastic models")
+colors = [:black, :dodgerblue, :darkorange, :forestgreen, :purple]
+for ((name, model), color) in zip(models, colors)
+    σ11 = [stress_measure(model, [λ 0.0; 0.0 1.0]; measure=:cauchy)[1, 1] / μ for λ in stretches]
+    lines!(ax, stretches, σ11; label=name, color=color, linewidth=2)
+end
+axislegend(ax; position=:lt, framevisible=false)
+png(fig)
+```
+
+## Finite-strain cantilever
+
+We solve a small 6 × 4 cantilever with the same design and load using each
+model. The linear solver supplies the small-strain reference. Every nonlinear
+solve uses load stepping and the consistent Newton tangent.
+
+```{julia}
+nelx, nely = 6, 4
+L, H = 3.0, 2.0
+grid = RectilinearGrid((nelx, nely), (L / nelx, H / nely))
+problem = ElasticityProblem(
+    grid, E, ν;
+    supports=[(x -> abs(x[1]) <= 1e-9, 1:2)],
+    loads=[((L, H / 2), (0.0, -0.04))],
+    planestress=true,
+)
+gridf = problem.ch.dh.grid
+tip_node = findmin(
+    n -> (gridf.nodes[n].x[1] - L)^2 + (gridf.nodes[n].x[2] - H / 2)^2,
+    1:length(gridf.nodes),
+)[2]
+tip_dof = problem.metadata.node_dofs[2, tip_node]
+n = getncells(problem)
+x_solid = ones(n)
+
+linear_solver = FEASolver(
+    DirectSolver, problem; penalty=PowerPenaltyFun(3.0), xmin=1e-3
+)
+linear_solver.vars .= x_solid
+linear_solver()
+println("linear tip uy = ", round(linear_solver.u[tip_dof]; digits=5))
+```
+
+```{julia}
+function solve_cantilever(model)
+    solver = NonlinearFEASolver(
+        problem;
+        model,
+        penalty=PowerPenaltyFun(3.0),
+        xmin=1e-3,
+        load_steps=12,
+        newton_tol=1e-9,
+        max_cutbacks=10,
+    )
+    solver.vars .= x_solid
+    solver()
+    return solver
+end
+
+println(rpad("model", 22), rpad("tip uy", 12), rpad("residual", 12), "converged")
+println(repeat("-", 56))
+for (name, model) in models
+    solver = solve_cantilever(model)
+    residual = norm(solver.residual[solver.free_dofs])
+    println(
+        rpad(name, 22),
+        rpad(string(round(solver.u[tip_dof]; digits=5)), 12),
+        rpad(string(round(residual; sigdigits=2)), 12),
+        solver.converged,
+    )
+end
+```
+
+All five models converge to a residual near machine precision. The
+neo-Hookean and Mooney–Rivlin results are close because both are constructed
+with the same small-strain shear modulus here; the Arruda–Boyce model stiffens
+earlier as the locking stretch is approached. The linear tip displacement is
+larger in magnitude because the small-strain beam is not geometrically
+nonlinear.
+
+## Stress measures and the material tangent
+
+A deformation gradient $F$ determines the stress through
+`stress_measure(model, F; measure=...)`. The supported measures are `:piola`
+(`:first_piola`), `:cauchy`, `:pk2` (`:second_piola`), and
+`:green_lagrange` (`:green`, a strain measure included for convenience). For
+the plane-stress wrapper the normal out-of-plane Piola stress vanishes:
+
+```{julia}
+F = [1.08 0.04; -0.02 0.96]
+model_ps = PlaneStressHyperelastic(NeoHookean(μ, κ))
+for measure in (:piola, :cauchy, :pk2, :green_lagrange)
+    S = stress_measure(model_ps, F; measure)
+    println(rpad(string(measure), 16), " tr(S) = ", round(tr(S); digits=6), "  S[3,3] = ", round(S[3, 3]; sigdigits=3))
+end
+println("plane-stress P33 = ", stress_measure(model_ps, F; measure=:piola)[3, 3])
+```
+
+The material tangent returned by `material_tangent` is the exact derivative
+of `first_piola_stress`. Verify it by centered differences of $P(F)$ along each
+entry of $F$:
+
+```{julia}
+A = material_tangent(model_ps, F)
+h = 1e-6
+A_fd = zeros(4, 4)
+for j in 1:4
+    Fp = copy(F)
+    Fm = copy(F)
+    Fp[j] += h
+    Fm[j] -= h
+    A_fd[:, j] = vec(first_piola_stress(model_ps, Fp) - first_piola_stress(model_ps, Fm)) / (2h)
+end
+println("material tangent relative error = ", norm(A - A_fd) / norm(A_fd))
+```
+
+The solver assembles the same tangent with geometric terms included. With the
+converged neo-Hookean solver, check the full tangent action against a centered
+difference of the full residual:
+
+```{julia}
+solver_nh = solve_cantilever(models[2].second)
+x_pd = PseudoDensities(x_solid)
+residual_full = NonlinearResidualFun(solver_nh; reduced=false)
+K_full = tangent_matrix(solver_nh; free=false)
+direction = sin.(1:length(solver_nh.u))
+h = 1e-6
+K_d = K_full * direction
+fd_d = (
+    residual_full(solver_nh.u .+ h .* direction, x_pd) -
+    residual_full(solver_nh.u .- h .* direction, x_pd)
+) / (2h)
+println("consistent tangent action relative error = ", norm(K_d - fd_d) / norm(fd_d))
+```
+
+## Plane strain embedding versus finite-strain plane stress
+
+For a 2D problem, `NeoHookean(μ, κ)` alone uses $F_{33}=1$ (the plane-strain
+embedding). Wrapping it in `PlaneStressHyperelastic` solves for the thickness
+stretch with $P_{33}=0$. The difference is small for tiny loads and grows with
+the load; `StVenantKirchhoff(E, ν; planestress=true)` is a third option that
+only changes the Lamé parameter λ while still embedding $F_{33}=1$.
+
+```{julia}
+small_problem = ElasticityProblem(
+    grid, E, ν;
+    supports=[(x -> abs(x[1]) <= 1e-9, 1:2)],
+    loads=[((L, H / 2), (0.0, -0.005))],
+    planestress=true,
+)
+small_tip_node = findmin(
+    n -> (small_problem.ch.dh.grid.nodes[n].x[1] - L)^2 +
+        (small_problem.ch.dh.grid.nodes[n].x[2] - H / 2)^2,
+    1:length(small_problem.ch.dh.grid.nodes),
+)[2]
+small_dof = small_problem.metadata.node_dofs[2, small_tip_node]
+
+function small_load_tip(model)
+    s = NonlinearFEASolver(
+        small_problem; model,
+        penalty=PowerPenaltyFun(3.0), xmin=1e-3,
+        load_steps=5, newton_tol=1e-9,
+    )
+    s.vars .= x_solid
+    s()
+    return s.u[small_dof]
+end
+
+println("plane-strain embedding   uy = ", small_load_tip(NeoHookean(μ, κ)))
+println("PlaneStressHyperelastic uy = ", small_load_tip(PlaneStressHyperelastic(NeoHookean(μ, κ))))
+println("StVK planestress=true    uy = ", small_load_tip(StVenantKirchhoff(E, ν; planestress=true)))
+```
+
+At this small load the wrapped neo-Hookean and the `planestress=true`
+St. Venant–Kirchhoff models agree closely with each other and differ from the
+plane-strain embedding, which is stiffer in the out-of-plane direction. Use
+`PlaneStressHyperelastic` when the structural response should correspond to a
+thin sheet; use the unwrapped model when the problem is genuinely plane strain
+or three-dimensional.
+
+## Checks
+
+- Confirm `solver.converged` and inspect the residual norm and every accepted
+  load step in `solver.history`.
+- For plane stress, verify $P_{33}\approx0$ with
+  `stress_measure(PlaneStressHyperelastic(model), F; measure=:piola)[3,3]`.
+- Compare `material_tangent` with finite differences of `first_piola_stress`
+  before trusting a new or modified constitutive model.
+- Verify the assembled tangent action with `NonlinearResidualFun` and
+  `tangent_matrix`; both are used by the equilibrium adjoint in optimization.
+- The 1D bar model `TrussStVenantKirchhoff` is not a continuum model and cannot
+  be wrapped in `PlaneStressHyperelastic`; the solver rejects that combination.

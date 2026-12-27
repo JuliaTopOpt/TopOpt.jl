@@ -1,0 +1,369 @@
+---
+title: "Continuum Problem Types"
+toc: true
+---
+
+> **Theory:** [Boundary Conditions, Loads, and Benchmark Problems](../book/01-problem.html#boundary-conditions-loads-and-benchmark-problems) and [Finite-Element Analysis](../book/fea.html). This is the first tutorial of the core path: it builds the problem objects that the optimization tutorials use.
+
+## Description
+
+A *problem* object in TopOpt.jl holds everything the finite-element analysis needs: the mesh, the material, the supports and the loads. TopOpt.jl ships the standard 2D and 3D benchmarks of the topology-optimization literature, a general constructor for your own rectangular domains, and an importer for Abaqus `.inp` meshes. This tutorial draws each of them, explains their boundary conditions and shows the modeling choices that change the numbers you get: plane stress versus plane strain, units, and point versus distributed loads.
+
+[← Back to tutorials](index.html)
+
+## Setup
+
+```{julia}
+#| output: false
+include("_tutorial_helpers.jl")
+tutorial_setup()
+```
+
+All quantities in the tutorials are **nondimensional**: element size 1, Young's modulus E = 1, unit force. Results rescale exactly. For geometrically similar designs, the compliance c = fᵀu scales as c ∝ f²/(E t) in 2D (t is the out-of-plane thickness, 1 here) and as c ∝ f²/(E L) in 3D (L a reference length). To compare with a steel part of thickness 10 mm loaded by 1 kN, multiply a 2D compliance by (1000 N)²/(210 000 N/mm² · 10 mm). See [Units and scaling](../book/01-problem.html#units-and-scaling).
+
+## The benchmark gallery
+
+```{julia}
+#| label: fig-problem-gallery
+#| fig-cap: "The built-in 2D benchmarks at small mesh sizes. Gray: mesh; blue ▶: x displacement fixed; blue ▲: y displacement fixed; red arrows: nodal forces from the assembled load vector (distributed pressures appear as rows of arrows). The rectangle-mesh L-beam shows the excluded corner in white."
+gallery = [
+    PointLoadCantilever((32, 8), (1.0, 1.0), 1.0, 0.3, 1.0),
+    HalfMBB((30, 10), (1.0, 1.0), 1.0, 0.3, 1.0),
+    LBeam(; length=40, height=40, upperslab=20, lowerslab=20, force=1.0),
+    LBeam(; length=40, height=40, upperslab=20, lowerslab=20, force=1.0, mesh=:rectangle),
+    TieBeam(),
+    InpStiffness(joinpath(@__DIR__, "triangle.inp")),
+]
+titles = ["PointLoadCantilever", "HalfMBB", "LBeam (mesh=:lshape)", "LBeam (mesh=:rectangle)", "TieBeam", "InpStiffness(\"triangle.inp\")"]
+show_problems(gallery, titles; ncols=3, width=1000, height=560)
+```
+
+Each constructor is described below. In every case the problem object is passed to `FEASolver`, which assembles and solves K(ρ)u = f for a given density vector.
+
+## Canonical problem definition
+
+`ElasticityProblem` is the general constructor for linear-elasticity problems on a rectangular grid. It takes a grid, the material constants, supports as `(predicate, components)` pairs, point loads as `(coordinate, force)` pairs, and the plane-stress/plane-strain choice. The same problem object works with density-based and level-set design representations.
+
+```{julia}
+#| output: false
+grid = RectilinearGrid((40, 20), (1.0, 1.0))
+canonical_problem = ElasticityProblem(
+    grid,
+    1.0,
+    0.3;
+    supports=[(x -> abs(x[1]) <= 1e-9, 1:2)],  # clamp the left edge (both components)
+    loads=[((40.0, 10.0), (0.0, -0.5))],       # one point load at the middle of the right edge
+    planestress=true,
+)
+```
+
+A support predicate receives a node coordinate and returns `true` for the nodes to fix; the components are 1 (x), 2 (y), or both. Optional excluded design-domain cells can be supplied with `domain_mask` and queried with `getdomainmask(problem)`; `getrectgrid(problem)` returns the underlying `RectilinearGrid`.
+
+## Plane stress versus plane strain
+
+All 2D constructors accept `planestress` (default `false`, i.e. plane strain). `getplanestress(problem)` reports the law in use. Plane stress models a thin plate (σ_zz = 0); plane strain a long prism (ε_zz = 0). Both laws share the shear modulus and differ only in the Lamé constant λ: Eν/(1 − ν²) for plane stress and Eν/((1 + ν)(1 − 2ν)) for plane strain. Plane strain is stiffer, so its compliance is lower:
+
+```{julia}
+ps_problem = PointLoadCantilever((20, 10), (1.0, 1.0), 1.0, 0.3, 1.0; planestress=true)
+pe_problem = PointLoadCantilever((20, 10), (1.0, 1.0), 1.0, 0.3, 1.0)
+
+function solid_compliance(p)
+    s = FEASolver(DirectSolver, p; xmin=1.0)  # xmin = 1: every element fully solid
+    s()
+    return dot(s.u, s.globalinfo.f)
+end
+
+c_ps, c_pe = solid_compliance(ps_problem), solid_compliance(pe_problem)
+println("plane stress: ", getplanestress(ps_problem), ", compliance ", round(c_ps; digits=3))
+println("plane strain: ", getplanestress(pe_problem), ", compliance ", round(c_pe; digits=3))
+println("ratio plane strain / plane stress = ", round(c_pe / c_ps; digits=3), "   (1 − ν² = ", 1 - 0.3^2, ")")
+```
+
+For a bending-dominated beam the in-plane behavior is governed by the effective modulus, E in plane stress and E/(1 − ν²) in plane strain, so the ratio is close to 1 − ν² = 0.91.
+
+::: {.callout-warning}
+## Comparing with published numbers
+TopOpt.jl defaults to **plane strain**. The 99-line and 88-line codes and most of the topology-optimization literature use **plane stress**. Pass `planestress=true` before comparing compliance values with a paper; otherwise expect about 9% lower compliance for ν = 0.3.
+:::
+
+## Point load cantilever
+
+A beam clamped on the left edge with a point load at the middle of the free end (mid-depth in 3D):
+
+```{julia}
+#| output: false
+E, ν, f = 1.0, 0.3, 1.0
+problem_2d = PointLoadCantilever((160, 40), (1.0, 1.0), E, ν, f; celltype=:Linear)
+```
+
+The `celltype` keyword selects the shape functions: `:Linear` gives bilinear (2D) or trilinear (3D) elements, `:Quadratic` biquadratic 2D elements. Quadratic elements are not supported for the generated 3D grids. In 3D, `nels` and `elsizes` are 3-tuples:
+
+```{julia}
+#| output: false
+problem_3d = PointLoadCantilever((32, 8, 8), (1.0, 1.0, 1.0), E, ν, f)
+```
+
+## Half MBB beam {#half-mbb-beam}
+
+The MBB beam (after Messerschmitt–Bölkow–Blohm, the company that posed it) is a simply supported beam with a load at mid-span. It is symmetric about its center line, so the optimum is symmetric too and only half needs to be modeled. On the symmetry line the material cannot move horizontally (a point on the left would have to move right and its mirror image left at the same time), but it can move vertically. So the cut edge gets **u_x = 0 only**, and the half model carries half of the load.
+
+```{julia}
+#| label: fig-mbb-symmetry
+#| fig-cap: "Left: the full MBB beam, supported at both bottom corners, with load 2F at mid-span (dashed: symmetry line). Right: the half model used by HalfMBB: symmetry rollers (u_x = 0) on the cut edge, a roller (u_y = 0) at the bottom-right corner, and load F at the top-left corner."
+full_mbb = ElasticityProblem(
+    RectilinearGrid((60, 10), (1.0, 1.0)), E, ν;
+    supports=[(x -> x[1] <= 1e-9 && x[2] <= 1e-9, 1:2), (x -> x[1] >= 60 - 1e-9 && x[2] <= 1e-9, 2)],
+    loads=[((30.0, 10.0), (0.0, -2.0))],
+    planestress=true,
+)
+half_mbb = HalfMBB((30, 10), (1.0, 1.0), E, ν, f; planestress=true)
+fig = Figure(; size=(1000, 220))
+ax = problem_axis!(fig[1, 1], full_mbb; title="full MBB beam")
+lines!(ax, [30, 30], [-1, 11]; color=:black, linestyle=:dash)
+problem_axis!(fig[1, 2], half_mbb; title="HalfMBB: right half")
+colsize!(fig.layout, 1, Relative(0.62))
+png(fig)
+```
+
+The full beam fixes x at one corner only, which removes the rigid-body translation without restraining bending. Compliance of the full beam is twice that of the half model, so published "half-MBB" numbers are directly comparable with `HalfMBB`.
+
+```{julia}
+#| output: false
+problem = HalfMBB((60, 20), (1.0, 1.0), E, ν, f; celltype=:Quadratic)
+```
+
+The 3D variant uses 3-tuples; its load is applied along the top-left edge at mid-depth.
+
+## L-beam
+
+The L-beam has a re-entrant corner where the stress is singular in the continuum, which makes it the standard test for stress-constrained methods (see [Local Stress](local_stress.html)). The top edge of the upper arm is clamped and the load acts at the end of the lower arm:
+
+```{julia}
+#| output: false
+problem = LBeam(; celltype=:Quadratic, length=100, height=100, upperslab=50, lowerslab=50, E=1.0, ν=0.3, force=1.0)
+```
+
+`length` and `height` are the outer dimensions, `upperslab` the width of the vertical arm and `lowerslab` the depth of the horizontal arm (all in elements). `LBeam` builds the L shape in one of two ways:
+
+- `mesh=:lshape` (default) builds a conforming `LGrid` without the missing upper-right corner.
+- `mesh=:rectangle` builds the full rectangle and marks the corner as excluded in `getdomainmask(problem)`. This form works with both density-based and level-set representations.
+
+```{julia}
+lbeam_rect = LBeam(; length=40, height=40, upperslab=20, lowerslab=20, force=1.0, mesh=:rectangle, planestress=true)
+println("active L-beam cells: ", count(>(0), getdomainmask(lbeam_rect)), " / ", getncells(lbeam_rect))
+```
+
+## Tie-beam
+
+The tie-beam is a 32 × 3 beam with a 1 × 4 column standing on it near the right end; the default mesh has 100 elements. The left edge is clamped and the top of the column rests on a roller. Two distributed face pressures load it: 2F pushing on the right end face and F pulling down on the bottom face under the column. Zhou and Rozvany (2001) used this problem to show that removing elements one at a time by their sensitivity (as in early ESO methods) can produce a nonoptimal, even unstable, design; it is a test that any hard-kill or discrete method should pass (see [BESO](beso.html)).
+
+```{julia}
+#| output: false
+problem = TieBeam(; celltype=:Quadratic)
+```
+
+The default quadratic elements do not checkerboard, which is why the tie-beam is often run without a filter. They do not give mesh independence or a length scale, though: refine it with `refine` and a filter becomes necessary again.
+
+## Reading INP (Abaqus) files
+
+For geometries beyond rectangles, import a mesh written in the Abaqus `.inp` format. The bundled `triangle.inp` is a 2D cantilever of linear triangles (`CPS3`):
+
+```{julia}
+#| output: false
+problem_inp = InpStiffness(joinpath(@__DIR__, "triangle.inp"))
+```
+
+The reader parses `*Node`, `*Element` (types CPS3, CPS4, CPS6, CPS8, C3D4, C3D8, C3D10, C3D20), `*Nset`, `*Elset`, `*Material` with `*Elastic` and `*Density`, `*Boundary` (fixed displacements), `*Cload` (nodal forces) and `*Dload` (face pressures). Other keywords — sections, steps, amplitudes, contact — are skipped, so check that the supports and loads arrived as intended. The gallery above draws exactly what was parsed. A typical workflow: model and mesh in a pre-processor (FreeCAD, Gmsh, Abaqus/CAE), export `.inp`, optimize in TopOpt.jl.
+
+```{julia}
+#| label: fig-inp-result
+#| fig-cap: "The imported triangle mesh after a SIMP run (40% volume, filter radius 20 in the mesh units, about two elements)."
+solver = FEASolver(DirectSolver, problem_inp; xmin=1e-3, penalty=PowerPenaltyFun(3.0))
+filt = DensityFilterFun(solver; rmin=20.0)  # the mesh spacing of triangle.inp is 10
+comp, vol = ComplianceFun(solver), VolumeFun(solver)
+n = getncells(problem_inp)
+model = Model(x -> comp(filt(PseudoDensities(x))))
+addvar!(model, zeros(n), ones(n))
+add_ineq_constraint!(model, x -> vol(filt(PseudoDensities(x))) - 0.4)
+r = optimize(model, MMA87(), fill(0.4, n); options=MMAOptions(; verbose=false, maxiter=150, tol=Tolerance(; kkt=1e-3)))
+ρ = filt(PseudoDensities(r.minimizer)).x
+grid = getdh(problem_inp).grid
+fig = Figure(; size=(700, 300))
+ax = Axis(fig[1, 1]; aspect=DataAspect())
+hidedecorations!(ax); hidespines!(ax)
+for (e, c) in enumerate(grid.cells)
+    poly!(ax, [Point2f(grid.nodes[k].x...) for k in c.nodes[1:3]]; color=ρ[e], colormap=Reverse(:grays), colorrange=(0, 1))
+end
+png(fig)
+```
+
+## Point load versus distributed load
+
+A point load is a mathematical idealization: in 2D elasticity the displacement under a point force is infinite (it grows like log(1/h) as the element size h shrinks), and so is the stress. On a mesh the singularity is cut off at the element size, so a point-load compliance keeps growing under refinement, and the optimizer reacts by piling solid material around the load node. A load spread over a finite patch converges. Compare the solid cantilever on three meshes of the same 60 × 20 domain:
+
+```{julia}
+function cantilever(nx; patch=0.0)
+    h = 60 / nx
+    ny = round(Int, 20 / h)
+    grid = RectilinearGrid((nx, ny), (h, h))
+    loads = if patch == 0
+        [((60.0, 10.0), (0.0, -1.0))]
+    else
+        ys = collect(10 - patch / 2:h:10 + patch / 2)
+        w = fill(h, length(ys)); w[1] = w[end] = h / 2  # trapezoidal weights
+        [((60.0, y), (0.0, -wi / sum(w))) for (y, wi) in zip(ys, w)]
+    end
+    return ElasticityProblem(grid, 1.0, 0.3; supports=[(x -> x[1] <= 1e-9, 1:2)], loads=loads, planestress=true)
+end
+println(rpad("mesh", 10), rpad("point load", 14), "load on a patch of height 4")
+for nx in (30, 60, 120)
+    println(rpad("$nx×$(nx ÷ 3)", 10), rpad(round(solid_compliance(cantilever(nx)); digits=4), 14),
+        round(solid_compliance(cantilever(nx; patch=4.0)); digits=4))
+end
+```
+
+The point-load column keeps increasing with refinement; the patch-load column settles. In an optimization the point load produces a solid knot at the load node whose size depends on the mesh:
+
+```{julia}
+function simp(problem; V=0.4)
+    s = FEASolver(DirectSolver, problem; xmin=1e-3, penalty=PowerPenaltyFun(3.0))
+    flt = DensityFilterFun(s; rmin=1.5)
+    c, v = ComplianceFun(s), VolumeFun(s)
+    n = getncells(problem)
+    m = Model(x -> c(flt(PseudoDensities(x))))
+    addvar!(m, zeros(n), ones(n))
+    add_ineq_constraint!(m, x -> v(flt(PseudoDensities(x))) - V)
+    r = optimize(m, MMA87(), fill(V, n); options=MMAOptions(; verbose=false, maxiter=150, tol=Tolerance(; kkt=1e-3)))
+    return flt(PseudoDensities(r.minimizer)).x
+end
+p_point, p_patch = cantilever(60), cantilever(60; patch=4.0)
+design_strip(p_point, [simp(p_point), simp(p_patch)], ["point load", "load over a patch of height 4"]; ncols=2, width=900)
+```
+
+The global layout is the same; the difference is local, at the load. Stress-based formulations are much more sensitive to this (a stress constraint at a point load can never be satisfied under refinement); see [Stress Constraints](../book/07-stress.html).
+
+## Defining a custom problem type (advanced)
+
+Most custom loads and supports should be specified with `ElasticityProblem`. The cantilever below — clamped on the left, loaded at the top center — needs only:
+
+```{julia}
+#| output: false
+top_center = ElasticityProblem(
+    RectilinearGrid((40, 20), (1.0, 1.0)), E, ν;
+    supports=[(x -> x[1] <= 1e-9, 1:2)],
+    loads=[((20.0, 20.0), (0.0, -1.0))],
+)
+```
+
+Write your own problem type only when `ElasticityProblem` cannot express the problem (a non-rectangular grid you generate yourself, pressure loads on faces, loads that depend on the design). A problem object feeds the solver through these pieces:
+
+```
+grid (nodes, cells, node/face sets)
+  └─▶ DofHandler: numbers the displacement dofs (2 per node in 2D)
+        ├─▶ ConstraintHandler: Dirichlet BCs on node sets (supports)
+        └─▶ Metadata: cell ↔ dof ↔ node maps used in assembly
+loads: getcloaddict (nodal forces) / getpressuredict (face pressures)
+  ═▶ FEASolver assembles K(ρ) and f, applies the constraints, solves K u = f
+```
+
+To write a new problem type, subtype `StiffnessTopOptProblem` and provide a grid, a `ConstraintHandler`,
+and a `Metadata`. The example below defines a cantilever fixed on the left and
+loaded at the top-center — a modification of `PointLoadCantilever` that
+illustrates each step: build a `RectilinearGrid`, mark node sets with
+`addnodeset!`, create the displacement `DofHandler` and `ConstraintHandler`, and
+assemble the `Metadata` and load dictionary.
+
+```{julia}
+#| output: false
+const TTP = TopOpt.TopOptProblems
+const Ferrite = TTP.Ferrite
+
+struct CustomCantilever{dim,T,N,M,Tr,Tc,Tf,Tm} <: TTP.StiffnessTopOptProblem{dim,T}
+    rect_grid::Tr
+    E::T
+    ν::T
+    ch::Tc
+    force::T
+    force_dof::Tf
+    metadata::Tm
+end
+
+function CustomCantilever(nels, sizes, E=1.0, ν=0.3, force=1.0)
+    T = float(promote_type(eltype(sizes), typeof(E), typeof(ν), typeof(force)))
+    rect_grid = TTP.RectilinearGrid(nels, T.(sizes); celltype=:Linear)
+
+    # Fixed support on the left edge
+    haskey(rect_grid.grid.nodesets, "fixed_all") && pop!(rect_grid.grid.nodesets, "fixed_all")
+    TTP.addnodeset!(rect_grid.grid, "fixed_all", x -> TTP.left(rect_grid, x))
+
+    # Downward load at the top-center
+    haskey(rect_grid.grid.nodesets, "top_load") && pop!(rect_grid.grid.nodesets, "top_load")
+    TTP.addnodeset!(rect_grid.grid, "top_load", x -> TTP.top(rect_grid, x) && TTP.middlex(rect_grid, x))
+
+    # Displacement field (2 DOFs/node) and Dirichlet BC
+    dh = Ferrite.DofHandler(rect_grid.grid)
+    refshape = Ferrite.getrefshape(eltype(rect_grid.grid.cells))
+    Ferrite.add!(dh, :u, Ferrite.Lagrange{refshape,1}()^2)
+    Ferrite.close!(dh)
+
+    ch = Ferrite.ConstraintHandler(dh)
+    Ferrite.add!(
+        ch,
+        Ferrite.Dirichlet(
+            :u, Ferrite.getnodeset(rect_grid.grid, "fixed_all"), (x, t) -> zeros(T, 2), collect(1:2)
+        ),
+    )
+    Ferrite.close!(ch)
+    Ferrite.update!(ch, T(0))
+
+    metadata = TTP.Metadata(dh)
+    fnode = Tuple(Ferrite.getnodeset(rect_grid.grid, "top_load"))[1]
+    force_dof = metadata.node_dofs[2, fnode]
+
+    N = TTP.nnodespercell(rect_grid)
+    M = TTP.nfacespercell(rect_grid)
+    return CustomCantilever{2,T,N,M,typeof(rect_grid),typeof(ch),typeof(force_dof),typeof(metadata)}(
+        rect_grid, E, ν, ch, force, force_dof, metadata
+    )
+end
+
+# Trait methods the FEA assembly relies on
+TTP.nnodespercell(p::CustomCantilever) = TTP.nnodespercell(p.rect_grid)
+function TTP.getcloaddict(p::CustomCantilever{2,T}) where {T}
+    fnode = Tuple(Ferrite.getnodeset(p.rect_grid.grid, "top_load"))[1]
+    return Dict{Int,Vector{T}}(fnode => [0.0, -p.force])
+end
+```
+
+The two trait methods are the only glue required beyond the struct itself: the
+remaining accessors (`getdim`, `floattype`, `getE`, `getν`, `getdh`, ...) have
+defaults on `StiffnessTopOptProblem`. The custom problem is then used exactly
+like a built-in one:
+
+```{julia}
+#| output: true
+problem = CustomCantilever((40, 20), (1.0, 1.0), E, ν, f)
+solver = FEASolver(DirectSolver, problem; xmin=0.001, penalty=PowerPenaltyFun(3.0))
+filt = DensityFilterFun(solver; rmin=2.0)
+comp = ComplianceFun(solver)
+volfrac = VolumeFun(solver)
+
+obj = x -> comp(filt(PseudoDensities(x)))
+constr = x -> volfrac(filt(PseudoDensities(x))) - 0.5
+model = Model(obj)
+addvar!(model, zeros(getncells(problem)), ones(getncells(problem)))
+add_ineq_constraint!(model, constr)
+r = optimize(model, MMA87(), fill(0.5, getncells(problem));
+    options=MMAOptions(; verbose=false, maxiter=100, tol=Tolerance(; kkt=1e-4, f=1e-4)))
+println("custom problem: compliance = $(round(obj(r.minimizer), digits=2)), volume = $(round(constr(r.minimizer) + 0.5, digits=3))")
+```
+
+```{julia}
+show_design(problem, filt(PseudoDensities(r.minimizer)).x; title="custom problem: top-center load")
+```
+
+## Try this
+
+- **Draw your own `ElasticityProblem`** with `show_problems([p], ["mine"])` before optimizing it; most modeling mistakes (a support on the wrong edge, a load on a missing node) are visible at once.
+- **Run the HalfMBB with and without `planestress=true`** and compare with the 88-line code's numbers.
+- **Increase the patch height to 10** in the point-versus-distributed comparison and watch the knot at the load disappear.
