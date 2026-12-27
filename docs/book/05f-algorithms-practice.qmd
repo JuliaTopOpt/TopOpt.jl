@@ -333,6 +333,11 @@ KKT linearization, fraction-to-boundary line search (a step-size limit that
 stays strictly inside the bounds) or merit line search, and barrier reduction.
 It is more work to implement than MMA, but it scales to equality-constrained
 formulations and provides a direct route to SAND topology optimization.
+Such a dedicated method exploits the sparsity and structure of the
+equilibrium Jacobian (it is $K(\rho)$ itself). A general-purpose optimizer
+driven through Nonconvex.jl does not, and has to handle one equality per
+degree of freedom generically; among those optimizers `AugLagAlg` is the
+practical choice for SAND (@sec-choosing-optimizer).
 
 A related optimization viewpoint uses nonlocal scalar variables (a small
 number of global unknowns not tied to individual mesh elements): the PDE
@@ -345,20 +350,21 @@ same kind of nonlocal unknowns. This is useful for understanding why an
 optimizer can solve a constrained PDE problem by solving a larger KKT system
 rather than by nesting a black-box NLP solver around the PDE solve.
 
-## Choosing an optimizer
+## Choosing an optimizer {#sec-choosing-optimizer}
 
 The questions below lead to a sensible first choice; the table that follows
 gives the details.
 
-![](figures/05f-algorithms-practice/optimizer_flowchart.png){fig-alt="Decision flowchart for choosing an optimizer: binary designs lead to BESO, GESO or TOBS; equality constraints to Ipopt or AugLag; matrix stability constraints to SDPBarrierAlg; many local constraints to AugLag or Ipopt; otherwise MMA."}
+![](figures/05f-algorithms-practice/optimizer_flowchart.png){fig-alt="Decision flowchart for choosing an optimizer: binary designs lead to BESO, GESO or TOBS; SAND formulations to AugLagAlg; a few equality constraints to IpoptAlg, IPMAlg or AugLagAlg; matrix stability constraints to SDPBarrierAlg; many local constraints to AugLagAlg or the unslacked IPMAlg; otherwise MMA."}
 
 ::: {.table-scroll}
 | Algorithm | Handles | Derivative need | Main strength | Main limitation |
 |---|---|---|---|---|
 | `MMA87` | inequalities, bounds | first-order (gradients) | fast separable dual subproblems, standard for density topology optimization | no nonlinear equalities or semidefinite programming (SDP) constraints; local; heuristics |
 | `MMA02`/`GCMMA` (globally convergent MMA) | inequalities, bounds | first-order (gradients) | conservative globally convergent variant | more inner solves; still local in nonconvex setting |
-| `IpoptAlg` | equalities, inequalities, bounds | gradient + Hessian or L-BFGS (limited-memory BFGS) | robust general NLP; handles SAND and local stress | per-iteration cost; scaling/tuning |
-| `AugLagAlg` | equalities, inequalities, bounds | gradient + matrix-free Jacobian-vector products | natural for vector constraints/constraint groups and continuation | penalty conditioning; tuning; local |
+| `IpoptAlg` | equalities, inequalities, bounds | gradient + Hessian or L-BFGS (limited-memory BFGS) | robust, well-tested general NLP solver for a moderate number of constraints, including a few equalities | needs the full constraint Jacobian (one adjoint solve per constraint) and one slack per inequality, so it scales poorly to many local constraints or to SAND |
+| `IPMAlg` (NonconvexInteriorPoint, external) | equalities, inequalities, bounds, PSD | adjoint-only inequality gradients; Hessian or quasi-Newton | the default unslacked barrier folds all inequalities into one barrier, so many local constraints cost one adjoint solve per iteration; native PSD barriers | external package; equalities still enter the KKT system, so unslacking does not help SAND |
+| `AugLagAlg` | equalities, inequalities, bounds | gradient + matrix-free Jacobian-vector products | constraints enter one scalar subproblem objective, so its gradient needs one adjoint solve however many constraints there are; natural for SAND, vector constraints, constraint groups and continuation | penalty conditioning; tuning; local; slower final convergence than Newton-type methods |
 | `PercivalAlg` | general constraints | first-order, limited memory | compact augmented Lagrangian (AL) alternative | same AL conditioning issues |
 | `SDPBarrierAlg` | positive semidefinite (PSD) matrix constraints | gradient/Hessian via sub-solver | handles buckling/stability matrix inequalities | depends on sub-solver; matrix scaling |
 | `BESO` | volume-constrained binary | element sensitivities | simple, crisp, fast for compliance | heuristic; limited constraints |
@@ -377,16 +383,38 @@ Practical selection guidance:
   you observe cycling.
 - **Stress-constrained compliance or volume minimization:** global aggregation
   (replacing many local stress constraints with one or a few smooth aggregate
-  measures, such as a p-norm) with `MMA87` is a good first try; local
-  constraints (one per element) are naturally handled by `AugLagAlg` or
-  `IpoptAlg`. Use the tutorial's calibrated stress limit (chosen to match the
+  measures, such as a p-norm) with `MMA87` is a good first try. For local
+  constraints (one per element), what matters is how many derivatives each
+  iteration needs. `MMA87` and `IpoptAlg` need the gradient of every
+  constraint, i.e. a Jacobian with one row and one adjoint solve per element,
+  and Ipopt also adds one slack variable per inequality, so both become
+  expensive with thousands of constraints. `AugLagAlg` folds the constraints
+  into one scalar subproblem objective, and the default unslacked `IPMAlg`
+  folds them into one barrier term; either needs one adjoint solve per
+  gradient regardless of the number of constraints, so these are the right
+  choices here. Use the tutorial's calibrated stress limit (chosen to match the
   intended peak stress) and distribute point loads (spreading them over small
   patches avoids artificial stress concentrations).
 - **Buckling with a semidefinite stability constraint** (a matrix inequality
   that keeps the compressed structure stable): `SDPBarrierAlg` with
   `IpoptAlg` as the sub-solver.
-- **SAND or equality-constrained formulations:** `IpoptAlg`, `AugLagAlg`, or
-  a custom Newton/interior-point method; MMA is not the right default.
+- **A few general equality constraints** (for example an exact volume, a
+  prescribed displacement or a target eigenvalue): `IpoptAlg` or `IPMAlg`,
+  which keep the equality rows in their Newton (KKT) system and converge fast
+  near the solution, or `AugLagAlg`. MMA has no equality constraints;
+  writing $h=0$ as $h\le0$ and $-h\le0$ leaves no strictly feasible point and
+  works poorly.
+- **SAND (simultaneous analysis and design):** the displacements are
+  optimization variables and equilibrium $K(\rho)u=f$ is imposed as one
+  equality constraint per degree of freedom, so even a small mesh has
+  thousands of equalities. Ipopt must form and factor a KKT matrix containing
+  the whole equality Jacobian at every iteration. The unslacked `IPMAlg` does
+  not help either, because only inequalities are folded into the barrier and
+  equalities stay in the KKT system. `AugLagAlg` is the best default: the
+  equilibrium residual $r=K(\rho)u-f$ enters the subproblem objective as
+  $\lambda^{\mathsf T}r+\tfrac{\mu}{2}\|r\|^2$, whose gradient needs only
+  products with $K$ and no factorization of a constraint Jacobian. MMA is not
+  an option (no equalities).
 - **Many load scenarios with a maximum-compliance constraint:** `AugLagAlg`
   with a `BlockComplianceFun` (a function returning one compliance value per
   load case) and a vector constraint; see
