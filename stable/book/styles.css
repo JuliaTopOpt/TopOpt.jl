@@ -38,10 +38,10 @@ main.content {
   right: 1rem;
   z-index: 1040;
 }
-body.toc-hidden #quarto-margin-sidebar {
+html.toc-hidden #quarto-margin-sidebar {
   display: none !important;
 }
-body.toc-hidden #quarto-document-content {
+html.toc-hidden #quarto-document-content {
   grid-column: body-content-start / page-end-inset !important;
 }
 @media (max-width: 1320px) {
@@ -74,7 +74,7 @@ body.toc-hidden #quarto-document-content {
 #review-fallback-fab {
   position: fixed;
   right: 1.2rem;
-  bottom: 1.2rem;
+  bottom: 4.4rem;  /* above the Cite button */
   z-index: 1000;
   padding: 0.55rem 0.95rem;
   border: 0;
@@ -88,7 +88,7 @@ body.toc-hidden #quarto-document-content {
 #review-fallback-panel {
   position: fixed;
   right: 1.2rem;
-  bottom: 4.7rem;
+  bottom: 7.6rem;
   z-index: 1002;
   width: min(380px, 92vw);
   background: #fff;
@@ -444,4 +444,36 @@ main.content table .katex-display > .katex {
     font-size: 0.8rem;
     text-decoration: none;
   }
+}
+
+/* Keep the title bar on screen while scrolling: Quarto's headroom script
+   slides the header away on scroll-down, so pin it. */
+#quarto-header {
+  position: sticky !important;
+  top: 0;
+  z-index: 1030;
+}
+#quarto-header.headroom,
+#quarto-header.headroom--unpinned,
+#quarto-header.headroom--pinned {
+  transform: none !important;
+}
+/* Quarto pads the body by the header height for its fixed header; with a
+   sticky header that padding is just a blank strip above the title bar. */
+body {
+  padding-top: 0 !important;
+}
+
+/* Video controls sit strictly below the video instead of covering its bottom
+   edge (video.js draws its control bar as an overlay inside the frame). */
+.quarto-video .video-js {
+  overflow: visible;
+  margin-bottom: 3em;
+}
+.quarto-video .video-js .vjs-control-bar {
+  bottom: -3em;
+  opacity: 1 !important;
+  visibility: visible !important;
+  background-color: #1e293b;
+  border-radius: 0 0 6px 6px;
 }

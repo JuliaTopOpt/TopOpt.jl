@@ -334,7 +334,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fu">Array</span>(K <span class="op">+</span> c <span class="op">*</span> Kσ)</span>
 <span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>The constraint returns the combined matrix <code>K + c·Kσ</code>, which must be positive semidefinite (all eigenvalues ≥ 0). <code>Array</code> makes it dense: the SDP barrier needs a factorization (log-determinant) of this n × n matrix at every evaluation, which is fine for a 42-bar truss but does not scale to large models; <a href="../book/05d-native-ipm.html">Optimizers: Native Interior-Point Solver</a> discusses matrix-free and trace-estimation alternatives.</p>
+<p>The constraint returns the combined matrix <code>K + c·Kσ</code>, which must be positive semidefinite (all eigenvalues ≥ 0). <code>Array</code> makes it dense: the SDP barrier needs a factorization (log-determinant) of this n × n matrix at every evaluation, which is fine for a 42-bar truss but does not scale to large models; <a href="../book/05d-native-ipm.html">A Native Interior-Point Solver</a> discusses matrix-free and trace-estimation alternatives.</p>
 <p>Two numbers describe stability, and they are easy to confuse:</p>
 <ul>
 <li>the <strong>minimum eigenvalue of K + c·Kσ</strong>: its sign says whether the design is stable at load factor c (≥ 0) or not; its size has units of stiffness and is <em>not</em> a safety factor;</li>
@@ -479,8 +479,8 @@ This program contains Ipopt, a library for large-scale nonlinear optimization.
 ******************************************************************************
 
 Buckling-constrained result:
-  obj = 0.0059870498519524
-  vol = 0.5000000036984565</code></pre>
+  obj = 0.0059870498503334455
+  vol = 0.500000003697991</code></pre>
 </div>
 </div>
 <p>The <code>SDPBarrierAlg</code> replaces the PSD constraint by the barrier −μ log det(K + cKσ) added to the objective, solves the resulting smooth problem with IPOPT, then shrinks μ by <code>c_decr</code> (default 0.1) and repeats from the previous solution, for <code>n_iter</code> (default 20) rounds. With <code>keep_all=true</code> every round is stored in <code>r2.results</code>:</p>
@@ -537,7 +537,7 @@ Figure&nbsp;3: The design after four of the barrier rounds (width ∝ area). As 
 <div class="cell-output cell-output-stdout">
 <pre><code>                      compliance  min eig(K+cKσ)  λ_cr
 compliance only       0.006015    -0.406          0.05651
-buckling constrained  0.005987    3.93e-6         1.0</code></pre>
+buckling constrained  0.005987    7.4e-11         1.0</code></pre>
 </div>
 </div>
 <p>The buckling-constrained design has λ_cr ≥ c, paid for with a higher compliance. If its λ_cr is close to c, the constraint is active at the optimum; if the compliance-only design already had λ_cr ≥ c, the constraint would not bind and both designs would coincide — so check the λ_cr of the baseline before concluding that a buckling constraint “changed” a design. The book discusses how the choice of c matters (<a href="../book/08-buckling.html">Buckling Constraints</a>).</p>

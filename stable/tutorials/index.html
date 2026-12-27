@@ -315,6 +315,11 @@ ul.task-list li input[type="checkbox"] {
 <p>Filter + Heaviside or sigmoid projection for near-binary designs, with β-continuation and comparison with the plain density filter.</p>
 </div>
 <div class="tutorial-card">
+<p><a href="filters.html"><strong>Choosing a Filter</strong></a></p>
+<p><span class="badge">Intermediate</span> <span class="badge">about 5 min</span> <span class="badge needs">needs: SIMP tutorial; filters (book)</span></p>
+<p>Every density and sensitivity filter of the literature behind one switch: two-stage, cone, Gaussian, constant and Helmholtz (PDE) kernels; the original sensitivity filter and its variants with BESO; dilate, erode, open and close morphology filters.</p>
+</div>
+<div class="tutorial-card">
 <p><a href="csimp.html"><strong>Continuation SIMP</strong></a></p>
 <p><span class="badge">Intermediate</span> <span class="badge">about 3 min</span> <span class="badge needs">needs: SIMP tutorial</span></p>
 <p>A penalty ramp p = 1 → 5 on the 2D cantilever, with the design at every stage and a comparison with a fixed penalty; the other benchmarks are one line away.</p>
@@ -547,14 +552,6 @@ ul.task-list li input[type="checkbox"] {
 </div>
 <hr>
 <p><a href="../index.html">← Back to TopOpt.jl documentation</a></p>
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-  const cards = document.querySelectorAll('.tutorial-card');
-  let maxH = 0;
-  cards.forEach(c => { maxH = Math.max(maxH, c.offsetHeight); });
-  cards.forEach(c => { c.style.minHeight = maxH + 'px'; });
-});
-</script>
 
 
 </section>

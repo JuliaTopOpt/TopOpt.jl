@@ -245,7 +245,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <blockquote class="blockquote">
-<p><strong>Theory:</strong> <a href="../book/feature-mapping.html">Feature Mapping: Foundations and Capsules</a> (the capsule signed distance, the boundary transition, overlap combination and the derivatives). Prerequisite: <a href="simp.html">SIMP</a>.</p>
+<p><strong>Theory:</strong> <a href="../book/feature-mapping.html">Feature Mapping and Capsules</a> (the capsule signed distance, the boundary transition, overlap combination and the derivatives). Prerequisite: <a href="simp.html">SIMP</a>.</p>
 </blockquote>
 <section id="description" class="level2">
 <h2 class="anchored" data-anchor-id="description">Description</h2>
@@ -407,7 +407,7 @@ largest relative error: 5.07e-05</code></pre>
 <div class="cell-output cell-output-stdout">
 <pre><code>iterations recorded: 102
 objective/gradient evaluations (fcalls): 101
-wall time: 11.2 s
+wall time: 12.6 s
 convergence state:
   Δx                    0.001031159619360622
   Δf                    2.2906183119175694e-5
@@ -492,7 +492,7 @@ Figure&nbsp;4: Final capsule design with the capsule boundaries (left), and the 
 <span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="pp">@printf</span>(<span class="st">"density design (800 variables): compliance %.2f, volume %.3f, gray %.0f%%, %d iterations, %.1f s</span><span class="sc">\n</span><span class="st">"</span>, <span class="fu">comp</span>(<span class="fu">PseudoDensities</span>(ρ_density)), <span class="fu">vol</span>(<span class="fu">PseudoDensities</span>(ρ_density)), <span class="fl">100</span> <span class="op">*</span> <span class="fu">grayness</span>(ρ_density).gray, dres.iter, t_density)</span>
 <span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a><span class="pp">@printf</span>(<span class="st">"capsule design (15 variables):  compliance %.2f, volume %.3f, gray %.0f%%</span><span class="sc">\n</span><span class="st">"</span>, <span class="fu">comp</span>(ρ_opt), <span class="fu">vol</span>(ρ_opt), <span class="fl">100</span> <span class="op">*</span> <span class="fu">grayness</span>(ρ_opt.x).gray)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>density design (800 variables): compliance 72.15, volume 0.350, gray 72%, 300 iterations, 4.8 s
+<pre><code>density design (800 variables): compliance 72.15, volume 0.350, gray 72%, 300 iterations, 5.4 s
 capsule design (15 variables):  compliance 101.97, volume 0.350, gray 17%</code></pre>
 </div>
 </div>
@@ -532,7 +532,7 @@ a = 0.0: maximum density 0.0</code></pre>
 <section id="further-reading" class="level2">
 <h2 class="anchored" data-anchor-id="further-reading">Further reading</h2>
 <ul>
-<li><a href="../book/feature-mapping.html">Feature Mapping: Foundations and Capsules</a> in the theory book derives the capsule distance, the transition derivative and the overlap combination, and works one element through by hand.</li>
+<li><a href="../book/feature-mapping.html">Feature Mapping and Capsules</a> in the theory book derives the capsule distance, the transition derivative and the overlap combination, and works one element through by hand.</li>
 <li><a href="mmc.html">Moving morphable components and voids</a> uses bars (2D) or rounded cuboids (3D) with the ersatz material model of the MMC codes, and holes with <code>void = true</code>.</li>
 <li><a href="levelset_representations.html">Level-set representations</a> shows the other geometric representation in TopOpt.jl, a signed-distance field on the nodes.</li>
 </ul>

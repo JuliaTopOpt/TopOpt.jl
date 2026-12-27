@@ -8,7 +8,7 @@
 
 <meta name="description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 
-<title>17&nbsp; Level-Set Method: Foundations and Structural Model – Topology Optimization with TopOpt.jl</title>
+<title>18&nbsp; Level Sets and the Structural Model – Topology Optimization with TopOpt.jl</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -68,7 +68,7 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-847a3a158921879617e88753e9c54843.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script src="site_libs/quarto-contrib/videojs/video.min.js"></script>
 <link href="site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
@@ -98,6 +98,15 @@ div.csl-indent {
     "search-label": "Search"
   }
 }</script>
+<script>
+/* Decide before first paint whether the chapter contents start hidden, so the
+   sidebar does not flash open and then close (see toc-widget.html). */
+(function () {
+  var saved = null;
+  try { saved = localStorage.getItem("topopt-book-toc"); } catch (e) {}
+  if (saved !== "shown") document.documentElement.classList.add("toc-hidden");
+})();
+</script>
 <script defer="" src="https://cloud.umami.is/script.js" data-website-id="7300c93b-b14c-4fc0-bd69-8c1bfc0dcddf"></script>
 <script defer="" src="mobile-nav.js"></script>
 <meta property="og:type" content="website">
@@ -159,13 +168,13 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="styles.css">
-<meta property="og:title" content="17&nbsp; Level-Set Method: Foundations and Structural Model – Topology Optimization with TopOpt.jl">
+<meta property="og:title" content="18&nbsp; Level Sets and the Structural Model – Topology Optimization with TopOpt.jl">
 <meta property="og:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta property="og:image" content="https://topopt.dev/stable/book/preview.png">
 <meta property="og:site_name" content="Topology Optimization with TopOpt.jl">
 <meta property="og:image:height" content="630">
 <meta property="og:image:width" content="1200">
-<meta name="twitter:title" content="17&nbsp; Level-Set Method: Foundations and Structural Model – Topology Optimization with TopOpt.jl">
+<meta name="twitter:title" content="18&nbsp; Level Sets and the Structural Model – Topology Optimization with TopOpt.jl">
 <meta name="twitter:description" content="A theory book on topology optimization and finite-element analysis with TopOpt.jl, covering density-based and level-set methods, derivatives, optimizers, stress, buckling, heat conduction, and nonlinear mechanics.">
 <meta name="twitter:image" content="https://topopt.dev/stable/book/preview.png">
 <meta name="twitter:image-height" content="630">
@@ -223,7 +232,7 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./12-levelset.html">The Level-Set Method</a></li><li class="breadcrumb-item"><a href="./12-levelset.html"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./12-levelset.html">The Level-Set Method</a></li><li class="breadcrumb-item"><a href="./12-levelset.html"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level Sets and the Structural Model</span></a></li></ol></nav>
         <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -259,19 +268,25 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./fea.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Formulation and Discretization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Finite-Element Analysis</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./fea-solvers.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Linear Solvers and Solver Interface</span></span></a>
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Linear Solvers and the Solver Interface</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./fea-verification.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Finite-Element Analysis: Physics Variants and Verification</span></span></a>
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Physics Variants and Verification</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./fea-dynamics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Time-Dependent Problems</span></span></a>
   </div>
 </li>
       </ul>
@@ -288,19 +303,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./01-problem.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The Standard Problem</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./02-material.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">From Density to Stiffness</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./03-filters.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Filters and Projections</span></span></a>
   </div>
 </li>
       </ul>
@@ -317,55 +332,55 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./04-sensitivities.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Sensitivities</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./ad.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Automatic Differentiation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Automatic Differentiation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05-optimizers.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Optimizers: Problems and Optimality</span></span></a>
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimization Problems and Optimality Conditions</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05b-gradient-sqp-mma.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Optimizers: Gradient, SQP, and MMA</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Gradient Methods, SQP, and MMA</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05c-ipopt.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Optimizers: Interior-Point Methods (Ipopt)</span></span></a>
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Interior-Point Methods (Ipopt)</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05d-native-ipm.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Optimizers: Native Interior-Point Solver</span></span></a>
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">A Native Interior-Point Solver</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05e-augmented-lagrangian.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Optimizers: Augmented Lagrangian and SDP Barriers</span></span></a>
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Augmented Lagrangian and SDP Barriers</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05f-algorithms-practice.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Optimizers: Other Algorithms and Practical Guide</span></span></a>
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Other Algorithms and a Practical Guide</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./06-tobs.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span></a>
   </div>
 </li>
       </ul>
@@ -382,31 +397,31 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12-levelset.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></span></a>
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level Sets and the Structural Model</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12b-boundary-evolution.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span></a>
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Boundary Evolution</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12c-nodal-map.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Level-Set Method: Nodal Parameterization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">The Nodal Level-Set Map</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12d-connections.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Level-Set Method: Connections, Limits, and Special Cases</span></span></a>
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Connections, Limits, and Special Cases</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./12e-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Level-Set Method: Implementation and Scope</span></span></a>
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Implementation and Scope</span></span></a>
   </div>
 </li>
       </ul>
@@ -423,19 +438,19 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Feature Mapping: Foundations and Capsules</span></span></a>
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping and Capsules</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-mmc.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Feature Mapping: Moving Morphable Components and Voids</span></span></a>
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Moving Morphable Components and Voids</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./feature-mapping-compare.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">Feature Mapping: Densities, Level Sets and Features Compared</span></span></a>
+ <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Densities, Level Sets and Features Compared</span></span></a>
   </div>
 </li>
       </ul>
@@ -452,61 +467,61 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./07-stress.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">25</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
+ <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Constraints</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./07b-stress-implementation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">26</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Stress Sensitivities and Implementation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./08-buckling.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">27</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
+ <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Buckling Constraints</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./nonlinear-mechanics.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">28</span>&nbsp; <span class="chapter-title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</span></span></a>
+ <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Nonlinear Mechanics, Compliant Mechanisms, and Stability</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./09-heat.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">29</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
+ <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Heat Conduction</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./10-truss.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">30</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Truss Optimization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./11-multimaterial.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">31</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
+ <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Multi-Material Design</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./13-stochastic.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">32</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
+ <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Stochastic and Reliability-Based Design</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./manufacturability.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">33</span>&nbsp; <span class="chapter-title">Manufacturability Constraints, Symmetry, and Design Diagnostics</span></span></a>
+ <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Manufacturability Constraints, Symmetry, and Design Diagnostics</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./eigenfrequency.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">34</span>&nbsp; <span class="chapter-title">Eigenfrequency Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Eigenfrequency Optimization</span></span></a>
   </div>
 </li>
       </ul>
@@ -523,37 +538,37 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./14-reading.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">35</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
+ <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Reading a Result</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./15-examples.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">36</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
+ <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Examples in the Software</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./history.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">37</span>&nbsp; <span class="chapter-title">Homogenization and the Evolution of Topology Optimization</span></span></a>
+ <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Homogenization and the Evolution of Topology Optimization</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./notation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">38</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
+ <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Notation</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./glossary.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">39</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+ <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./references.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">40</span>&nbsp; <span class="chapter-title">References</span></span></a>
+ <span class="menu-text"><span class="chapter-number">41</span>&nbsp; <span class="chapter-title">References</span></span></a>
   </div>
 </li>
       </ul>
@@ -568,24 +583,24 @@ window.Quarto = {
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#notation-and-problem-setting" id="toc-notation-and-problem-setting" class="nav-link active" data-scroll-target="#notation-and-problem-setting"><span class="header-section-number">17.1</span> Notation and problem setting</a></li>
-  <li><a href="#implicit-boundary-and-signed-distance-geometry" id="toc-implicit-boundary-and-signed-distance-geometry" class="nav-link" data-scroll-target="#implicit-boundary-and-signed-distance-geometry"><span class="header-section-number">17.2</span> Implicit boundary and signed-distance geometry</a>
+  <li><a href="#notation-and-problem-setting" id="toc-notation-and-problem-setting" class="nav-link active" data-scroll-target="#notation-and-problem-setting"><span class="header-section-number">18.1</span> Notation and problem setting</a></li>
+  <li><a href="#implicit-boundary-and-signed-distance-geometry" id="toc-implicit-boundary-and-signed-distance-geometry" class="nav-link" data-scroll-target="#implicit-boundary-and-signed-distance-geometry"><span class="header-section-number">18.2</span> Implicit boundary and signed-distance geometry</a>
   <ul class="collapse">
-  <li><a href="#the-normal-and-curvature" id="toc-the-normal-and-curvature" class="nav-link" data-scroll-target="#the-normal-and-curvature"><span class="header-section-number">17.2.1</span> The normal and curvature</a></li>
-  <li><a href="#transport-equation" id="toc-transport-equation" class="nav-link" data-scroll-target="#transport-equation"><span class="header-section-number">17.2.2</span> Transport equation</a></li>
-  <li><a href="#material-region-area-fractions-and-the-heaviside-limit" id="toc-material-region-area-fractions-and-the-heaviside-limit" class="nav-link" data-scroll-target="#material-region-area-fractions-and-the-heaviside-limit"><span class="header-section-number">17.2.3</span> Material region, area fractions, and the Heaviside limit</a></li>
+  <li><a href="#the-normal-and-curvature" id="toc-the-normal-and-curvature" class="nav-link" data-scroll-target="#the-normal-and-curvature"><span class="header-section-number">18.2.1</span> The normal and curvature</a></li>
+  <li><a href="#transport-equation" id="toc-transport-equation" class="nav-link" data-scroll-target="#transport-equation"><span class="header-section-number">18.2.2</span> Transport equation</a></li>
+  <li><a href="#material-region-area-fractions-and-the-heaviside-limit" id="toc-material-region-area-fractions-and-the-heaviside-limit" class="nav-link" data-scroll-target="#material-region-area-fractions-and-the-heaviside-limit"><span class="header-section-number">18.2.3</span> Material region, area fractions, and the Heaviside limit</a></li>
   </ul></li>
-  <li><a href="#shared-structural-model-and-level-set-specific-sensitivities" id="toc-shared-structural-model-and-level-set-specific-sensitivities" class="nav-link" data-scroll-target="#shared-structural-model-and-level-set-specific-sensitivities"><span class="header-section-number">17.3</span> Shared structural model and level-set-specific sensitivities</a>
+  <li><a href="#shared-structural-model-and-level-set-specific-sensitivities" id="toc-shared-structural-model-and-level-set-specific-sensitivities" class="nav-link" data-scroll-target="#shared-structural-model-and-level-set-specific-sensitivities"><span class="header-section-number">18.3</span> Shared structural model and level-set-specific sensitivities</a>
   <ul class="collapse">
-  <li><a href="#level-set-specific-changes-to-density-sensitivity" id="toc-level-set-specific-changes-to-density-sensitivity" class="nav-link" data-scroll-target="#level-set-specific-changes-to-density-sensitivity"><span class="header-section-number">17.3.1</span> Level-set-specific changes to density sensitivity</a></li>
-  <li><a href="#shape-derivative-on-a-moving-boundary" id="toc-shape-derivative-on-a-moving-boundary" class="nav-link" data-scroll-target="#shape-derivative-on-a-moving-boundary"><span class="header-section-number">17.3.2</span> Shape derivative on a moving boundary</a></li>
+  <li><a href="#level-set-specific-changes-to-density-sensitivity" id="toc-level-set-specific-changes-to-density-sensitivity" class="nav-link" data-scroll-target="#level-set-specific-changes-to-density-sensitivity"><span class="header-section-number">18.3.1</span> Level-set-specific changes to density sensitivity</a></li>
+  <li><a href="#shape-derivative-on-a-moving-boundary" id="toc-shape-derivative-on-a-moving-boundary" class="nav-link" data-scroll-target="#shape-derivative-on-a-moving-boundary"><span class="header-section-number">18.3.2</span> Shape derivative on a moving boundary</a></li>
   </ul></li>
-  <li><a href="#implementation-variants-in-topopt.jl" id="toc-implementation-variants-in-topopt.jl" class="nav-link" data-scroll-target="#implementation-variants-in-topopt.jl"><span class="header-section-number">17.4</span> Implementation variants in TopOpt.jl</a>
+  <li><a href="#implementation-variants-in-topopt.jl" id="toc-implementation-variants-in-topopt.jl" class="nav-link" data-scroll-target="#implementation-variants-in-topopt.jl"><span class="header-section-number">18.4</span> Implementation variants in TopOpt.jl</a>
   <ul class="collapse">
-  <li><a href="#shared-density-machinery-and-level-set-specific-concepts" id="toc-shared-density-machinery-and-level-set-specific-concepts" class="nav-link" data-scroll-target="#shared-density-machinery-and-level-set-specific-concepts"><span class="header-section-number">17.4.1</span> Shared density machinery and level-set-specific concepts</a></li>
+  <li><a href="#shared-density-machinery-and-level-set-specific-concepts" id="toc-shared-density-machinery-and-level-set-specific-concepts" class="nav-link" data-scroll-target="#shared-density-machinery-and-level-set-specific-concepts"><span class="header-section-number">18.4.1</span> Shared density machinery and level-set-specific concepts</a></li>
   </ul></li>
-  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">17.5</span> Notation</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">17.6</span> Exercises</a></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation"><span class="header-section-number">18.5</span> Notation</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">18.6</span> Exercises</a></li>
   <li><a href="#software-versions" id="toc-software-versions" class="nav-link" data-scroll-target="#software-versions">Software versions</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/12-levelset.qmd" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></nav>
@@ -593,9 +608,9 @@ window.Quarto = {
 <!-- main -->
 <main class="content" id="quarto-document-content">
 
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./12-levelset.html">The Level-Set Method</a></li><li class="breadcrumb-item"><a href="./12-levelset.html"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></a></li></ol></nav>
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./12-levelset.html">The Level-Set Method</a></li><li class="breadcrumb-item"><a href="./12-levelset.html"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level Sets and the Structural Model</span></a></li></ol></nav>
 <div class="quarto-title">
-<h1 class="title"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Level-Set Method: Foundations and Structural Model</span></h1>
+<h1 class="title"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level Sets and the Structural Model</span></h1>
 </div>
 
 
@@ -619,13 +634,13 @@ window.Quarto = {
 <li>the <strong>differentiable nodal parameterization</strong>, implemented by <code>TopOpt.LevelSet.SignedDistanceDensityMap</code>, which maps a finite-dimensional vector of signed distances at grid nodes (positive in material, negative in void) to element area fractions (the fraction of each element filled by material) through a smooth Heaviside (a smooth 0-to-1 step function) and optimizes the nodal values like ordinary design variables.</li>
 </ol>
 <p>Both formulations start from a nodal scalar field (initialized from a signed distance in the examples; positive inside material, negative outside, with magnitude equal to the distance to the boundary), use the same linear ersatz-material stiffness (a soft surrogate stiffness proportional to each element’s solid fraction), and share the same adjoint sensitivity structure (gradients obtained with one additional linear solve using the same stiffness matrix). Only the boundary-evolution method maintains <span class="math inline">\(|\nabla\phi|=1\)</span> through reinitialization (periodic restoration of the signed-distance condition); the nodal map treats its nodal values as free variables. They differ in how area fractions are obtained from the field, how the values are updated, and how topology changes (the number and connectivity of holes and members) are produced.</p>
-<div id="fig-levelset-methods-overview" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Panels contrasting boundary evolution (sharp contour, normal velocity, Hamilton-Jacobi transport) with the nodal map (nodal values, smooth Heaviside map, MMA), and a summary of both.">
+<div id="fig-levelset-methods-overview" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Two columns. Boundary evolution: an ellipse with outward normal-velocity arrows, then represent, sensitivity, update steps (signed distance, shape derivative to normal velocity, Hamilton-Jacobi transport). Nodal map: nodal values mapped to element densities, then the same three steps (nodal variables, chain rule through the Heaviside map, any optimizer). A bar below lists the shared FEA and adjoint machinery.">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-levelset-methods-overview-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/12-levelset/levelset_methods_overview.png" class="img-fluid figure-img" alt="Panels contrasting boundary evolution (sharp contour, normal velocity, Hamilton-Jacobi transport) with the nodal map (nodal values, smooth Heaviside map, MMA), and a summary of both.">
+<img src="figures/12-levelset/levelset_methods_overview.png" class="img-fluid figure-img" alt="Two columns. Boundary evolution: an ellipse with outward normal-velocity arrows, then represent, sensitivity, update steps (signed distance, shape derivative to normal velocity, Hamilton-Jacobi transport). Nodal map: nodal values mapped to element densities, then the same three steps (nodal variables, chain rule through the Heaviside map, any optimizer). A bar below lists the shared FEA and adjoint machinery.">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-levelset-methods-overview-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;17.1: <strong>Two level-set formulations.</strong> Boundary evolution moves a sharp zero contour using shape sensitivities and Hamilton–Jacobi transport, while the nodal map optimizes nodal signed distances through a smooth Heaviside map; both share the same finite-element and adjoint machinery. The two methods differ in how they get from a gradient to a new design, not in the structural model they optimize.
+Figure&nbsp;18.1: <strong>Two level-set formulations.</strong> Boundary evolution moves a sharp zero contour using shape sensitivities and Hamilton–Jacobi transport, while the nodal map optimizes nodal signed distances through a smooth Heaviside map; both share the same finite-element and adjoint machinery. The two methods differ in how they get from a gradient to a new design, not in the structural model they optimize.
 </figcaption>
 </figure>
 </div>
@@ -634,7 +649,7 @@ Figure&nbsp;17.1: <strong>Two level-set formulations.</strong> Boundary evolutio
 <div id="tbl-levelset-reading" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-levelset-reading-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;17.1: Reading paths through the level-set sub-chapters.
+Table&nbsp;18.1: Reading paths through the level-set sub-chapters.
 </figcaption>
 <div aria-describedby="tbl-levelset-reading-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
@@ -687,7 +702,7 @@ Table&nbsp;17.1: Reading paths through the level-set sub-chapters.
 <div id="tbl-levelset-glance" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-levelset-glance-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;17.2: The two level-set formulations in TopOpt.jl, short form.
+Table&nbsp;18.2: The two level-set formulations in TopOpt.jl, short form.
 </figcaption>
 <div aria-describedby="tbl-levelset-glance-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
@@ -735,8 +750,8 @@ Table&nbsp;17.2: The two level-set formulations in TopOpt.jl, short form.
 </figure>
 </div>
 </div>
-<section id="notation-and-problem-setting" class="level2" data-number="17.1">
-<h2 data-number="17.1" class="anchored" data-anchor-id="notation-and-problem-setting"><span class="header-section-number">17.1</span> Notation and problem setting</h2>
+<section id="notation-and-problem-setting" class="level2" data-number="18.1">
+<h2 data-number="18.1" class="anchored" data-anchor-id="notation-and-problem-setting"><span class="header-section-number">18.1</span> Notation and problem setting</h2>
 <div class="callout callout-style-default callout-note callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -768,35 +783,35 @@ Table&nbsp;17.2: The two level-set formulations in TopOpt.jl, short form.
 \]</span></p>
 <p>The unit normal pointing into the solid is <span class="math inline">\(n = \frac{\nabla \phi}{|\nabla \phi|}\)</span>, and the outward normal pointing from solid into void is <span class="math inline">\(m = -n\)</span>. A signed distance satisfies the Eikonal equation (the first-order equation requiring unit gradient magnitude) <span class="math inline">\(|\nabla \phi| = 1\)</span> almost everywhere (abbreviated a.e.) in <span class="math inline">\(D\)</span>, with <span class="math inline">\(\phi = 0\)</span> on <span class="math inline">\(\Gamma\)</span>. The implicit interface and its evolution by a partial differential equation (PDE) are the framework of <span class="citation" data-cites="OsherSethian1988">Osher and Sethian (<a href="references.html#ref-OsherSethian1988" role="doc-biblioref">1988</a>)</span> and <span class="citation" data-cites="OsherFedkiw2003">Osher and Fedkiw (<a href="references.html#ref-OsherFedkiw2003" role="doc-biblioref">2003</a>)</span>. In the finite-element (finite-dimensional) analysis below, <span class="math inline">\(u\)</span> is the displacement vector, <span class="math inline">\(f\)</span> is the load vector, <span class="math inline">\(K\)</span> is the stiffness matrix, and <span class="math inline">\(\alpha_e \in [0,1]\)</span> is the material area fraction of element <span class="math inline">\(e\)</span> (the fraction of its area or volume occupied by solid). Element matrices and integrals use the element index <span class="math inline">\(e\)</span>; the quadrature point index <span class="math inline">\(q\)</span> (the sampling point where the integral is evaluated numerically); the interpolation shape function index <span class="math inline">\(a\)</span> (the local basis function attached to node <span class="math inline">\(a\)</span>); and the nodal signed-distance values <span class="math inline">\(\phi_a\)</span>.</p>
 </section>
-<section id="implicit-boundary-and-signed-distance-geometry" class="level2" data-number="17.2">
-<h2 data-number="17.2" class="anchored" data-anchor-id="implicit-boundary-and-signed-distance-geometry"><span class="header-section-number">17.2</span> Implicit boundary and signed-distance geometry</h2>
+<section id="implicit-boundary-and-signed-distance-geometry" class="level2" data-number="18.2">
+<h2 data-number="18.2" class="anchored" data-anchor-id="implicit-boundary-and-signed-distance-geometry"><span class="header-section-number">18.2</span> Implicit boundary and signed-distance geometry</h2>
 <div id="fig-signed-distance-field" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-signed-distance-field-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/12-levelset/signed_distance_field.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-signed-distance-field-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;17.2: A signed-distance level set (schematic): <span class="math inline">\(\phi&gt;0\)</span> is solid, <span class="math inline">\(\phi&lt;0\)</span> is void, and the zero contour <span class="math inline">\(\Gamma\)</span> is the material boundary; grid colors show sign and distance magnitude. A signed-distance function satisfies <span class="math inline">\(|\nabla\phi|=1\)</span>.
+Figure&nbsp;18.2: A signed-distance level set (schematic): <span class="math inline">\(\phi&gt;0\)</span> is solid, <span class="math inline">\(\phi&lt;0\)</span> is void, and the zero contour <span class="math inline">\(\Gamma\)</span> is the material boundary; grid colors show sign and distance magnitude. A signed-distance function satisfies <span class="math inline">\(|\nabla\phi|=1\)</span>.
 </figcaption>
 </figure>
 </div>
-<p>The flat colour map hides the most useful picture of a level set. Think of <span class="math inline">\(\phi\)</span> as the height of a surface <span class="math inline">\(z=\phi(x,y)\)</span> over the domain; the boundary <span class="math inline">\(\Gamma\)</span> is where that surface crosses the plane <span class="math inline">\(z=0\)</span>. <em>Before playing <a href="#fig-levelset-surface" class="quarto-xref">Figure&nbsp;<span>17.3</span></a>, predict:</em> if the surface with two humps is raised slowly, what happens to the two solid islands, and does anything have to be “cut and reconnected”?</p>
+<p>The flat colour map hides the most useful picture of a level set. Think of <span class="math inline">\(\phi\)</span> as the height of a surface <span class="math inline">\(z=\phi(x,y)\)</span> over the domain; the boundary <span class="math inline">\(\Gamma\)</span> is where that surface crosses the plane <span class="math inline">\(z=0\)</span>. <em>Before playing <a href="#fig-levelset-surface" class="quarto-xref">Figure&nbsp;<span>18.3</span></a>, predict:</em> if the surface with two humps is raised slowly, what happens to the two solid islands, and does anything have to be “cut and reconnected”?</p>
 <div id="fig-levelset-surface" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-levelset-surface-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/12-levelset/levelset_surface.mp4"></video></div>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-levelset-surface-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;17.3: <strong>A level set is a surface cut by a plane (computed).</strong> The surface is <span class="math inline">\(z=\phi=f(x,y)-c\)</span> with <span class="math inline">\(f\)</span> the sum of two Gaussian humps; lowering <span class="math inline">\(c\)</span> raises the surface. The red curve is the marching-squares zero contour and the top view counts the connected solid components. As the surface rises the two islands merge into one, and as it sinks they split again; the field <span class="math inline">\(\phi\)</span> changes smoothly while the topology of <span class="math inline">\(\{\phi&gt;0\}\)</span> changes, which is why a level set needs no remeshing or explicit surgery to merge or split boundaries.
+Figure&nbsp;18.3: <strong>A level set is a surface cut by a plane (computed).</strong> The surface is <span class="math inline">\(z=\phi=f(x,y)-c\)</span> with <span class="math inline">\(f\)</span> the sum of two Gaussian humps; lowering <span class="math inline">\(c\)</span> raises the surface. The red curve is the marching-squares zero contour and the top view counts the connected solid components. As the surface rises the two islands merge into one, and as it sinks they split again; the field <span class="math inline">\(\phi\)</span> changes smoothly while the topology of <span class="math inline">\(\{\phi&gt;0\}\)</span> changes, which is why a level set needs no remeshing or explicit surgery to merge or split boundaries.
 </figcaption>
 </figure>
 </div>
-<section id="the-normal-and-curvature" class="level3" data-number="17.2.1">
-<h3 data-number="17.2.1" class="anchored" data-anchor-id="the-normal-and-curvature"><span class="header-section-number">17.2.1</span> The normal and curvature</h3>
+<section id="the-normal-and-curvature" class="level3" data-number="18.2.1">
+<h3 data-number="18.2.1" class="anchored" data-anchor-id="the-normal-and-curvature"><span class="header-section-number">18.2.1</span> The normal and curvature</h3>
 <p>Differentiate the signed distance along a curve <span class="math inline">\(x(t)\)</span> that stays on a level set <span class="math inline">\(\phi(x(t)) = c\)</span>. Then <span class="math inline">\(\frac{d}{dt}\phi(x(t)) = \nabla\phi \cdot \dot{x} = 0\)</span>, so <span class="math inline">\(\nabla\phi\)</span> is orthogonal to every level set and is parallel to the normal. Normalizing gives <span class="math inline">\(n = \nabla\phi/|\nabla\phi|\)</span> and <span class="math inline">\(m = -n\)</span>. Curvature measures how strongly the interface bends; for a signed distance, the mean curvature convention used in this chapter is <span class="math inline">\(\kappa = \nabla \cdot n = \nabla \cdot \frac{\nabla\phi}{|\nabla\phi|}\)</span>. With this inward-normal convention, a solid disk of radius <span class="math inline">\(R\)</span>, <span class="math inline">\(\phi=R-|x|\)</span>, has <span class="math inline">\(n=-x/|x|\)</span> and <span class="math inline">\(\kappa=-1/R\)</span> on its boundary, while a circular hole of radius <span class="math inline">\(R\)</span>, <span class="math inline">\(\phi=|x|-R\)</span>, has <span class="math inline">\(\kappa=+1/R\)</span>: convex solid boundaries have negative curvature and convex holes positive curvature. In the Hamilton–Jacobi formulation, the important geometric property is that <span class="math inline">\(|\nabla\phi|\)</span> converts a normal boundary speed into the time derivative of <span class="math inline">\(\phi\)</span>.</p>
 </section>
-<section id="transport-equation" class="level3" data-number="17.2.2">
-<h3 data-number="17.2.2" class="anchored" data-anchor-id="transport-equation"><span class="header-section-number">17.2.2</span> Transport equation</h3>
+<section id="transport-equation" class="level3" data-number="18.2.2">
+<h3 data-number="18.2.2" class="anchored" data-anchor-id="transport-equation"><span class="header-section-number">18.2.2</span> Transport equation</h3>
 <blockquote class="blockquote">
 <p><strong>In code:</strong> the <a href="../tutorials/levelset.html#boundary-evolution">Level-Set tutorial, <em>Boundary evolution</em></a> records φ every iteration and animates the moving boundary.</p>
 </blockquote>
@@ -805,25 +820,25 @@ Figure&nbsp;17.3: <strong>A level set is a surface cut by a plane (computed).</s
 \boxed{\frac{\partial \phi}{\partial t} + v\,|\nabla\phi| = 0.}
 \]</span></p>
 <p>The tangential speed <span class="math inline">\(V_t\)</span> disappears from the equation: moving points along the interface does not change the represented set <span class="math inline">\(\Omega\)</span>. This is why the level-set evolution needs only a scalar normal velocity at each boundary point.</p>
-<p>The factor <span class="math inline">\(|\nabla\phi|\)</span> has a simple meaning, shown on the left of <a href="#fig-levelset-shift" class="quarto-xref">Figure&nbsp;<span>17.6</span></a>. In one dimension, raising <span class="math inline">\(\phi\)</span> by <span class="math inline">\(\delta\)</span> moves its zero crossing by <span class="math inline">\(\delta/|\phi'|\)</span>: a steep profile barely moves its boundary, a flat one moves it far. To move the boundary outward by <span class="math inline">\(V_n\,\Delta t\)</span>, the update must therefore raise <span class="math inline">\(\phi\)</span> by <span class="math inline">\(V_n|\nabla\phi|\,\Delta t\)</span>, which is the transport equation. For a signed distance, <span class="math inline">\(|\nabla\phi|=1\)</span> and the change in <span class="math inline">\(\phi\)</span> equals the boundary displacement, which is why signed-distance fields are convenient and why they are restored by reinitialization <span class="citation" data-cites="Sussman1994">(<a href="references.html#ref-Sussman1994" role="doc-biblioref">Sussman et al. 1994</a>)</span>: advection with a non-uniform velocity steepens the profile in some places and flattens it in others, and the same velocity then moves different parts of the boundary at different effective rates. <a href="#fig-reinit-drift" class="quarto-xref">Figure&nbsp;<span>17.4</span></a> shows the effect on a disk moved outward with a speed that varies in space.</p>
+<p>The factor <span class="math inline">\(|\nabla\phi|\)</span> has a simple meaning, shown on the left of <a href="#fig-levelset-shift" class="quarto-xref">Figure&nbsp;<span>18.6</span></a>. In one dimension, raising <span class="math inline">\(\phi\)</span> by <span class="math inline">\(\delta\)</span> moves its zero crossing by <span class="math inline">\(\delta/|\phi'|\)</span>: a steep profile barely moves its boundary, a flat one moves it far. To move the boundary outward by <span class="math inline">\(V_n\,\Delta t\)</span>, the update must therefore raise <span class="math inline">\(\phi\)</span> by <span class="math inline">\(V_n|\nabla\phi|\,\Delta t\)</span>, which is the transport equation. For a signed distance, <span class="math inline">\(|\nabla\phi|=1\)</span> and the change in <span class="math inline">\(\phi\)</span> equals the boundary displacement, which is why signed-distance fields are convenient and why they are restored by reinitialization <span class="citation" data-cites="Sussman1994">(<a href="references.html#ref-Sussman1994" role="doc-biblioref">Sussman et al. 1994</a>)</span>: advection with a non-uniform velocity steepens the profile in some places and flattens it in others, and the same velocity then moves different parts of the boundary at different effective rates. <a href="#fig-reinit-drift" class="quarto-xref">Figure&nbsp;<span>18.4</span></a> shows the effect on a disk moved outward with a speed that varies in space.</p>
 <div id="fig-reinit-drift" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-reinit-drift-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/12-levelset/reinit_drift.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-reinit-drift-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;17.4: Computed reinitialization experiment on an <span class="math inline">\(81\times51\)</span> grid. Left: the signed distance of a disk, <span class="math inline">\(|\nabla\phi|=1\)</span> (white). Middle: after 24 first-order upwind steps of <span class="math inline">\(\phi_t=V_n|\nabla\phi|\)</span> at CFL 0.5 with a speed <span class="math inline">\(V_n\)</span> that varies between 0.15 and 1 over the domain, <span class="math inline">\(|\nabla\phi|\)</span> ranges from 0.61 to 1.21 in the band <span class="math inline">\(|\phi|&lt;6\)</span>: the level sets (black, spacing 2) bunch where the speed decreases along the normal and spread where it increases. Right: redistancing to the same zero contour restores <span class="math inline">\(|\nabla\phi|\)</span> to 0.99–1.01 and moves <span class="math inline">\(\Gamma\)</span> by at most 0.010 cells. The colour is <span class="math inline">\(|\nabla\phi|\)</span>; the red curve is <span class="math inline">\(\Gamma\)</span>.
+Figure&nbsp;18.4: Computed reinitialization experiment on an <span class="math inline">\(81\times51\)</span> grid. Left: the signed distance of a disk, <span class="math inline">\(|\nabla\phi|=1\)</span> (white). Middle: after 24 first-order upwind steps of <span class="math inline">\(\phi_t=V_n|\nabla\phi|\)</span> at CFL 0.5 with a speed <span class="math inline">\(V_n\)</span> that varies between 0.15 and 1 over the domain, <span class="math inline">\(|\nabla\phi|\)</span> ranges from 0.61 to 1.21 in the band <span class="math inline">\(|\phi|&lt;6\)</span>: the level sets (black, spacing 2) bunch where the speed decreases along the normal and spread where it increases. Right: redistancing to the same zero contour restores <span class="math inline">\(|\nabla\phi|\)</span> to 0.99–1.01 and moves <span class="math inline">\(\Gamma\)</span> by at most 0.010 cells. The colour is <span class="math inline">\(|\nabla\phi|\)</span>; the red curve is <span class="math inline">\(\Gamma\)</span>.
 </figcaption>
 </figure>
 </div>
-<p>Constant-speed motion of a signed distance has an exact solution: <span class="math inline">\(\Gamma(t)=\{\phi=-V_nt\}\)</span>, the level set of the original field at height <span class="math inline">\(-V_nt\)</span>. <a href="#fig-front-propagation" class="quarto-xref">Figure&nbsp;<span>17.5</span></a> uses it to show two classic facts. Corners round off when a square grows and stay sharp when it shrinks (the <em>entropy</em> or viscosity solution <span class="citation" data-cites="CrandallLions1983">(<a href="references.html#ref-CrandallLions1983" role="doc-biblioref">Crandall and Lions 1983</a>)</span>, which upwind schemes reproduce and central schemes do not <span class="citation" data-cites="OsherSethian1988">(<a href="references.html#ref-OsherSethian1988" role="doc-biblioref">Osher and Sethian 1988</a>)</span>), and two growing disks merge without any special treatment.</p>
+<p>Constant-speed motion of a signed distance has an exact solution: <span class="math inline">\(\Gamma(t)=\{\phi=-V_nt\}\)</span>, the level set of the original field at height <span class="math inline">\(-V_nt\)</span>. <a href="#fig-front-propagation" class="quarto-xref">Figure&nbsp;<span>18.5</span></a> uses it to show two classic facts. Corners round off when a square grows and stay sharp when it shrinks (the <em>entropy</em> or viscosity solution <span class="citation" data-cites="CrandallLions1983">(<a href="references.html#ref-CrandallLions1983" role="doc-biblioref">Crandall and Lions 1983</a>)</span>, which upwind schemes reproduce and central schemes do not <span class="citation" data-cites="OsherSethian1988">(<a href="references.html#ref-OsherSethian1988" role="doc-biblioref">Osher and Sethian 1988</a>)</span>), and two growing disks merge without any special treatment.</p>
 <div id="fig-front-propagation" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-front-propagation-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="quarto-video"><video id="video_shortcode_videojs_video2" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/12-levelset/front_propagation.mp4"></video></div>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-front-propagation-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;17.5: <strong>Constant-speed front propagation (computed from exact signed distances).</strong> Left: a square moving outward develops circular corners of radius <span class="math inline">\(V_nt\)</span>. Middle: moving inward, its corners stay sharp. Right: two disks moving outward touch and merge; the component counter drops from 2 to 1. The thin gray curve is the starting boundary and the shading is the region <span class="math inline">\(\{\phi&gt;-V_nt\}\)</span> (or <span class="math inline">\(\{\phi&gt;V_nt\}\)</span> inward). Outward and inward motion are not mirror images: information flows along the normals away from the front, which is what upwinding encodes.
+Figure&nbsp;18.5: <strong>Constant-speed front propagation (computed from exact signed distances).</strong> Left: a square moving outward develops circular corners of radius <span class="math inline">\(V_nt\)</span>. Middle: moving inward, its corners stay sharp. Right: two disks moving outward touch and merge; the component counter drops from 2 to 1. The thin gray curve is the starting boundary and the shading is the region <span class="math inline">\(\{\phi&gt;-V_nt\}\)</span> (or <span class="math inline">\(\{\phi&gt;V_nt\}\)</span> inward). Outward and inward motion are not mirror images: information flows along the normals away from the front, which is what upwinding encodes.
 </figcaption>
 </figure>
 </div>
@@ -833,7 +848,7 @@ Figure&nbsp;17.5: <strong>Constant-speed front propagation (computed from exact 
 <img src="figures/12-levelset/levelset_shift.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-levelset-shift-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;17.6: Left: raising a 1D level-set profile by <span class="math inline">\(\delta=0.2\)</span> moves its zero crossing by <span class="math inline">\(\delta/|\phi'|\)</span>, 0.1 for a steep profile and 0.4 for a flat one. Right: moving the boundary outward with normal speed <span class="math inline">\(V_n\)</span> for a time <span class="math inline">\(\Delta t\)</span> adds a sliver of material whose area is <span class="math inline">\(\Delta t\int_\Gamma V_n\,ds\)</span>, the content of the volume shape derivative.
+Figure&nbsp;18.6: Left: raising a 1D level-set profile by <span class="math inline">\(\delta=0.2\)</span> moves its zero crossing by <span class="math inline">\(\delta/|\phi'|\)</span>, 0.1 for a steep profile and 0.4 for a flat one. Right: moving the boundary outward with normal speed <span class="math inline">\(V_n\)</span> for a time <span class="math inline">\(\Delta t\)</span> adds a sliver of material whose area is <span class="math inline">\(\Delta t\int_\Gamma V_n\,ds\)</span>, the content of the volume shape derivative.
 </figcaption>
 </figure>
 </div>
@@ -843,13 +858,13 @@ Figure&nbsp;17.6: Left: raising a 1D level-set profile by <span class="math inli
 <img src="figures/12-levelset/normal_velocity_transport.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-normal-velocity-transport-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;17.7: Normal versus tangential boundary motion (schematic). Left: moving boundary points along the normal with speed <span class="math inline">\(V_n\)</span> changes <span class="math inline">\(\Omega\)</span>. Right: tangential motion slides points along the same contour and leaves <span class="math inline">\(\Omega\)</span> unchanged; only the normal component enters the transport equation.
+Figure&nbsp;18.7: Normal versus tangential boundary motion (schematic). Left: moving boundary points along the normal with speed <span class="math inline">\(V_n\)</span> changes <span class="math inline">\(\Omega\)</span>. Right: tangential motion slides points along the same contour and leaves <span class="math inline">\(\Omega\)</span> unchanged; only the normal component enters the transport equation.
 </figcaption>
 </figure>
 </div>
 </section>
-<section id="material-region-area-fractions-and-the-heaviside-limit" class="level3" data-number="17.2.3">
-<h3 data-number="17.2.3" class="anchored" data-anchor-id="material-region-area-fractions-and-the-heaviside-limit"><span class="header-section-number">17.2.3</span> Material region, area fractions, and the Heaviside limit</h3>
+<section id="material-region-area-fractions-and-the-heaviside-limit" class="level3" data-number="18.2.3">
+<h3 data-number="18.2.3" class="anchored" data-anchor-id="material-region-area-fractions-and-the-heaviside-limit"><span class="header-section-number">18.2.3</span> Material region, area fractions, and the Heaviside limit</h3>
 <p>A worked example checks the machinery on a shape with a known answer. Take the disk <span class="math inline">\(\phi=R-|x|\)</span> with <span class="math inline">\(R=0.6\)</span> on <span class="math inline">\([-1,1]^2\)</span>, sample <span class="math inline">\(\phi\)</span> at the nodes of an <span class="math inline">\(N\times N\)</span> grid, and compute each cell’s solid fraction by marching squares (the polygon on the <span class="math inline">\(\phi&gt;0\)</span> side of the linearly interpolated zero contour). Summing the cell areas gives</p>
 <table class="caption-top table">
 <thead>
@@ -903,14 +918,14 @@ H(t) =
 \end{cases}
 \]</span></p>
 <p>For a cell (element) <span class="math inline">\(D_e\)</span> with area <span class="math inline">\(|D_e|\)</span> in 2D (volume in 3D), the exact geometric area fraction is <span class="math inline">\(\alpha_e = \frac{|D_e \cap \Omega|}{|D_e|} = \frac{1}{|D_e|}\int_{D_e} H(\phi(x))\,dx\)</span>, and the total material volume is <span class="math inline">\(V(\phi) = \int_D H(\phi(x))\,dx \approx \sum_e \alpha_e |D_e|\)</span>. The boundary method computes <span class="math inline">\(\alpha_e\)</span> geometrically from the zero contour. The parameterized method replaces the discontinuous <span class="math inline">\(H\)</span> by a smooth approximation <span class="math inline">\(H_b\)</span> with interface width <span class="math inline">\(b&gt;0\)</span> and evaluates the integral by quadrature. The derivative of the indicator jump is not an ordinary function: in the sense of distributions—where a derivative is defined by its effect inside an integral against a smooth test function <span class="math inline">\(\psi\)</span> that vanishes for large <span class="math inline">\(|t|\)</span>—it is <span class="math inline">\(\frac{dH}{dt}(t) = \delta(t)\)</span>, the Dirac distribution (a concentrated spike at <span class="math inline">\(t=0\)</span> acting as <span class="math inline">\(\int \delta(t)\psi(t)\,dt=\psi(0)\)</span>). Indeed, for every such test function <span class="math inline">\(\psi\)</span>, <span class="math inline">\(\int_{-\infty}^{\infty} H'(t)\psi(t)\,dt =
--\int_{0}^{\infty}\psi'(t)\,dt = \psi(0)\)</span>. This identity is the exact mathematical link between the sharp-interface boundary sensitivity and the diffuse-interface nodal sensitivity derived later. <a href="#fig-delta-bump" class="quarto-xref">Figure&nbsp;<span>17.8</span></a> makes it concrete: replace <span class="math inline">\(\delta\)</span> by the derivative of the smooth Heaviside, a bump of unit area, and let its width shrink.</p>
+-\int_{0}^{\infty}\psi'(t)\,dt = \psi(0)\)</span>. This identity is the exact mathematical link between the sharp-interface boundary sensitivity and the diffuse-interface nodal sensitivity derived later. <a href="#fig-delta-bump" class="quarto-xref">Figure&nbsp;<span>18.8</span></a> makes it concrete: replace <span class="math inline">\(\delta\)</span> by the derivative of the smooth Heaviside, a bump of unit area, and let its width shrink.</p>
 <div id="fig-delta-bump" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-delta-bump-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="quarto-video"><video id="video_shortcode_videojs_video3" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="figures/12-levelset/delta_bump.mp4"></video></div>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-delta-bump-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;17.8: <strong>The Dirac delta as a shrinking bump (computed).</strong> Left: <span class="math inline">\(H_b'(t)=\operatorname{sech}^2(t/b)/(2b)\)</span> as <span class="math inline">\(b\)</span> goes from 0.6 to 0.05; its area stays 1.000 while it narrows, and <span class="math inline">\(\int H_b'(t)\psi(t)\,dt\)</span> approaches <span class="math inline">\(\psi(0)=1\)</span> for the dashed test function. Right: <span class="math inline">\(H_b'(\phi)\)</span> for the disk <span class="math inline">\(\phi=1-|x|\)</span> concentrates on the circle, and its area integral approaches the perimeter <span class="math inline">\(2\pi\)</span>. A volume integral weighted by <span class="math inline">\(H_b'(\phi)\)</span> becomes a boundary integral in the limit.
+Figure&nbsp;18.8: <strong>The Dirac delta as a shrinking bump (computed).</strong> Left: <span class="math inline">\(H_b'(t)=\operatorname{sech}^2(t/b)/(2b)\)</span> as <span class="math inline">\(b\)</span> goes from 0.6 to 0.05; its area stays 1.000 while it narrows, and <span class="math inline">\(\int H_b'(t)\psi(t)\,dt\)</span> approaches <span class="math inline">\(\psi(0)=1\)</span> for the dashed test function. Right: <span class="math inline">\(H_b'(\phi)\)</span> for the disk <span class="math inline">\(\phi=1-|x|\)</span> concentrates on the circle, and its area integral approaches the perimeter <span class="math inline">\(2\pi\)</span>. A volume integral weighted by <span class="math inline">\(H_b'(\phi)\)</span> becomes a boundary integral in the limit.
 </figcaption>
 </figure>
 </div>
@@ -920,18 +935,18 @@ Figure&nbsp;17.8: <strong>The Dirac delta as a shrinking bump (computed).</stron
 <img src="figures/12-levelset/cut_cell_heaviside.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-cut-cell-heaviside-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;17.9: Cut-cell area fractions and the smooth Heaviside map (schematic cut cell): the solid fraction <span class="math inline">\(\alpha_e\)</span> is the polygon area on the <span class="math inline">\(\phi_h&gt;0\)</span> side of the zero contour. Right: the sharp indicator and <span class="math inline">\(H_b(t)=\frac12(1+\tanh(t/b))\)</span> for two interface widths; smaller <span class="math inline">\(b\)</span> narrows the diffuse interface.
+Figure&nbsp;18.9: Cut-cell area fractions and the smooth Heaviside map (schematic cut cell): the solid fraction <span class="math inline">\(\alpha_e\)</span> is the polygon area on the <span class="math inline">\(\phi_h&gt;0\)</span> side of the zero contour. Right: the sharp indicator and <span class="math inline">\(H_b(t)=\frac12(1+\tanh(t/b))\)</span> for two interface widths; smaller <span class="math inline">\(b\)</span> narrows the diffuse interface.
 </figcaption>
 </figure>
 </div>
 </section>
 </section>
-<section id="shared-structural-model-and-level-set-specific-sensitivities" class="level2" data-number="17.3">
-<h2 data-number="17.3" class="anchored" data-anchor-id="shared-structural-model-and-level-set-specific-sensitivities"><span class="header-section-number">17.3</span> Shared structural model and level-set-specific sensitivities</h2>
+<section id="shared-structural-model-and-level-set-specific-sensitivities" class="level2" data-number="18.3">
+<h2 data-number="18.3" class="anchored" data-anchor-id="shared-structural-model-and-level-set-specific-sensitivities"><span class="header-section-number">18.3</span> Shared structural model and level-set-specific sensitivities</h2>
 <p>All level-set formulations in this chapter use the linear ersatz-material stiffness model <span class="math inline">\(K_e(\alpha_e) = \alpha_e K_e^0, \qquad K(\alpha) = \sum_e \alpha_e K_e^0\)</span>, where <span class="math inline">\(K_e^0\)</span> is the full-solid element stiffness and <span class="math inline">\(\alpha_e\in[0,1]\)</span> is the element area fraction. In TopOpt.jl this is <code>LinearPenaltyFun</code> with <code>xmin = 0</code>; the boundary drivers use a small positive floor <span class="math inline">\(\alpha_{\min}\)</span> (for example <span class="math inline">\(10^{-3}\)</span> for compliance and <span class="math inline">\(10^{-6}\)</span> for stress) so that the assembled stiffness matrix (the tangent stiffness) remains invertible (nonsingular) when elements are nearly void.</p>
 <p>The general finite-element setting, the compliance adjoint derivation (the adjoint method obtains derivatives with respect to all design variables from one additional linear solve with the same stiffness matrix), the volume sensitivity, and the chain rule through filters and projections are derived in <a href="./04-sensitivities.html">Sensitivities</a>. The von Mises stress (a scalar equivalent stress computed from the stress tensor to compare multiaxial stress states against a material limit), the weighted p-norm objective (a smooth aggregate of local von Mises stresses with density weights that approximates the maximum stress), and its adjoint sensitivity are derived in <a href="./07-stress.html">Stress Constraints</a> and <a href="./07b-stress-implementation.html">Stress Sensitivities and Implementation</a>. The same density derivatives appear in every level-set path: <span class="math inline">\(g_c(\alpha) = -\varepsilon(u):C_0:\varepsilon(u)\)</span> and <span class="math inline">\(g_V(\alpha) = 1\)</span> are the pointwise derivatives of compliance and volume with respect to the material fraction, and <span class="math inline">\(g_\sigma(\alpha)\)</span> is the stress derivative, given by the explicit-weight plus adjoint stress/strain expression in <a href="./07-stress.html">Stress Constraints</a> (one term differentiates the explicit density weight and the other differentiates the stress through the displacement using the adjoint stress solve). The discussions in those chapters cover arbitrary element-density representations; the present chapter introduces only the level-set-specific maps that turn nodal signed-distance values into <span class="math inline">\(\alpha\)</span> and propagate these density derivatives back to the level-set design variables.</p>
-<section id="level-set-specific-changes-to-density-sensitivity" class="level3" data-number="17.3.1">
-<h3 data-number="17.3.1" class="anchored" data-anchor-id="level-set-specific-changes-to-density-sensitivity"><span class="header-section-number">17.3.1</span> Level-set-specific changes to density sensitivity</h3>
+<section id="level-set-specific-changes-to-density-sensitivity" class="level3" data-number="18.3.1">
+<h3 data-number="18.3.1" class="anchored" data-anchor-id="level-set-specific-changes-to-density-sensitivity"><span class="header-section-number">18.3.1</span> Level-set-specific changes to density sensitivity</h3>
 <p>The differences are confined to the parameterization and to the form in which the density sensitivity is used:</p>
 <ol type="1">
 <li><strong>Area fractions.</strong> The boundary method computes the geometric cut-cell fraction <span class="math inline">\(\alpha_e^{(0)}\)</span> from the zero contour, while <code>SignedDistanceDensityMap</code> computes the smooth quadrature average <span class="math inline">\(\alpha_e^{(b)}\)</span> of <span class="math inline">\(H_b(\phi_h)\)</span>, where <span class="math inline">\(\phi_h\)</span> is the shape-function interpolant of the nodal values. Both produce a density field <span class="math inline">\(\alpha\in[0,1]^E\)</span> over the <span class="math inline">\(E\)</span> elements, consumed by the same structural model.</li>
@@ -956,11 +971,11 @@ Figure&nbsp;17.9: Cut-cell area fractions and the smooth Heaviside map (schemati
 </div>
 </div>
 </section>
-<section id="shape-derivative-on-a-moving-boundary" class="level3" data-number="17.3.2">
-<h3 data-number="17.3.2" class="anchored" data-anchor-id="shape-derivative-on-a-moving-boundary"><span class="header-section-number">17.3.2</span> Shape derivative on a moving boundary</h3>
+<section id="shape-derivative-on-a-moving-boundary" class="level3" data-number="18.3.2">
+<h3 data-number="18.3.2" class="anchored" data-anchor-id="shape-derivative-on-a-moving-boundary"><span class="header-section-number">18.3.2</span> Shape derivative on a moving boundary</h3>
 <p>The density sensitivities from <a href="./04-sensitivities.html">Sensitivities</a> and <a href="./07-stress.html">Stress Constraints</a> are derivatives with respect to element area fractions. When the material boundary itself moves, the area fractions change according to the normal boundary velocity. To derive that relation directly, let <span class="math inline">\(\Omega_t\)</span> be obtained by moving points with velocity <span class="math inline">\(V = V_n m\)</span> and let <span class="math inline">\(J(\Omega) = \tilde J(\alpha(\Omega))\)</span> be a shape functional (a scalar objective defined on the material shape) that depends on the design only through the material distribution. For a smooth perturbation, <span class="math inline">\(\delta \alpha(x) = \frac{d}{dt}\mathbf{1}_{\Omega_t}(x)\Big|_{t=0}
 = V_n(x)\,\delta_\Gamma(x)\)</span>, where <span class="math inline">\(\mathbf{1}_{\Omega_t}\)</span> is the indicator of <span class="math inline">\(\Omega_t\)</span> and <span class="math inline">\(\delta_\Gamma\)</span> is the surface delta distribution on <span class="math inline">\(\Gamma\)</span> (a delta distribution concentrated on the interface, so integrating over <span class="math inline">\(D\)</span> produces a boundary integral over <span class="math inline">\(\Gamma\)</span>). Hence for any smooth density derivative <span class="math inline">\(g(x)=\delta J/\delta\alpha(x)\)</span>, <span class="math inline">\(\frac{dJ}{dt} = \int_D g(x)\,\delta\alpha(x)\,dx
-= \int_\Gamma g(x)\,V_n(x)\,ds\)</span>. The picture is the sliver on the right of <a href="#fig-levelset-shift" class="quarto-xref">Figure&nbsp;<span>17.6</span></a>: moving the boundary outward by <span class="math inline">\(V_n\,\Delta t\)</span> adds a thin layer of material, and each piece of that layer changes <span class="math inline">\(J\)</span> by its density sensitivity <span class="math inline">\(g\)</span> times its area <span class="math inline">\(V_n\,ds\,\Delta t\)</span>. This is the Hadamard/shape-derivative formula in material-distribution form; shape calculus differentiates functionals with respect to moving domains, and for its standard derivation and use in level-set topology optimization see <span class="citation" data-cites="AllaireJouveToader2004">Allaire et al. (<a href="references.html#ref-AllaireJouveToader2004" role="doc-biblioref">2004</a>)</span> and <span class="citation" data-cites="Allaire2002">Allaire (<a href="references.html#ref-Allaire2002" role="doc-biblioref">2002</a>)</span>. Applying it to the three objectives (compliance <span class="math inline">\(J_c\)</span>, volume <span class="math inline">\(V\)</span>, and p-norm stress <span class="math inline">\(J_\sigma\)</span>) gives:</p>
+= \int_\Gamma g(x)\,V_n(x)\,ds\)</span>. The picture is the sliver on the right of <a href="#fig-levelset-shift" class="quarto-xref">Figure&nbsp;<span>18.6</span></a>: moving the boundary outward by <span class="math inline">\(V_n\,\Delta t\)</span> adds a thin layer of material, and each piece of that layer changes <span class="math inline">\(J\)</span> by its density sensitivity <span class="math inline">\(g\)</span> times its area <span class="math inline">\(V_n\,ds\,\Delta t\)</span>. This is the Hadamard/shape-derivative formula in material-distribution form; shape calculus differentiates functionals with respect to moving domains, and for its standard derivation and use in level-set topology optimization see <span class="citation" data-cites="AllaireJouveToader2004">Allaire et al. (<a href="references.html#ref-AllaireJouveToader2004" role="doc-biblioref">2004</a>)</span> and <span class="citation" data-cites="Allaire2002">Allaire (<a href="references.html#ref-Allaire2002" role="doc-biblioref">2002</a>)</span>. Applying it to the three objectives (compliance <span class="math inline">\(J_c\)</span>, volume <span class="math inline">\(V\)</span>, and p-norm stress <span class="math inline">\(J_\sigma\)</span>) gives:</p>
 <p><span class="math display">\[
 \begin{aligned}
 \frac{dJ_c}{dt}
@@ -977,14 +992,14 @@ J_\sigma^{1-p}q\,\alpha^{qp-1}s^p
 \right]_{\Gamma} V_n\,ds.
 \end{aligned}
 \]</span></p>
-<p>For compliance, <span class="math inline">\(g=-\varepsilon(u):C_0:\varepsilon(u)\)</span> is minus the strain-energy density: moving the boundary outward where the boundary strain energy is high lowers compliance most, and moving it inward where the strain energy is low costs least. This is the shape-derivative version of the density sensitivity map, in which highly strained elements are the most valuable. <a href="#fig-strain-energy-boundary" class="quarto-xref">Figure&nbsp;<span>17.10</span></a> shows it on a real design.</p>
+<p>For compliance, <span class="math inline">\(g=-\varepsilon(u):C_0:\varepsilon(u)\)</span> is minus the strain-energy density: moving the boundary outward where the boundary strain energy is high lowers compliance most, and moving it inward where the strain energy is low costs least. This is the shape-derivative version of the density sensitivity map, in which highly strained elements are the most valuable. <a href="#fig-strain-energy-boundary" class="quarto-xref">Figure&nbsp;<span>18.10</span></a> shows it on a real design.</p>
 <div id="fig-strain-energy-boundary" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-strain-energy-boundary-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/12-levelset/strain_energy_boundary.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-strain-energy-boundary-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;17.10: Compliance shape gradient on a real boundary (computed with a NumPy finite-element solve of the <span class="math inline">\(40\times20\)</span> plane-stress cantilever, nine holes of radius 2, marching-squares area fractions). Colour along each hole boundary: the strain-energy density <span class="math inline">\(\varepsilon:C_0:\varepsilon\)</span> of the cell it crosses, on a log scale. Arrows: the steepest-descent velocity <span class="math inline">\(V_n=\tau(\varepsilon:C_0:\varepsilon-\lambda)\)</span> with <span class="math inline">\(\lambda\)</span> the length-weighted mean, so the area does not change. The lower edges of the bottom row of holes, next to the highly strained bottom fibre, have the largest energy and move into the holes (add material); the middle row, near the lightly strained neutral axis, has the lowest energy and recedes (removes material). The same pattern is what the density sensitivity map shows element by element.
+Figure&nbsp;18.10: Compliance shape gradient on a real boundary (computed with TopOpt.jl: the <span class="math inline">\(40\times20\)</span> plane-stress <code>PointLoadCantilever</code> with nine holes of radius 2, element stiffness proportional to the marching-squares area fraction, and the element energies from TopOpt.jl’s adjoint). Colour along each hole boundary: the strain-energy density <span class="math inline">\(\varepsilon:C_0:\varepsilon\)</span> of the cell it crosses, on a log scale. Arrows: the steepest-descent velocity <span class="math inline">\(V_n=\tau(\varepsilon:C_0:\varepsilon-\lambda)\)</span> with <span class="math inline">\(\lambda\)</span> the length-weighted mean, so the area does not change. The lower edges of the bottom row of holes, next to the highly strained bottom fibre, have the largest energy and move into the holes (add material); the middle row, near the lightly strained neutral axis, has the lowest energy and recedes (removes material). The same pattern is what the density sensitivity map shows element by element.
 </figcaption>
 </figure>
 </div>
@@ -996,20 +1011,20 @@ Figure&nbsp;17.10: Compliance shape gradient on a real boundary (computed with a
 <img src="figures/12-levelset/shape_derivative.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-shape-derivative-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;17.11: Shape derivative on a moving boundary (schematic): the local density sensitivity <span class="math inline">\(g\)</span> is integrated against the normal velocity over <span class="math inline">\(\Gamma\)</span>, <span class="math inline">\(dJ/dt=\int_\Gamma g(x)V_n(x)\,ds\)</span>.
+Figure&nbsp;18.11: Shape derivative on a moving boundary (schematic): the local density sensitivity <span class="math inline">\(g\)</span> is integrated against the normal velocity over <span class="math inline">\(\Gamma\)</span>, <span class="math inline">\(dJ/dt=\int_\Gamma g(x)V_n(x)\,ds\)</span>.
 </figcaption>
 </figure>
 </div>
 </section>
 </section>
-<section id="implementation-variants-in-topopt.jl" class="level2" data-number="17.4">
-<h2 data-number="17.4" class="anchored" data-anchor-id="implementation-variants-in-topopt.jl"><span class="header-section-number">17.4</span> Implementation variants in TopOpt.jl</h2>
+<section id="implementation-variants-in-topopt.jl" class="level2" data-number="18.4">
+<h2 data-number="18.4" class="anchored" data-anchor-id="implementation-variants-in-topopt.jl"><span class="header-section-number">18.4</span> Implementation variants in TopOpt.jl</h2>
 <p>The boundary-evolution method has two sensitivity variants in the shared <code>TopOpt.LevelSet</code> drivers, where a sensitivity is the derivative of the objective or a constraint with respect to boundary motion. The default <strong>OpenLSTO variant</strong> uses continuous-style sensitivity values sampled at element Gauss points (the quadrature locations where element integrals are evaluated) and fitted to the boundary by weighted least squares (a local polynomial fit that minimizes a distance-weighted sum of squared errors). The optional <strong>ParaLeSTO variant</strong> follows the ParaLeSTO (Parallel Level Set Topology Optimization) code <span class="citation" data-cites="Jauregui2023 Jauregui2026">(<a href="references.html#ref-Jauregui2023" role="doc-biblioref">Jauregui et al. 2023</a>; <a href="references.html#ref-Jauregui2026" role="doc-biblioref">Jauregui 2026</a>)</span>: it uses the discrete adjoint (the adjoint linear system of the finite-element model) to compute derivatives with respect to element densities that are exact for the discretization, and maps them to boundary points through a local perturbation of the level-set field (small changes to nearby nodal level-set values). The stress formulation also distinguishes the OpenLSTO element-average stress aggregation (one averaged stress per element) from the Gauss-point p-norm aggregation (sampled at quadrature points) of ParaLeSTO and its thesis extension <span class="citation" data-cites="Jauregui2026">(<a href="references.html#ref-Jauregui2026" role="doc-biblioref">Jauregui 2026</a>)</span>. Aggregation here means combining many local stresses into one scalar measure; p-norm aggregation is a smooth approximation to the maximum stress (it raises stress magnitudes to a power <span class="math inline">\(p\)</span>, sums them, and takes the <span class="math inline">\(p\)</span>th root; see <a href="./07-stress.html">Stress Constraints</a>). The two paths share the same signed-distance geometry, Hamilton–Jacobi transport primitives (the numerical operations that evolve the level-set field), and single-volume velocity specialization (the reduced boundary-velocity update that enforces one volume constraint); their exact differences and application programming interface (API) options are described in <a href="./12b-boundary-evolution.html#boundary-sensitivity-mapping-variants">Boundary sensitivity mapping variants</a>.</p>
-<section id="shared-density-machinery-and-level-set-specific-concepts" class="level3" data-number="17.4.1">
-<h3 data-number="17.4.1" class="anchored" data-anchor-id="shared-density-machinery-and-level-set-specific-concepts"><span class="header-section-number">17.4.1</span> Shared density machinery and level-set-specific concepts</h3>
+<section id="shared-density-machinery-and-level-set-specific-concepts" class="level3" data-number="18.4.1">
+<h3 data-number="18.4.1" class="anchored" data-anchor-id="shared-density-machinery-and-level-set-specific-concepts"><span class="header-section-number">18.4.1</span> Shared density machinery and level-set-specific concepts</h3>
 <p>This section summarizes the concepts that are new in the level-set formulations or that are used differently from density-based topology optimization, using the geometry and sensitivities derived above.</p>
-<section id="shared-core" class="level4" data-number="17.4.1.1">
-<h4 data-number="17.4.1.1" class="anchored" data-anchor-id="shared-core"><span class="header-section-number">17.4.1.1</span> Shared core</h4>
+<section id="shared-core" class="level4" data-number="18.4.1.1">
+<h4 data-number="18.4.1.1" class="anchored" data-anchor-id="shared-core"><span class="header-section-number">18.4.1.1</span> Shared core</h4>
 <p>The following pieces are not level-set-specific and are used in the same way as in density-based optimization:</p>
 <ul>
 <li><strong>Problems and meshes:</strong> <code>StiffnessTopOptProblem</code>/<code>ElasticityProblem</code> and benchmark problems (<code>LBeam</code>, <code>PointLoadCantilever</code>, <code>HalfMBB</code>, …) provide the mesh, material constants, supports, loads, metadata, and optional <code>domain_mask</code>.</li>
@@ -1021,8 +1036,8 @@ Figure&nbsp;17.11: Shape derivative on a moving boundary (schematic): the local 
 </ul>
 <p>The boundary-evolution drivers are the exception to the last point: they do <strong>not</strong> call a general optimizer such as MMA. They perform their own boundary velocity and transport update, described below.</p>
 </section>
-<section id="different-in-the-boundary-evolution-method" class="level4" data-number="17.4.1.2">
-<h4 data-number="17.4.1.2" class="anchored" data-anchor-id="different-in-the-boundary-evolution-method"><span class="header-section-number">17.4.1.2</span> Different in the boundary-evolution method</h4>
+<section id="different-in-the-boundary-evolution-method" class="level4" data-number="18.4.1.2">
+<h4 data-number="18.4.1.2" class="anchored" data-anchor-id="different-in-the-boundary-evolution-method"><span class="header-section-number">18.4.1.2</span> Different in the boundary-evolution method</h4>
 <p>The Hamilton–Jacobi boundary method introduces the following concepts that have no counterpart in ordinary density-based optimization:</p>
 <ol type="1">
 <li><p><strong>A signed-distance field instead of element densities.</strong> The design is an implicit function <span class="math inline">\(\phi\)</span> on the grid, with material <span class="math inline">\(\Omega=\{\phi&gt;0\}\)</span> and boundary <span class="math inline">\(\Gamma=\{\phi=0\}\)</span>. The field is maintained close to a signed distance <span class="math inline">\(|\nabla\phi|\approx1\)</span>. The initial field is built by <code>initial_signed_distance</code>, from the distance to the outer domain boundary and circular holes. This is different from assigning one design variable per element.</p></li>
@@ -1038,8 +1053,8 @@ Figure&nbsp;17.11: Shape derivative on a moving boundary (schematic): the local 
 <li><p><strong>Level-set driver results and output.</strong> The shared 2D boundary drivers return <code>LevelSetResult</code> (final level set, boundary, problem, solver, sensitivity analysis, boundary conditions, objective history, and per-iteration total area history). <code>area_fractions(result)</code> extracts the zero contour from the final field and returns sharp per-cell geometric fractions in level-set cell order; it is not the differentiable nodal map and not the finite-element density vector after applying the small void floor. The direct <code>TopOpt.OpenLSTO</code> translation has its own self-contained finite-element analysis and result types. Boundary-driver floors (<span class="math inline">\(10^{-3}\)</span> for compliance, <span class="math inline">\(10^{-6}\)</span> for stress), the stress active threshold <span class="math inline">\(\alpha&gt;0.1\)</span> (elements below it are excluded from the stress aggregate), and the 2D plane-stress (thin-plate) and unit-grid restrictions are part of the OpenLSTO-compatible formulation, not of density-based optimization in general.</p></li>
 </ol>
 </section>
-<section id="different-in-the-nodal-parameterized-method" class="level4" data-number="17.4.1.3">
-<h4 data-number="17.4.1.3" class="anchored" data-anchor-id="different-in-the-nodal-parameterized-method"><span class="header-section-number">17.4.1.3</span> Different in the nodal parameterized method</h4>
+<section id="different-in-the-nodal-parameterized-method" class="level4" data-number="18.4.1.3">
+<h4 data-number="18.4.1.3" class="anchored" data-anchor-id="different-in-the-nodal-parameterized-method"><span class="header-section-number">18.4.1.3</span> Different in the nodal parameterized method</h4>
 <p><code>SignedDistanceDensityMap</code> is not the boundary method on a different mesh, and it is not the ordinary density representation. Its level-set-specific parts are:</p>
 <ol type="1">
 <li><p><strong>Nodal signed-distance design variables.</strong> The design vector contains nodal values <span class="math inline">\(\phi_a\)</span>, one per grid node, with dimension <code>prod(nels .+ 1)</code> (the product of the node counts in each direction) on a rectilinear grid, not one variable per element. The field is interpolated by bilinear or trilinear shape functions (linear interpolation within each rectangular cell).</p></li>
@@ -1051,8 +1066,8 @@ Figure&nbsp;17.11: Shape derivative on a moving boundary (schematic): the local 
 <li><p><strong>Representation conversion versus evaluation.</strong> <code>DensityRepresentation(sdm)</code> builds an element-density representation on the same problem and mask for element-density algorithms (for example BESO/GESO, bi-directional or genetic evolutionary structural optimization); it discards the nodal signed-distance map. Evaluating the map itself on a nodal vector is <code>sdm(phi)</code>, which returns the diffuse (smooth-transition) <code>PseudoDensities</code> field. The two operations have different purposes.</p></li>
 </ol>
 </section>
-<section id="side-by-side-summary" class="level4" data-number="17.4.1.4">
-<h4 data-number="17.4.1.4" class="anchored" data-anchor-id="side-by-side-summary"><span class="header-section-number">17.4.1.4</span> Side-by-side summary</h4>
+<section id="side-by-side-summary" class="level4" data-number="18.4.1.4">
+<h4 data-number="18.4.1.4" class="anchored" data-anchor-id="side-by-side-summary"><span class="header-section-number">18.4.1.4</span> Side-by-side summary</h4>
 <div class="callout callout-style-default callout-note callout-titled">
 <div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
@@ -1159,8 +1174,8 @@ Figure&nbsp;17.11: Shape derivative on a moving boundary (schematic): the local 
 </section>
 </section>
 </section>
-<section id="notation" class="level2" data-number="17.5">
-<h2 data-number="17.5" class="anchored" data-anchor-id="notation"><span class="header-section-number">17.5</span> Notation</h2>
+<section id="notation" class="level2" data-number="18.5">
+<h2 data-number="18.5" class="anchored" data-anchor-id="notation"><span class="header-section-number">18.5</span> Notation</h2>
 <p>Symbols that other chapters use differently are listed on the book-wide <a href="./notation.html">Notation</a> page.</p>
 <table class="caption-top table">
 <thead>
@@ -1246,8 +1261,8 @@ Figure&nbsp;17.11: Shape derivative on a moving boundary (schematic): the local 
 </div>
 </div>
 </section>
-<section id="exercises" class="level2" data-number="17.6">
-<h2 data-number="17.6" class="anchored" data-anchor-id="exercises"><span class="header-section-number">17.6</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="18.6">
+<h2 data-number="18.6" class="anchored" data-anchor-id="exercises"><span class="header-section-number">18.6</span> Exercises</h2>
 <ol type="1">
 <li><strong>Gradient and level sets.</strong> Show that <span class="math inline">\(\nabla\phi\)</span> is perpendicular to every level set of <span class="math inline">\(\phi\)</span> by differentiating <span class="math inline">\(\phi(x(t))=c\)</span> along a curve in the level set.</li>
 <li><strong>Inward speed.</strong> Derive the transport equation for an inward normal speed <span class="math inline">\(v\)</span> directly, without passing through <span class="math inline">\(V_n\)</span>, and check its sign on the disk <span class="math inline">\(\phi=R-|x|\)</span> shrinking at unit speed.</li>
@@ -1377,8 +1392,8 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
   var BOOK = "Topology Optimization with TopOpt.jl";
   var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
   var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
-  var VERSION = "0.18.2";
-  var BOOK_ROOT = SITE + "/v0.18.2/book/";
+  var VERSION = "0.18.3";
+  var BOOK_ROOT = SITE + "/v0.18.3/book/";
 
   var fab = document.getElementById("cite-fab");
   var panel = document.getElementById("cite-panel");
@@ -1522,7 +1537,37 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
   });
 })();
 </script>
-<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="true" hidden="">Hide contents</button>
+<!-- Stable/released book only: a link to the same page of the dev book, where
+     problems can be reported and edits suggested with the review tools.
+     Shown only when the URL is .../stable/book/... or .../vX.Y.Z/book/...,
+     so dev, PR-preview and local builds are unaffected. -->
+<style>
+#dev-edit-link{position:fixed;right:1.2rem;bottom:4.4rem;z-index:1000;display:none;align-items:center;gap:7px;padding:11px 15px;border:1px solid #cbd5e1;border-radius:999px;background:#fff;color:#0f172a;font:600 14px/1 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-decoration:none;box-shadow:0 8px 22px rgba(15,23,42,.16);transition:transform 120ms ease,box-shadow 120ms ease}
+#dev-edit-link:hover{transform:translateY(-1px);box-shadow:0 12px 28px rgba(15,23,42,.22);color:#0f172a}
+#dev-edit-link:focus-visible{outline:3px solid #075e45;outline-offset:2px}
+@media print{#dev-edit-link{display:none!important}}
+</style>
+<script>
+(function () {
+  function install() {
+    var m = location.pathname.match(/^(.*\/)(stable|v\d[^\/]*)\/book\/(.*)$/);
+    if (!m || document.getElementById("dev-edit-link")) return;
+    var a = document.createElement("a");
+    a.id = "dev-edit-link";
+    a.href = m[1] + "dev/book/" + m[3] + location.hash;
+    a.textContent = "Suggest an edit or report a problem";
+    a.title = "Open this page in the development version of the book, which has the review tools";
+    a.style.display = "inline-flex";
+    window.addEventListener("hashchange", function () {
+      a.href = m[1] + "dev/book/" + m[3] + location.hash;
+    });
+    document.body.appendChild(a);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", install);
+  else install();
+})();
+</script>
+<button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="false" hidden="">Show chapter contents</button>
 <script>
 (function () {
   function initTocToggle() {
@@ -1540,31 +1585,40 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
     }
     btn.hidden = false;
 
+    // Hidden by default; the reader's last choice is remembered across pages.
+    var KEY = "topopt-book-toc";
+    function remember(open) {
+      try { localStorage.setItem(KEY, open ? "shown" : "hidden"); } catch (e) {}
+    }
+    // The initial state is set in toc-early.html, before the page is drawn.
+    var root = document.documentElement;
+
     var mq = window.matchMedia("(max-width: 1320px)");
     function isNarrow() {
       return mq.matches;
     }
     function isOpen() {
-      if (document.body.classList.contains("toc-hidden")) return false;
+      if (root.classList.contains("toc-hidden")) return false;
       if (isNarrow()) return document.body.classList.contains("toc-force-open");
       return true;
     }
     function update() {
       var open = isOpen();
-      btn.textContent = open ? "Hide contents" : "Show contents";
-      btn.title = open ? "Hide table of contents" : "Show table of contents";
+      btn.textContent = open ? "Hide chapter contents" : "Show chapter contents";
+      btn.title = open ? "Hide the contents of this chapter" : "Show the contents of this chapter";
       btn.setAttribute("aria-expanded", open ? "true" : "false");
     }
 
     btn.addEventListener("click", function () {
       if (isNarrow()) {
         document.body.classList.toggle("toc-force-open");
-        document.body.classList.remove("toc-hidden");
+        root.classList.remove("toc-hidden");
       } else {
-        document.body.classList.toggle("toc-hidden");
+        root.classList.toggle("toc-hidden");
         document.body.classList.remove("toc-force-open");
       }
       update();
+      if (!isNarrow()) remember(isOpen());
     });
 
     function onMediaChange() {
@@ -1593,7 +1647,13 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
 // pauses when it scrolls away, so readers see each animation from the start
 // instead of joining a loop that began on page load. If the reader pauses a
 // video, it stays paused until they press play again.
+// Readers who ask their system for reduced motion (prefers-reduced-motion:
+// reduce) get no autoplay: each video shows its poster (the final frame) and
+// plays only when they press play.
 (function () {
+  var reduceMotion = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
   function playerFor(video) {
     if (window.videojs && typeof window.videojs.getPlayer === "function" && video.id) {
       return window.videojs.getPlayer(video.id) || null;
@@ -1641,6 +1701,7 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
       video.addEventListener("play", function () { video.dataset.userPaused = ""; });
       videos.push(video);
     });
+    if (reduceMotion.matches) return;
     if (!("IntersectionObserver" in window)) {
       videos.forEach(play);
       return;
@@ -1649,7 +1710,7 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
       entries.forEach(function (e) {
         var v = e.target;
         if (e.isIntersecting && e.intersectionRatio >= 0.5) {
-          if (v.dataset.userPaused) return;
+          if (v.dataset.userPaused || reduceMotion.matches) return;
           if (!v.dataset.seen) { v.dataset.seen = "1"; try { v.currentTime = 0; } catch (err) {} }
           play(v);
         } else if (!v.paused) {
@@ -1681,7 +1742,7 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
 .topopt-widget .tw-col { flex: 1 1 260px; min-width: 240px; }
 .topopt-widget .tw-col.tw-wide { max-width: 560px; }
 .topopt-widget canvas { background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; width: 100%;
-  height: auto; image-rendering: pixelated; display: block; }
+  height: auto; display: block; }
 .topopt-widget label { display: block; font-weight: 600; margin: 6px 0 2px; }
 .topopt-widget input[type=range] { width: 100%; }
 .topopt-widget .tw-read { font-family: var(--bs-font-monospace, monospace); font-size: 0.84rem; color: #334155;
@@ -1691,6 +1752,30 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
 <script>
 (function () {
   "use strict";
+
+  // Crisp canvases. Each widget draws in its own logical units (e.g. 360 x 260)
+  // and CSS stretches the canvas to the column width, so on a wide column or a
+  // high-DPI screen the bitmap was upscaled and the text came out blurry. Give
+  // every widget canvas a bitmap that matches its displayed size times the
+  // device pixel ratio, and scale the context so the drawing code is unchanged.
+  var origGetContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, opts) {
+    var ctx = origGetContext.call(this, type, opts);
+    if (type !== "2d" || !ctx || !this.closest || !this.closest(".topopt-widget")) return ctx;
+    var c = this._crisp;
+    if (c && this.width === c.bw && this.height === c.bh) return ctx;  // already scaled; transform kept
+    var lw = this.width, lh = this.height;  // the size the widget just set
+    if (!lw || !lh) return ctx;
+    var shown = this.getBoundingClientRect().width || lw;
+    var k = Math.max(1, shown / lw) * (window.devicePixelRatio || 1);
+    this.width = Math.round(lw * k); this.height = Math.round(lh * k);
+    this._crisp = { lw: lw, lh: lh, bw: this.width, bh: this.height };
+    ctx.setTransform(this.width / lw, 0, 0, this.height / lh, 0, 0);
+    return ctx;
+  };
+  function logicalW(cv) { return cv._crisp ? cv._crisp.lw : cv.width; }
+  function logicalH(cv) { return cv._crisp ? cv._crisp.lh : cv.height; }
+
   var INK = "#0F172A", MUTED = "#475569", GRID = "#CBD5E1", BLUE = "#2563EB", ORANGE = "#EA580C", TEAL = "#0D9488";
 
   function el(tag, attrs, parent, text) {
@@ -1717,7 +1802,7 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
     cv.width = nelx * scale; cv.height = nely * scale;
     var ctx = cv.getContext("2d");
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(off, 0, 0, cv.width, cv.height);
+    ctx.drawImage(off, 0, 0, nelx * scale, nely * scale);
     return ctx;
   }
 
@@ -1826,7 +1911,7 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
       function dot(a, b) { return a[0] * b[0] + a[1] * b[1]; }
       function update() {
         var kap = Math.pow(10, +s.input.value);
-        s.label.textContent = "condition number κ = " + (kap < 10 ? kap.toFixed(1) : kap.toFixed(0));
+        s.label.textContent = "condition number \\(\\kappa\\) = " + (kap < 10 ? kap.toFixed(1) : kap.toFixed(0));
         // K = R diag(1, kap) R^T
         var K = [[c * c + kap * sn * sn, c * sn * (1 - kap)], [c * sn * (1 - kap), sn * sn + kap * c * c]];
         // worst-case start for steepest descent: eigen-coordinates (a1, a2) with a2 = a1 / kappa
@@ -1872,7 +1957,7 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
         ctx.font = "13px sans-serif"; ctx.fillText("u*", X([0, 0]) + 7, Y([0, 0]) - 7);
         var e10 = Math.sqrt(dot(sd[Math.min(10, sd.length - 1)], mv(K, sd[Math.min(10, sd.length - 1)])) / E0);
         read.innerHTML = "steepest descent, energy-norm error after 10 steps: " + (100 * e10).toFixed(1) + "% of the start" +
-          " (factor per step (κ−1)/(κ+1) = " + ((kap - 1) / (kap + 1)).toFixed(3) + ")" +
+          " (factor per step \\((\\kappa-1)/(\\kappa+1)\\) = " + ((kap - 1) / (kap + 1)).toFixed(3) + ")" +
           "<br>CG: exactly 0 after 2 steps (to round-off)";
       }
       s.input.addEventListener("input", update);
@@ -1880,25 +1965,25 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
     },
 
     "cg-bound": function (div) {
-      el("div", { class: "tw-title" }, div, "How many CG iterations does the √κ bound predict?");
+      el("div", { class: "tw-title" }, div, "How many CG iterations does the \\(\\sqrt{\\kappa}\\) bound predict?");
       var row = el("div", { class: "tw-row" }, div);
       var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
       var sk = slider(c1, "", 0, 10, 0.05, 6), se = slider(c1, "", 2, 14, 1, 8);
       var read = el("div", { class: "tw-read" }, c1);
       var cv = el("canvas", {}, c2);
       el("div", { class: "tw-note" }, div,
-        "k = ⌈ln(2/ε) / ln(1/γ)⌉ with γ = (√κ − 1)/(√κ + 1) is the smallest k for which the bound " +
-        "2γ^k drops below the target ε. It is a worst case: clustered spectra converge faster. Try κ = 10⁶ " +
-        "(an unpreconditioned SIMP matrix can be far worse) and then κ = 10² (after a good preconditioner).");
+        "\\(k = \\lceil \\ln(2/\\varepsilon) / \\ln(1/\\gamma)\\rceil\\) with \\(\\gamma = (\\sqrt{\\kappa} - 1)/(\\sqrt{\\kappa} + 1)\\) is the smallest \\(k\\) for which the bound " +
+        "\\(2\\gamma^k\\) drops below the target \\(\\varepsilon\\). It is a worst case: clustered spectra converge faster. Try \\(\\kappa = 10^6\\) " +
+        "(an unpreconditioned SIMP matrix can be far worse) and then \\(\\kappa = 10^2\\) (after a good preconditioner).");
       function kOf(kap, eps) { var g = (Math.sqrt(kap) - 1) / (Math.sqrt(kap) + 1); return kap <= 1 ? 1 : Math.ceil(Math.log(2 / eps) / Math.log(1 / g)); }
       function update() {
         var kap = Math.pow(10, +sk.input.value), eps = Math.pow(10, -(+se.input.value));
-        sk.label.textContent = "condition number κ = 10^" + (+sk.input.value).toFixed(2);
-        se.label.textContent = "target error reduction ε = 1e-" + se.input.value;
+        sk.label.textContent = "condition number \\(\\kappa = 10^{" + (+sk.input.value).toFixed(2) + "}\\)";
+        se.label.textContent = "target error reduction \\(\\varepsilon = 10^{-" + se.input.value + "}\\)";
         var k = kOf(kap, eps);
         read.innerHTML = "bound: k = " + k.toLocaleString() + " iterations" +
-          "<br>approximation ½√κ·ln(2/ε) = " + Math.round(0.5 * Math.sqrt(kap) * Math.log(2 / eps)).toLocaleString() +
-          "<br>κ 100× smaller → about 10× fewer iterations";
+          "<br>approximation \\(\\tfrac12\\sqrt{\\kappa}\\,\\ln(2/\\varepsilon)\\) = " + Math.round(0.5 * Math.sqrt(kap) * Math.log(2 / eps)).toLocaleString() +
+          "<br>\\(\\kappa\\) 100× smaller → about 10× fewer iterations";
         var W = 360, H = 260, L = 50, R = 12, T = 12, B = 38;
         cv.width = W; cv.height = H;
         var ctx = cv.getContext("2d");
@@ -1923,7 +2008,7 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
     },
     penalty: function (div, d) {
       var m = d.meta, cases = d.cases;
-      el("div", { class: "tw-title" }, div, "Penalty explorer: SIMP g(ρ) = ρ^p and the design it produces");
+      el("div", { class: "tw-title" }, div, "Penalty explorer: SIMP \\(g(\\rho) = \\rho^p\\) and the design it produces");
       var row = el("div", { class: "tw-row" }, div);
       var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col" }, row);
       var cvCurve = el("canvas", {}, c1), cvDesign = el("canvas", {}, c2);
@@ -1931,8 +2016,8 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
       var read = el("div", { class: "tw-read" }, c2);
       el("div", { class: "tw-note" }, div,
         "Each design is a converged run (" + m.nelx + "×" + m.nely + " " + m.problem + ", volume " + m.volfrac +
-        ", density filter r_min = " + m.rmin + "). Compliance c is measured with each run's own penalized " +
-        "stiffness, so a low c at p = 1 does not mean a better structure: gray material is simply not penalized.");
+        ", density filter \\(r_{\\min} = " + m.rmin + "\\)). Compliance \\(c\\) is measured with each run's own penalized " +
+        "stiffness, so a low \\(c\\) at \\(p = 1\\) does not mean a better structure: gray material is simply not penalized.");
       function update() {
         var k = +s.input.value, cs = cases[k], p = cs.p;
         s.label.textContent = "penalty exponent p = " + p;
@@ -1951,7 +2036,7 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
 
     "filter-radius": function (div, d) {
       var m = d.meta, cases = d.cases;
-      el("div", { class: "tw-title" }, div, "Filter-radius explorer: the same problem with different r_min");
+      el("div", { class: "tw-title" }, div, "Filter-radius explorer: the same problem with different \\(r_{\\min}\\)");
       var row = el("div", { class: "tw-row" }, div);
       var c1 = el("div", { class: "tw-col tw-wide" }, row);
       var cv = el("canvas", {}, c1);
@@ -1959,16 +2044,16 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
       var read = el("div", { class: "tw-read" }, c1);
       el("div", { class: "tw-note" }, div,
         "Converged runs on a " + m.nelx + "×" + m.nely + " " + m.problem + " (volume " + m.volfrac + ", p = " +
-        m.penal + ", density filter). The orange circle has radius r_min, drawn to scale. r_min = 1 means no " +
+        m.penal + ", density filter). The orange circle has radius \\(r_{\\min}\\), drawn to scale. \\(r_{\\min} = 1\\) means no " +
         "filtering at all: look for checkerboard patches. Larger radii give thicker members, more gray at the " +
         "boundaries and a higher compliance.");
       function update() {
         var cs = cases[+s.input.value], sc = 7;
-        s.label.textContent = "filter radius r_min = " + cs.rmin + " elements" + (cs.rmin <= 1 ? " (no filtering)" : "");
+        s.label.textContent = "filter radius \\(r_{\\min} = " + cs.rmin + "\\) elements" + (cs.rmin <= 1 ? " (no filtering)" : "");
         var ctx = drawDesign(cv, unpack(cs.rho), m.nelx, m.nely, sc);
         if (cs.rmin > 1) {
           ctx.strokeStyle = ORANGE; ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.arc(cv.width - (cs.rmin + 1.5) * sc, cv.height - (cs.rmin + 1.5) * sc, cs.rmin * sc, 0, 2 * Math.PI);
+          ctx.beginPath(); ctx.arc(logicalW(cv) - (cs.rmin + 1.5) * sc, logicalH(cv) - (cs.rmin + 1.5) * sc, cs.rmin * sc, 0, 2 * Math.PI);
           ctx.stroke();
         }
         read.innerHTML = "c = " + cs.c.toFixed(1) + " &nbsp; gray (0.1 &lt; ρ &lt; 0.9): " + pct(cs.gray) +
@@ -1989,19 +2074,19 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
       var cvDesign = el("canvas", {}, c2);
       var read = el("div", { class: "tw-read" }, c2);
       el("div", { class: "tw-note" }, div,
-        "The input is the filtered density of a converged SIMP run (" + m.nelx + "×" + m.nely + ", r_min = " + m.rmin +
+        "The input is the filtered density of a converged SIMP run (" + m.nelx + "×" + m.nely + ", \\(r_{\\min} = " + m.rmin + "\\)" +
         ", volume " + m.volfrac + "). The projection is applied after the fact, without re-optimizing, so you can see " +
-        "what it does by itself: larger β removes gray, and moving η away from 0.5 erodes or dilates the design " +
+        "what it does by itself: larger \\(\\beta\\) removes gray, and moving \\(\\eta\\) away from 0.5 erodes or dilates the design " +
         "and changes its volume. That volume drift is why projected designs are optimized with the volume " +
-        "constraint on the projected field, and why β is raised gradually.");
+        "constraint on the projected field, and why \\(\\beta\\) is raised gradually.");
       function P(x, b, e) {
         var a = Math.tanh(b * e);
         return (a + Math.tanh(b * (x - e))) / (a + Math.tanh(b * (1 - e)));
       }
       function update() {
         var b = Math.pow(2, +sb.input.value), e = +se.input.value;
-        sb.label.textContent = "sharpness β = " + (b < 10 ? b.toFixed(1) : b.toFixed(0));
-        se.label.textContent = "threshold η = " + e.toFixed(2);
+        sb.label.textContent = "sharpness \\(\\beta\\) = " + (b < 10 ? b.toFixed(1) : b.toFixed(0));
+        se.label.textContent = "threshold \\(\\eta\\) = " + e.toFixed(2);
         drawCurves(cvCurve, [
           { f: function (x) { return x; }, color: GRID, width: 2, dash: [5, 4] },
           { f: function (x) { return P(x, b, e); }, color: TEAL }
@@ -2036,7 +2121,7 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
       var read = el("div", { class: "tw-read" }, c2);
       el("div", { class: "tw-note" }, div,
         "Each point is a converged run of the NumPy reference code on the " + m.nelx + "×" + m.nely + " " + m.problem +
-        " (p = " + m.penal + ", density filter r_min = " + m.rmin + "), one run per volume bound. Hover over a point " +
+        " (\\(p = " + m.penal + "\\), density filter \\(r_{\\min} = " + m.rmin + "\\)), one run per volume bound. Hover over a point " +
         "or drag the slider. Halving the material from V = 0.6 to 0.3 roughly doubles the compliance, and below " +
         "V ≈ 0.25 the cost climbs steeply as members thin and merge.");
       var P;
@@ -2085,9 +2170,9 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
       el("div", { class: "tw-note" }, div,
         "Formulas as implemented in src/Utilities/penalties.jl. The same number p means very different things in " +
         "the three families: RAMP needs p = 6 and sinh p ≈ 4.13 to penalize a half-dense element as much as SIMP " +
-        "with p = 3. The right-hand plots show what matters for optimization: the slope P′ (RAMP and sinh keep a " +
-        "nonzero slope at ρ = 0, so void elements still receive a gradient) and the stiffness per unit material " +
-        "P(ρ)/ρ, which is what makes intermediate densities uneconomical.");
+        "with \\(p = 3\\). The right-hand plots show what matters for optimization: the slope \\(P^{\\prime}\\) (RAMP and sinh keep a " +
+        "nonzero slope at \\(\\rho = 0\\), so void elements still receive a gradient) and the stiffness per unit material " +
+        "\\(P(\\rho)/\\rho\\), which is what makes intermediate densities uneconomical.");
       function pOf() { var F = fams[sel.value]; return F.lo + (F.hi - F.lo) * (+s.input.value); }
       function update() {
         var F = fams[sel.value], p = pOf();
@@ -2118,7 +2203,7 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
     // 03-filters, item 164: raw design -> density filter -> projection, all live.
     "filter-projection": function (div) {
       var nx = 60, ny = 30, n = nx * ny;
-      el("div", { class: "tw-title" }, div, "Filter and projection explorer: x → ρ̃ = Fx → ρ̄ = Π(ρ̃)");
+      el("div", { class: "tw-title" }, div, "Filter and projection explorer: \\(x \\to \\tilde\\rho = Fx \\to \\bar\\rho = \\Pi(\\tilde\\rho)\\)");
       var row = el("div", { class: "tw-row" }, div);
       var c1 = el("div", { class: "tw-col" }, row), c2 = el("div", { class: "tw-col tw-wide" }, row);
       var sr = slider(c1, "", 0, 3, 1, 1), sb = slider(c1, "", 0, 6, 0.05, 3), se = slider(c1, "", 0.3, 0.7, 0.01, 0.5);
@@ -2128,9 +2213,9 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
       el("div", { class: "tw-note" }, div,
         "The raw field is a fixed noisy layout (three bars plus 25% random noise and isolated speckles), not an " +
         "optimized design, so you can see what each operator does on its own. The filter is the cone-weighted density " +
-        "filter, weights max(0, r_min − dist), on a " + nx + "×" + ny + " grid; the projection is the tanh projection " +
-        "with sharpness β and threshold η. Watch the speckles vanish as r_min grows, the gray band that the filter " +
-        "creates at every edge, and how β removes that band while η moves the edges and changes the volume.");
+        "filter, weights \\(\\max(0, r_{\\min} - d)\\), on a " + nx + "×" + ny + " grid; the projection is the tanh projection " +
+        "with sharpness \\(\\beta\\) and threshold \\(\\eta\\). Watch the speckles vanish as \\(r_{\\min}\\) grows, the gray band that the filter " +
+        "creates at every edge, and how \\(\\beta\\) removes that band while \\(\\eta\\) moves the edges and changes the volume.");
       // fixed raw design (seeded LCG)
       var seed = 12345; function rnd() { seed = (1103515245 * seed + 12345) % 2147483648; return seed / 2147483648; }
       var raw = new Array(n);
@@ -2161,9 +2246,9 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
       function stats(f) { var v = 0, g = 0; f.forEach(function (t) { v += t; if (t > 0.1 && t < 0.9) g++; }); return [v / n, g / n]; }
       function update() {
         var r = radii[+sr.input.value], b = Math.pow(2, +sb.input.value), e = +se.input.value;
-        sr.label.textContent = "filter radius r_min = " + r + " elements";
-        sb.label.textContent = "sharpness β = " + (b < 10 ? b.toFixed(1) : b.toFixed(0));
-        se.label.textContent = "threshold η = " + e.toFixed(2);
+        sr.label.textContent = "filter radius \\(r_{\\min} = " + r + "\\) elements";
+        sb.label.textContent = "sharpness \\(\\beta\\) = " + (b < 10 ? b.toFixed(1) : b.toFixed(0));
+        se.label.textContent = "threshold \\(\\eta\\) = " + e.toFixed(2);
         var f = filt(r), pr = f.map(function (t) { return proj(t, b, e); });
         drawDesign(cvs[0], raw, nx, ny, 5); drawDesign(cvs[1], f, nx, ny, 5); drawDesign(cvs[2], pr, nx, ny, 5);
         var s0 = stats(raw), s1 = stats(f), s2 = stats(pr);
@@ -2183,9 +2268,9 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
       var s = slider(c1, "", 0, 6, 0.01, 2);
       var read = el("div", { class: "tw-read" }, c1);
       el("div", { class: "tw-note" }, div,
-        "Worst-case iterations to reduce the error by ε = 10⁻⁶ on a quadratic with condition number κ. Gradient " +
-        "descent with the optimal fixed step contracts the error by (κ−1)/(κ+1) per step, so it needs about " +
-        "(κ/2)·ln(1/ε) steps. CG (and other Krylov methods) contract by (√κ−1)/(√κ+1), about (√κ/2)·ln(2/ε) " +
+        "Worst-case iterations to reduce the error by \\(\\varepsilon = 10^{-6}\\) on a quadratic with condition number \\(\\kappa\\). Gradient " +
+        "descent with the optimal fixed step contracts the error by \\((\\kappa-1)/(\\kappa+1)\\) per step, so it needs about " +
+        "\\((\\kappa/2)\\ln(1/\\varepsilon)\\) steps. CG (and other Krylov methods) contract by \\((\\sqrt{\\kappa}-1)/(\\sqrt{\\kappa}+1)\\), about \\((\\sqrt{\\kappa}/2)\\ln(2/\\varepsilon)\\) " +
         "steps. Newton's method solves a quadratic in one step whatever κ is. On a log–log plot the slopes are 1, " +
         "1/2 and 0: a 100× worse conditioning costs gradient descent 100× more iterations and CG only 10×.");
       var eps = 1e-6;
@@ -2193,7 +2278,7 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
       function cg(k) { var q = Math.sqrt(k); return k <= 1 ? 1 : Math.ceil(Math.log(2 / eps) / Math.log((q + 1) / (q - 1))); }
       function update() {
         var lk = +s.input.value, k = Math.pow(10, lk);
-        s.label.textContent = "condition number κ = " + (k < 100 ? k.toFixed(1) : Math.round(k).toLocaleString());
+        s.label.textContent = "condition number \\(\\kappa\\) = " + (k < 100 ? k.toFixed(1) : Math.round(k).toLocaleString());
         var P = plotXY(cv, { x: [1, 1e6], y: [1, 1e8], logx: true, logy: true, xt: [1, 100, 1e4, 1e6],
           yt: [1, 100, 1e4, 1e6, 1e8], xlabel: "condition number κ", ylabel: "iterations to ε = 1e−6", W: 520, H: 280 });
         var pts = function (f) { var a = []; for (var t = 0; t <= 6; t += 0.05) a.push([Math.pow(10, t), f(Math.pow(10, t))]); return a; };
@@ -2221,7 +2306,7 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
         "Nine nodes, four cells, unit spacing. Drag a node up to raise φ (solid, φ > 0, blue) or down to lower it " +
         "(void, orange). Cut points sit where linear interpolation along an edge crosses zero; each cell's segment " +
         "joins its cut points, and a boundary point's tributary length is half the length of each segment that " +
-        "touches it, L_j = ½ Σ ℓ_s. The shading and the number in each cell is the area fraction α_e of the polygon " +
+        "touches it, \\(L_j=\\tfrac12\\sum_s \\ell_s\\). The shading and the number in each cell is the area fraction \\(\\alpha_e\\) of the polygon " +
         "formed by the cell's solid corners and its cut points. Saddle cells (alternating signs) are resolved by the " +
         "sign of the corner sum: if it is non-negative the two solid corners are joined.");
       var phi = [-0.6, -0.2, 0.3, -0.3, 0.4, 0.7, 0.2, 0.8, 0.9];   // node (i,j) at index j*3+i, j from the bottom
@@ -2297,8 +2382,8 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
         }
         var A = 0; for (cj = 0; cj < 2; cj++) for (ci = 0; ci < 2; ci++) A += cellGeom(ci, cj).area;
         read.innerHTML = "boundary points: " + pts.length + " &nbsp; segments: " + allSegs.length +
-          "<br>Σ L_j = " + pts.reduce(function (a, q) { return a + q.L; }, 0).toFixed(3) + " = total length " + tot.toFixed(3) +
-          "<br>solid area Σ α_e = " + A.toFixed(3) + " of 4";
+          "<br>Σ L<sub>j</sub> = " + pts.reduce(function (a, q) { return a + q.L; }, 0).toFixed(3) + " = total length " + tot.toFixed(3) +
+          "<br>solid area Σ α<sub>e</sub> = " + A.toFixed(3) + " of 4";
       }
       function nodeAt(ev) { var r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, y = (ev.clientY - r.top) * H / r.height;
         for (var j = 0; j < 3; j++) for (var i = 0; i < 3; i++) if (Math.hypot(x - px(i), y - py(j)) < 18) return j * 3 + i; return -1; }
@@ -2321,11 +2406,11 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
       var cvW = el("canvas", {}, c2);
       var read = el("div", { class: "tw-read" }, c2);
       el("div", { class: "tw-note" }, div,
-        "Six samples φ_{i−2} … φ_{i+3} give the five differences v_1 … v_5 of the book's formulas (v_1 = φ_{i+3} − φ_{i+2}, " +
-        "…, v_5 = φ_{i−1} − φ_{i−2}). Each of the three candidate stencils uses three consecutive differences; S_k measures how " +
+        "Six samples \\(\\varphi_{i-2},\\dots,\\varphi_{i+3}\\) give the five differences \\(v_1,\\dots,v_5\\) of the book's formulas (\\(v_1=\\varphi_{i+3}-\\varphi_{i+2}\\), " +
+        "…, \\(v_5=\\varphi_{i-1}-\\varphi_{i-2}\\)). Each of the three candidate stencils uses three consecutive differences; \\(S_k\\) measures how " +
         "much its data bends. Drag the samples. On smooth data the weights sit near the linear weights 0.1, 0.6, 0.3 " +
         "(fifth-order accuracy); put a kink inside a stencil and its weight collapses toward 0, so the derivative is " +
-        "taken from the smooth side. ε = 10⁻⁶ as in the text.");
+        "taken from the smooth side. \\(\\varepsilon=10^{-6}\\) as in the text.");
       var phi = [0, 0.15, 0.4, 0.75, 1.2, 1.75], drag = -1;   // samples at x = i-2 ... i+3
       var W = 460, H = 280, L = 40, R = 16, T = 16, B = 34;
       cv.width = W; cv.height = H;
@@ -2360,12 +2445,12 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
         ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath();
         phi.forEach(function (v, k) { if (k === 0) ctx.moveTo(X(k), Y(v)); else ctx.lineTo(X(k), Y(v)); }); ctx.stroke();
         phi.forEach(function (v, k) { ctx.fillStyle = k === 2 ? ORANGE : BLUE; ctx.beginPath(); ctx.arc(X(k), Y(v), 7, 0, 2 * Math.PI); ctx.fill(); });
-        var Pw = plotXY(cvW, { x: [0.5, 3.5], y: [0, 1], xt: [1, 2, 3], yt: [0, 0.5, 1], xlabel: "stencil k", ylabel: "weight w_k", H: 180 });
+        var Pw = plotXY(cvW, { x: [0.5, 3.5], y: [0, 1], xt: [1, 2, 3], yt: [0, 0.5, 1], xlabel: "stencil k", ylabel: "weight wₖ", H: 180 });
         [0.1, 0.6, 0.3].forEach(function (d, k) { Pw.bar(k + 1, r.w[k], 0.5, cols[k]); Pw.tick(k + 1, d, 0.6, MUTED); });
         function f(x) { return Math.abs(x) < 1e-3 || Math.abs(x) >= 1e4 ? x.toExponential(1) : x.toFixed(3); }
         read.innerHTML = "S = (" + r.S.map(f).join(", ") + ")<br>w = (" + r.w.map(function (x) { return x.toFixed(3); }).join(", ") +
-          ") &nbsp; linear: (0.1, 0.6, 0.3)<br>candidates q_k = (" + r.q.map(function (x) { return x.toFixed(3); }).join(", ") +
-          ")<br>reconstructed D = Σ w_k q_k = " + r.D.toFixed(4);
+          ") &nbsp; linear: (0.1, 0.6, 0.3)<br>candidates q<sub>k</sub> = (" + r.q.map(function (x) { return x.toFixed(3); }).join(", ") +
+          ")<br>reconstructed D = Σ w<sub>k</sub> q<sub>k</sub> = " + r.D.toFixed(4);
       }
       function at(ev) { var b = cv.getBoundingClientRect(), x = (ev.clientX - b.left) * W / b.width, y = (ev.clientY - b.top) * H / b.height;
         for (var k = 0; k < 6; k++) if (Math.abs(x - X(k)) < 16 && Math.abs(y - Y(phi[k])) < 20) return k; return -1; }
@@ -2379,17 +2464,17 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
 
     // 12c, item 346: the whole nodal map in 1D, draggable nodal values and bandwidth slider.
     "nodal-map-1d": function (div) {
-      el("div", { class: "tw-title" }, div, "The nodal map in 1D: φ (nodes) → φ_h → H_b(φ_h) → α_e");
+      el("div", { class: "tw-title" }, div, "The nodal map in 1D: \\(\\varphi\\) (nodes) \\(\\to \\varphi_h \\to H_b(\\varphi_h) \\to \\alpha_e\\)");
       var row = el("div", { class: "tw-row" }, div);
       var c1 = el("div", { class: "tw-col tw-wide" }, row);
       var cv = el("canvas", {}, c1);
       var s = slider(c1, "", -2, 1, 0.01, Math.log2(0.5));
       var read = el("div", { class: "tw-read" }, c1);
       el("div", { class: "tw-note" }, div,
-        "Nine nodes at unit spacing h = 1. Drag the nodal values (top). Middle: H_b(φ_h) = ½(1 + tanh(φ_h/b)) with its two " +
-        "Gauss samples per cell (dots) and their mean α_e (bars). Bottom: the nodal sensitivity ∂(Σ_e α_e)/∂φ_a = " +
-        "Σ_e Σ_q w_q H_b′(φ_h(x_q)) N_a(x_q). Only nodes next to a zero crossing get a noticeable derivative; " +
-        "shrinking b sharpens the boundary and makes the derivative vanish even faster away from it.");
+        "Nine nodes at unit spacing \\(h=1\\). Drag the nodal values (top). Middle: \\(H_b(\\varphi_h)=\\tfrac12\\bigl(1+\\tanh(\\varphi_h/b)\\bigr)\\) with its two " +
+        "Gauss samples per cell (dots) and their mean \\(\\alpha_e\\) (bars). Bottom: the nodal sensitivity \\(\\partial\\bigl(\\sum_e\\alpha_e\\bigr)/\\partial\\varphi_a=" +
+        "\\sum_e\\sum_q w_q\\,H_b'\\bigl(\\varphi_h(x_q)\\bigr)\\,N_a(x_q)\\). Only nodes next to a zero crossing get a noticeable derivative; " +
+        "shrinking \\(b\\) sharpens the boundary and makes the derivative vanish even faster away from it.");
       var phi = [-1.6, -0.9, -0.3, 0.4, 1.1, 0.9, 0.2, -0.5, -1.3], nn = phi.length, ne = nn - 1, drag = -1;
       var W = 600, H = 460, L = 48, R = 14;
       cv.width = W; cv.height = H;
@@ -2405,8 +2490,8 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
         s.label.textContent = "bandwidth b = " + b.toFixed(2) + " h";
         ctx.clearRect(0, 0, W, H);
         ctx.font = "12px sans-serif"; ctx.fillStyle = MUTED; ctx.textAlign = "left";
-        ctx.fillText("nodal φ and φ_h", 4, top[0] + 2); ctx.fillText("H_b(φ_h), Gauss samples, α_e", 4, mid[0] - 4);
-        ctx.fillText("∂(Σα)/∂φ_a", 4, bot[0] - 6);
+        ctx.fillText("nodal φ and φₕ", 4, top[0] + 2); ctx.fillText("smoothed Heaviside of φₕ, Gauss samples, αₑ", 4, mid[0] - 4);
+        ctx.fillText("∂(Σα)/∂φₐ", 4, bot[0] - 6);
         ctx.strokeStyle = GRID; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(L, Yt(0)); ctx.lineTo(W - R, Yt(0)); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(L, Ym(0)); ctx.lineTo(W - R, Ym(0)); ctx.moveTo(L, Ym(1)); ctx.lineTo(W - R, Ym(1)); ctx.stroke();
@@ -2434,7 +2519,7 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
           ctx.fillStyle = TEAL; ctx.fillRect(X(k) - 8, bot[1] - hgt, 16, hgt); });
         phi.forEach(function (v, k) { ctx.fillStyle = v > 0 ? BLUE : ORANGE; ctx.beginPath(); ctx.arc(X(k), Yt(v), 7, 0, 2 * Math.PI); ctx.fill(); });
         var big = sens.filter(function (v) { return v > 0.01 * smax; }).length;
-        read.innerHTML = "Σ α_e = " + A.toFixed(3) + " (solid length) &nbsp; largest nodal derivative " + smax.toFixed(3) +
+        read.innerHTML = "Σ α<sub>e</sub> = " + A.toFixed(3) + " (solid length) &nbsp; largest nodal derivative " + smax.toFixed(3) +
           "<br>nodes with derivative above 1% of the largest: " + big + " of " + nn;
       }
       function at(ev) { var r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, y = (ev.clientY - r.top) * H / r.height;
@@ -2453,15 +2538,24 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
       el("div", { class: "tw-title" }, div, "Stress aggregation: how p, γ and N change the estimate of the maximum");
       var row = el("div", { class: "tw-row" }, div);
       var c1 = el("div", { class: "tw-col tw-wide" }, row), c2 = el("div", { class: "tw-col" }, row);
-      var cv = el("canvas", {}, c1), cvG = el("canvas", {}, c1);
+      var cv = el("canvas", {}, c1);
+      var leg = el("div", { class: "tw-legend" }, c1);
+      [["p-norm", BLUE, ""], ["p-mean", BLUE, "6 4"], ["KS", ORANGE, ""], ["KS lower", ORANGE, "6 4"], ["true max", INK, "2 3"]].forEach(function (q) {
+        var it = el("span", { style: "display:inline-flex;align-items:center;gap:6px;margin-right:16px;white-space:nowrap" }, leg);
+        it.innerHTML = '<svg width="30" height="10" aria-hidden="true"><line x1="1" y1="5" x2="29" y2="5" stroke="' + q[1] +
+          '" stroke-width="2.5"' + (q[2] ? ' stroke-dasharray="' + q[2] + '"' : "") + '/></svg>';
+        el("span", {}, it, q[0]);
+      });
+      leg.style.cssText = "font-size:0.9em;color:#334155;margin:4px 0 14px 8px;line-height:1.9";
+      var cvG = el("canvas", {}, c1);
       var sp = slider(c2, "", 1, 64, 1, 8), sg = slider(c2, "", 1, 100, 1, 10), sN = slider(c2, "", 0, 4, 1, 0);
       var read = el("div", { class: "tw-read" }, c2);
       el("div", { class: "tw-note" }, div,
-        "Twelve fixed normalized element stresses s_e (max 1.0); the N slider repeats the whole set 1, 2, 4, 8 or 16 " +
-        "times, which leaves the true maximum unchanged. The p-norm ‖s‖_p overestimates the max by up to N^{1/p}, " +
-        "the p-mean ‖s‖_p/N^{1/p} underestimates it, KS overestimates by at most (log N)/γ, and the lower-bound KS " +
-        "(KS − (log N)/γ) underestimates it. The bottom plot is the gradient weight each element receives: s^{p−1}-" +
-        "weighted for the p-norm, a softmax for KS. Large p or γ concentrates the gradient on the worst element.");
+        "Twelve fixed normalized element stresses \\(s_e\\) (maximum 1.0); the \\(N\\) slider repeats the whole set 1, 2, 4, 8 or 16 " +
+        "times, which leaves the true maximum unchanged. The p-norm \\(\\|s\\|_p\\) overestimates the maximum by up to a factor \\(N^{1/p}\\), " +
+        "the p-mean \\(\\|s\\|_p/N^{1/p}\\) underestimates it, KS overestimates it by at most \\((\\log N)/\\gamma\\), and the lower-bound KS " +
+        "\\(\\mathrm{KS}-(\\log N)/\\gamma\\) underestimates it. The bottom plot is the gradient weight each element receives: proportional to \\(s_e^{\\,p-1}\\) " +
+        "for the p-norm, a softmax for KS. Large \\(p\\) or \\(\\gamma\\) concentrates the gradient on the worst element.");
       var base = [1.0, 0.93, 0.88, 0.8, 0.71, 0.66, 0.55, 0.47, 0.4, 0.31, 0.22, 0.1];
       function update() {
         var p = +sp.input.value, gm = +sg.input.value, rep = Math.pow(2, +sN.input.value), s = [];
@@ -2471,20 +2565,19 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
         sN.label.textContent = "number of elements N = " + N;
         var sumP = s.reduce(function (a, v) { return a + Math.pow(v, p); }, 0), pn = Math.pow(sumP, 1 / p), pm = pn / Math.pow(N, 1 / p);
         var sumE = s.reduce(function (a, v) { return a + Math.exp(gm * (v - mx)); }, 0), ks = mx + Math.log(sumE) / gm, ksl = ks - Math.log(N) / gm;
-        var ymax = Math.max(1.2, pn * 1.08, ks * 1.08);
+        var ymax = Math.max(1.3, pn * 1.12, ks * 1.12);
         var P = plotXY(cv, { x: [0, base.length], y: [0, ymax], xt: [], yt: niceTicks(ymax), xlabel: "elements (one copy of the set)", ylabel: "stress", W: 460, H: 230 });
         base.forEach(function (v, k) { P.bar(k + 0.5, v, 0.7, GRID); });
         [[pn, BLUE, "p-norm"], [pm, BLUE, "p-mean"], [ks, ORANGE, "KS"], [ksl, ORANGE, "KS lower"], [mx, INK, "max"]].forEach(function (q, k) {
-          P.hline(q[0], q[1], k === 1 || k === 3 ? [6, 4] : (k === 4 ? [2, 3] : []));
-          P.label([12, 12, 9.4, 9.4, 6.8][k] - 0.1, q[0] + (k % 2 === 0 ? 0.03 : -0.07) * ymax, q[2], q[1], "right");
+          P.hline(q[0], q[1], k === 1 || k === 3 ? [6, 4] : (k === 4 ? [2, 3] : []));   // named in the legend below the plot
         });
         var wp = base.map(function (v) { return Math.pow(v, p - 1); }), we = base.map(function (v) { return Math.exp(gm * (v - mx)); });
         var sp1 = wp.reduce(function (a, v) { return a + v; }, 0), se1 = we.reduce(function (a, v) { return a + v; }, 0);
         var G = plotXY(cvG, { x: [0, base.length], y: [0, 1], xt: [], yt: [0, 0.5, 1], xlabel: "gradient weight per element (normalized within one copy)", ylabel: "weight", W: 460, H: 170 });
         base.forEach(function (v, k) { G.bar(k + 0.32, wp[k] / sp1, 0.32, BLUE); G.bar(k + 0.68, we[k] / se1, 0.32, ORANGE); });
-        read.innerHTML = "true max: 1.000<br>p-norm: " + pn.toFixed(3) + " (bound N^{1/p} = " + Math.pow(N, 1 / p).toFixed(3) + ")" +
-          "<br>p-mean: " + pm.toFixed(3) + "<br>KS: " + ks.toFixed(3) + " (bound 1 + log N/γ = " + (1 + Math.log(N) / gm).toFixed(3) + ")" +
-          "<br>KS lower: " + ksl.toFixed(3) + "<br>blue bars: p-norm weights; orange: KS softmax";
+        read.innerHTML = "true max: 1.000<br>p-norm: " + pn.toFixed(3) + " (bound N<sup>1/p</sup> = " + Math.pow(N, 1 / p).toFixed(3) + ")" +
+          "<br>p-mean: " + pm.toFixed(3) + "<br>KS: " + ks.toFixed(3) + " (bound 1 + (log N)/γ = " + (1 + Math.log(N) / gm).toFixed(3) + ")" +
+          "<br>KS lower: " + ksl.toFixed(3) + "<br>bottom plot: blue = p-norm weights, orange = KS softmax";
       }
       [sp, sg, sN].forEach(function (q) { q.input.addEventListener("input", update); });
       update();
@@ -2499,7 +2592,7 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
       el("div", { class: "tw-note" }, c2, "fraction simplex (m₁, m₂, m₃)"); var cvT = el("canvas", {}, c2);
       var read = el("div", { class: "tw-read" }, c2);
       el("div", { class: "tw-note" }, div,
-        "The map of the text with n_m = 3: z₁ = logistic(y₁ − log 2), z₂ = logistic(y₂), m₁ = z₁, m₂ = (1 − z₁) z₂, " +
+        "The map of the text with \\(n_m=3\\): z₁ = logistic(y₁ − log 2), z₂ = logistic(y₂), m₁ = z₁, m₂ = (1 − z₁) z₂, " +
         "m₃ = (1 − z₁)(1 − z₂). The grid lines of y-space (left) are drawn with their images (right). y = 0 maps to the " +
         "centroid (⅓, ⅓, ⅓). Large |y| saturates the logistic functions and pushes the image to an edge or a vertex, " +
         "where the map becomes flat: there the gradient with respect to y is tiny. The map is not symmetric in the " +
@@ -2558,7 +2651,41 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
       .catch(function () { /* keep the fallback text, e.g. when opened from file:// */ });
   }
 
-  function start() { Array.prototype.forEach.call(document.querySelectorAll(".topopt-widget"), init); }
+  // Widget text (titles, notes, slider labels, readouts) may contain \( ... \)
+  // math. Typeset it with the page's MathJax whenever a widget changes it.
+  function whenMathJax(fn, tries) {
+    var mj = window.MathJax;
+    if (mj && mj.startup && mj.startup.promise && mj.typesetPromise) { mj.startup.promise.then(function () { fn(mj); }); return; }
+    if ((tries || 0) < 50) setTimeout(function () { whenMathJax(fn, (tries || 0) + 1); }, 200);
+  }
+  var pendingMath = [], mathQueued = false;
+  function queueMath(node) {
+    if (pendingMath.indexOf(node) < 0) pendingMath.push(node);
+    if (mathQueued) return;
+    mathQueued = true;
+    whenMathJax(function (mj) {
+      requestAnimationFrame(function () {
+        var nodes = pendingMath.filter(function (n) { return n.isConnected && n.textContent.indexOf("\\(") >= 0; });
+        pendingMath = []; mathQueued = false;
+        if (!nodes.length) return;
+        if (mj.typesetClear) mj.typesetClear(nodes);
+        mj.typesetPromise(nodes).catch(function () {});
+      });
+    });
+  }
+  function watchMath(root) {
+    queueMath(root);
+    new MutationObserver(function (records) {
+      records.forEach(function (r) {
+        var n = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+        if (n && !(n.closest && n.closest("mjx-container")) && n.textContent.indexOf("\\(") >= 0) queueMath(n);
+      });
+    }).observe(root, { childList: true, characterData: true, subtree: true });
+  }
+
+  function start() {
+    Array.prototype.forEach.call(document.querySelectorAll(".topopt-widget"), function (div) { init(div); watchMath(div); });
+  }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
 </script>
@@ -3138,17 +3265,30 @@ Wang, Michael Yu, Xiaoming Wang, and Dongming Guo. 2003. <span>“A Level Set Me
 <nav class="page-navigation">
   <div class="nav-page nav-page-previous">
       <a href="./06-tobs.html" class="pagination-link" aria-label="Binary Optimization with TOBS">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span>
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Binary Optimization with TOBS</span></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="./12b-boundary-evolution.html" class="pagination-link" aria-label="Level-Set Method: Boundary Evolution">
-        <span class="nav-page-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Level-Set Method: Boundary Evolution</span></span> <i class="bi bi-arrow-right-short"></i>
+      <a href="./12b-boundary-evolution.html" class="pagination-link" aria-label="Boundary Evolution">
+        <span class="nav-page-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Boundary Evolution</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
 </div> <!-- /content -->
-<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/12-levelset.qmd" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></div></div></footer><script>videojs(video_shortcode_videojs_video1);</script>
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
+<p>© 2026 Mohamed Tarek. Text, figures and animations: <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Code: <a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/LICENSE.md">MIT</a>.</p>
+<div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li><li><a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/docs/book/12-levelset.qmd" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
+</footer>
+<script>videojs(video_shortcode_videojs_video1);</script>
 <script>videojs(video_shortcode_videojs_video2);</script>
 <script>videojs(video_shortcode_videojs_video3);</script>
 

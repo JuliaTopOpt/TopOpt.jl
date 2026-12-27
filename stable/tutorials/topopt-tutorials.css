@@ -216,40 +216,54 @@ body:not(:has(.tutorial-grid)) .margin-sidebar {
   max-width: 24rem !important;
 }
 
-/* ── Tutorial cards — clean 2-column list ── */
-.tutorial-grid {
-  display: grid !important;
-  grid-template-columns: repeat(3, 1fr) !important;
-  gap: 1.25rem !important;
-  margin-bottom: 1.5rem !important;
-}
-.tutorial-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  background: var(--white) !important;
-  border: 1px solid var(--gray-200) !important;
-  border-left: 3px solid var(--purple-500) !important;
-  border-radius: 0 var(--radius) var(--radius) 0 !important;
-  padding: 1.25rem 1.5rem !important;
-  margin: 0 !important;
-  transition: box-shadow 0.2s ease, border-left-color 0.2s ease !important;
-  box-shadow: var(--shadow-sm) !important;
+/* Links inside the blue banner: white and underlined, readable on the gradient. */
+.hero-section a:link,
+.hero-section a:visited,
+.hero-section a:hover,
+.hero-section a:focus {
+  color: var(--white) !important;
+  text-decoration: underline !important;
+  text-underline-offset: 2px;
+  font-weight: 600;
 }
 
+/* ── Tutorial cards ──
+   One column rule for every section, so the grids of all sections line up.
+   Tracks are minmax(0-ish, 1fr): long badges or code names wrap inside the
+   card instead of widening the column (the cause of the old uneven and
+   overflowing rows). */
+.tutorial-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)) !important;
+  gap: 1rem !important;
+  grid-auto-rows: auto !important;
+  align-items: stretch !important;
+  align-content: start !important;
+  height: auto !important;
+  margin-bottom: 1.75rem !important;
+}
 .tutorial-card {
   position: relative;
   display: flex;
   flex-direction: column;
+  min-width: 0;
   background: var(--white) !important;
   border: 1px solid var(--gray-200) !important;
   border-left: 3px solid var(--purple-500) !important;
   border-radius: 0 var(--radius) var(--radius) 0 !important;
-  padding: 1.25rem 1.5rem !important;
+  padding: 1rem 1.25rem 1.1rem !important;
   margin: 0 !important;
   transition: box-shadow 0.2s ease, border-left-color 0.2s ease !important;
   box-shadow: var(--shadow-sm) !important;
-  height: 100% !important;
+}
+.tutorial-card > * {
+  min-width: 0;
+}
+/* the badge line */
+.tutorial-card > p:nth-child(2) {
+  margin: 0 0 0.6rem !important;
+  line-height: 1.2 !important;
+  text-align: left !important;
 }
 .tutorial-card:hover {
   border-left-color: var(--purple-700) !important;
@@ -292,17 +306,30 @@ body:not(:has(.tutorial-grid)) .margin-sidebar {
 .tutorial-card code {
   position: relative;
   z-index: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
-/* Responsive: 2 columns on medium, single column on narrow screens */
-@media (max-width: 1200px) {
-  .tutorial-grid {
-    grid-template-columns: repeat(2, 1fr) !important;
-  }
-}
+/* Narrow screens: the grid already drops to one column by itself. */
 @media (max-width: 768px) {
-  .tutorial-grid {
-    grid-template-columns: 1fr !important;
+  /* Wide tables (the core-path table) scroll sideways instead of breaking
+     words in the middle. */
+  .content table {
+    display: block !important;
+    overflow-x: auto !important;
+  }
+  .content table td,
+  .content table th {
+    min-width: 6.5rem;
+  }
+  .content table td:first-child,
+  .content table th:first-child {
+    min-width: 2.5rem;
+  }
+  /* one line per row; the table scrolls sideways */
+  .content table td,
+  .content table th {
+    white-space: nowrap;
   }
   /* Landing page: stack TOC below content */
   body:has(.tutorial-grid) .quarto-container.page-layout-article {
@@ -345,10 +372,6 @@ body:not(:has(.tutorial-grid)) .margin-sidebar {
   }
   .navbar .nav-link {
     font-size: 0.95rem !important;
-  }
-  /* Equal-height cards on mobile */
-  .tutorial-grid {
-    grid-auto-rows: auto !important;
   }
 }
 
@@ -507,6 +530,9 @@ nav[role="doc-toc"] a.active:hover {
   padding: 0.05rem 0.45rem;
   margin: 0 0.25rem 0.25rem 0;
   border-radius: 0.6rem;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
   background: #e8eef6;
   color: #1f3a5f;
   font-style: normal;
