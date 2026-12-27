@@ -463,32 +463,36 @@ class KKTInertia(Scene):
         lab = VGroup(M(r"$W + \Sigma$", 15, INK, BOLD).move_to([x0 + nx * h / 2, y0 + 0.22, 0]), M("Jᵀ", 15, INK, BOLD).move_to([x0 + (nx + m / 2) * h, y0 + 0.22, 0]),
                      M("J", 15, INK, BOLD).move_to([x0 - 0.25, y0 - (nx + m / 2) * h, 0]), M("0", 15, MUTED).move_to([x0 + (nx + m / 2) * h, y0 - (nx + m / 2) * h, 0]))
         self.add(cells, frame, lines, lab)
-        self.add(M("ρ (8), u (8), slack (1) | constraints (9)", 13, MUTED).move_to([x0 + size / 2, y0 - size - 0.25, 0]))
-        self.add(legend_block([legend_row("positive entry", ORANGE), legend_row("negative entry", BLUE)], (0, 0)).arrange(RIGHT, buff=0.4).move_to([x0 + size / 2, y0 - size - 0.65, 0]))
+        self.add(M("columns: ρ (8), u (8), slack (1) | constraints (9)", 16, MUTED).move_to([x0 + size / 2, y0 - size - 0.25, 0]))
+        self.add(VGroup(legend_row("positive", ORANGE, font_size=16), legend_row("negative", BLUE, font_size=16),
+                        M("darker = larger", 16, MUTED)).arrange(RIGHT, buff=0.3).move_to([x0 + size / 2, y0 - size - 0.62, 0]))
         # right: sorted eigenvalues before / after
-        c2p, ax = make_plot_axes((-1.3, -2.45), 5.0, 4.0, (0, N + 1), (-2.2, 5.3), [1, 9, 17, 26], [_symlog(-1), _symlog(-0.01), 0, _symlog(0.01), _symlog(1), _symlog(100)],
-                                 ytick_labels=["−1", "−0.01", "0", "0.01", "1", "100"], x_label="eigenvalue index (sorted)", y_label="eigenvalue",
-                                 tick_font=12, label_font=15)
+        c2p, ax = make_plot_axes((-1.25, -2.45), 4.75, 4.0, (0, N + 1), (-2.2, 5.3), [1, 9, 17, 26], [_symlog(-1), 0, _symlog(1), _symlog(100)],
+                                 ytick_labels=["−1", "0", "1", "100"], x_label="eigenvalue index (sorted)", y_label="eigenvalue",
+                                 tick_font=14, label_font=16)
         self.add(ax, DashedLine(c2p(0, 0), c2p(N + 1, 0), color=AXIS, stroke_width=1.5))
-        self.add(M("sorted eigenvalues (symmetric log scale)", 15, INK, BOLD).move_to(c2p(13.5, 6.0)))
+        self.add(M("sorted eigenvalues (symmetric log scale)", 16, INK, BOLD).move_to(c2p(13.5, 6.1)))
         e0 = np.sort(hist[0][4]); e1 = np.sort(hist[-1][4])
         for k, (e, col) in enumerate(((e0, ROSE), (e1, GREEN))):
             for i, v in enumerate(e):
                 self.add(Dot(c2p(i + 1 + (k - 0.5) * 0.3, _symlog(v)), radius=0.045, color=col))
         self.add(DashedLine(c2p(m + 0.5, -2.2), c2p(m + 0.5, 5.3), color=MUTED, stroke_width=1.2),
-                 M("required: 9 negative | 17 positive", 13, MUTED).move_to(c2p(17.6, 5.05)))
-        self.add(legend_block([legend_row(f"δ_w = 0: {hist[0][1]} positive, {hist[0][2]} negative", ROSE, font_size=14),
-                               legend_row(f"δ_w = {hist[-1][0]:.2f}: {hist[-1][1]} positive, {hist[-1][2]} negative", GREEN, font_size=14)], (0, 0)).arrange(RIGHT, buff=0.5).move_to([1.3, -3.7, 0]))
+                 M("required: 9 negative | 17 positive", 16, MUTED).move_to(c2p(13.0, 5.25)))
+        self.add(legend_block([legend_row(f"δ_w = 0: {hist[0][1]} positive, {hist[0][2]} negative", ROSE, font_size=16),
+                               legend_row(f"δ_w = {hist[-1][0]:.2f}: {hist[-1][1]} positive, {hist[-1][2]} negative", GREEN, font_size=16)], (0, 0)).arrange(RIGHT, buff=0.5).move_to([1.4, -3.7, 0]))
         # far right: trial sequence
-        rows = [M("δ_w trial   inertia (+, −, 0)", 14, INK, BOLD)]  # noqa
+        tab = VGroup()
+        hdr = (M("trial δ_w", 16, INK, BOLD), M("inertia (+, −, 0)", 16, INK, BOLD))
+        tab.add(*hdr)
         for dl, p, q, z, _ in hist:
             ok = (p, q, z) == (nx, m, 0)
-            rows.append(M(f"{dl:<10.4g}   ({p}, {q}, {z})" + ("  ✓" if ok else ""), 14, GREEN if ok else INK))
-        tab = VGroup(*rows).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([5.3, 0.6, 0])
-        note = VGroup(M("Multiplier estimate y = +u", 13, MUTED), M("(wrong sign, as at a point far", 13, MUTED),
-                      M("from stationarity) makes W", 13, MUTED), M("indefinite on the null space of J.", 13, MUTED),
-                      M(f"{len(hist)} factorizations until the", 13, MUTED), M("inertia is (17, 9, 0).", 13, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.05).next_to(tab, DOWN, buff=0.25, aligned_edge=LEFT)
-        VGroup(tab, note).move_to([5.3, 0.4, 0])
+            col = GREEN if ok else INK
+            tab.add(M(f"{dl:.4g}", 16, col), M(f"({p}, {q}, {z})" + (" ✓" if ok else ""), 16, col))
+        tab.arrange_in_grid(cols=2, buff=(0.35, 0.1), col_alignments="ll")
+        note = VGroup(M("y = +u (wrong sign, as far from", 16, MUTED), M("stationarity) makes W indefinite", 16, MUTED),
+                      M(f"on the null space of J: {len(hist)} trials", 16, MUTED), M("until the inertia is (17, 9, 0)", 16, MUTED)
+                      ).arrange(DOWN, aligned_edge=LEFT, buff=0.05).next_to(tab, DOWN, buff=0.3, aligned_edge=LEFT)
+        VGroup(tab, note).move_to([5.35, 0.3, 0])
         self.add(tab, note)
 
 

@@ -596,10 +596,10 @@ class TrussThreshold(Scene):
         la = np.log10(A / A.max())
         bins = np.arange(-10, 0.01, 0.5)
         H = np.histogram(np.clip(la, -9.99, 0), bins)[0]
-        c2p, ax = make_plot_axes(origin=(-6.3, -1.9), width=3.5, height=3.2, xlim=(-10, 0), ylim=(0, np.log10(H.max() + 1) * 1.2),
+        c2p, ax = make_plot_axes(origin=(-5.8, -1.75), width=3.1, height=3.0, xlim=(-10, 0), ylim=(0, np.log10(H.max() + 1) * 1.2),
                                  xticks=[-10, -8, -6, -4, -2, 0], yticks=[0, 1, 2],
                                  ytick_labels=["1", "10", "100"], x_label="log<sub>10</sub>(A / A<sub>max</sub>)",
-                                 y_label="bars", tick_font=11, label_font=13, x_label_buff=0.4, y_label_buff=0.45)
+                                 y_label="number of bars", tick_font=13, label_font=16, x_label_buff=0.55, y_label_buff=0.75)
         self.add(ax)
         for b0, h in zip(bins[:-1], H):
             if h:
@@ -609,8 +609,9 @@ class TrussThreshold(Scene):
                          .move_to([(c2p(b0, 0)[0] + c2p(b0 + 0.5, 0)[0]) / 2, (c2p(0, 0)[1] + c2p(0, y)[1]) / 2, 0]))
         for t, col in ((1e-3, GREEN), (3e-2, ROSE)):
             self.add(DashedLine(c2p(np.log10(t), 0), c2p(np.log10(t), 2.9), color=col, stroke_width=2))
-        self.add(M(f"{int((A < 1e-8 * A.max()).sum())} bars at the floor (A = 10⁻⁹)", 12, MUTED).move_to(c2p(-5.0, np.log10(H.max() + 1) * 1.14)))
-        self.add(M("bar count is log-scaled", 11, MUTED).move_to([-4.55, -2.85, 0]))
+        self.add(VGroup(M(f"tall left bar: {int((A < 1e-8 * A.max()).sum())} bars at the", 16, MUTED), M("area floor A = 10⁻⁹", 16, MUTED)
+                        ).arrange(DOWN, buff=0.04).move_to([-4.55, 1.5, 0]))
+        self.add(VGroup(M("dashed: the two cuts t", 16, MUTED), M("(bars to the left are removed)", 16, MUTED)).arrange(DOWN, buff=0.04).move_to([-4.55, -2.85, 0]))
         cases = [(1e-3, GREEN), (3e-2, ROSE)]
         for k, (t, col) in enumerate(cases):
             cx = -0.05 + 4.45 * k
@@ -633,10 +634,10 @@ class TrussThreshold(Scene):
             self.add(grp, Line(P((0, -0.3)), P((0, 8.3)), color=INK, stroke_width=4))
             tip = P((12, 4))
             self.add(arrow(tip + UP * 0.02, tip + DOWN * 0.5, color=ORANGE, stroke_width=3.5, tip_length=0.12))
-            self.add(VGroup(M(f"{n} bars kept; removed bars", 11, MUTED),
-                            M("with A ≥ 10<sup>−4</sup>A<sub>max</sub> in colour", 11, MUTED),
-                            M(f"compliance {c0:.2f} → {ct:.2f}  ({100 * (ct / c0 - 1):+.2f}%)", 14, col, BOLD))
-                     .arrange(DOWN, buff=0.08).move_to([cx, -2.5, 0]))
+            self.add(VGroup(M(f"black: {n} bars kept", 16, INK),
+                            M("colour: removed bars (only those", 16, col), M("with A ≥ 10<sup>−4</sup>A<sub>max</sub> drawn)", 16, col),
+                            M(f"compliance {c0:.2f} → {ct:.2f} ({100 * (ct / c0 - 1):+.2f}%)", 16, col, BOLD))
+                     .arrange(DOWN, buff=0.05).move_to([cx, -2.45, 0]))
         rows = "   ".join(f"t = {t:g}: {('mechanism' if not np.isfinite(c) else f'{100 * (c / c0 - 1):+.1f}%')}"
                           for t, c in zip(rel, cthr))
-        self.add(M("compliance change: " + rows, 12, INK).move_to([0, -3.62, 0]))
+        self.add(M("compliance change: " + rows, 14, INK).move_to([0, -3.62, 0]))
