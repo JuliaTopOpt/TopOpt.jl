@@ -1,7 +1,7 @@
 flowchart TB
     T["<b>TopOpt.jl</b><br/>problems, FEA, functions, filters,<br/>BESO/GESO, level sets"]
     N["<b>Nonconvex.jl</b><br/>Model, addvar!, add_ineq_constraint!, optimize"]
-    T --- N
+    T -->|"objective and constraints as Julia functions"| N
     N --> M["<b>NonconvexMMA</b><br/>MMA87, MMA02"]
     N --> I["<b>NonconvexIpopt</b><br/>IpoptAlg"]
     N --> A["<b>NonconvexAugLagLab</b><br/>AugLagAlg"]

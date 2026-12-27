@@ -275,8 +275,8 @@ class Reformulations(Scene):
             [3.55, 1.18, 0]
         )
         c2p_r, axes_r = make_plot_axes(
-            origin=(1.20, -2.10),
-            width=4.55,
+            origin=(1.30, -2.10),
+            width=4.45,
             height=2.75,
             xlim=(0.0, 2.20),
             ylim=(-0.80, 1.40),
@@ -774,7 +774,7 @@ class DualitySweep(Scene):
         feas = Rectangle(width=c2p(2.5, 0)[0] - c2p(1, 0)[0], height=4.3, fill_color=BLUE, fill_opacity=0.07, stroke_width=0)
         feas.move_to([(c2p(1, 0)[0] + c2p(2.5, 0)[0]) / 2, -2.4 + 2.15, 0])
         self.add(feas, M("feasible x ≥ 1", 15, BLUE).move_to(c2p(1.75, 3.7)), M("x²", 15, MUTED).move_to(c2p(-0.75, 0.95)))
-        self.add(DashedLine(c2q(0, 1), c2q(4, 1), color=INK, stroke_width=1.8), M("J* = 1", 15, INK).move_to(c2q(3.5, 1.2)))
+        self.add(DashedLine(c2q(0, 1), c2q(4, 1), color=INK, stroke_width=1.8), M("f* = 1", 15, INK).move_to(c2q(3.5, 1.2)))
         lt = ValueTracker(0.0)
         xs = np.linspace(-1, 2.5, 200)
         def _lcurve():

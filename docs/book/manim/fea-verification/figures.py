@@ -484,6 +484,8 @@ class BarModes(Scene):
             tr.set_value(0)
             self.play(tr.animate.set_value(2 * np.pi), run_time=2.2, rate_func=linear)
             self.wait(0.8)
+        # end stretched, so the final frame (the poster) shows the one motion that stores energy
+        self.play(tr.animate.set_value(np.pi / 2), run_time=0.6)
         self.wait(3.5)  # the panel has about 50 words
 
 

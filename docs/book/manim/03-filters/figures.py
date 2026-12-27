@@ -799,8 +799,8 @@ class FilterFrequency(Scene):
         n = 41
         k = np.linspace(0, np.pi, 200)
         curves = []
-        for name, P, col, dashed in [("TopOpt.jl two-stage, r = 1.5", fd.two_stage_P(n, n, 1.5), BLUE, False),
-                                     ("TopOpt.jl two-stage, r = 3", fd.two_stage_P(n, n, 3.0), PURPLE, False),
+        for name, P, col, dashed in [("TopOpt.jl, r = 1.5", fd.two_stage_P(n, n, 1.5), BLUE, False),
+                                     ("TopOpt.jl, r = 3", fd.two_stage_P(n, n, 3.0), PURPLE, False),
                                      ("classic, r = 1.5", fd.classic_P(n, n, 1.5), ORANGE, True)]:
             row = fd.img(P[fd.eid(20, 20, n), :].toarray().ravel(), n, n)
             wx = row.sum(axis=0)
@@ -817,7 +817,7 @@ class FilterFrequency(Scene):
             line = VMobject().set_points_as_corners([c2p(a, b) for a, b in zip(k, H)]).set_stroke(col, 3.5)
             self.add(DashedVMobject(line, num_dashes=40) if dashed else line)
             rows.append(legend_row(name, col, dashed=dashed, font_size=15))
-        self.add(legend_block(rows, center=c2p(1.95, 0.8), buff=0.08))
+        self.add(legend_block(rows, center=c2p(2.45, 0.86), buff=0.06))
         self.add(T("checkerboard", 15, ROSE, BOLD).move_to(c2p(2.75, 0.2)))
         self.add(Arrow(c2p(2.85, 0.13), c2p(3.1, 0.01), buff=0, color=ROSE, stroke_width=3, tip_length=0.1))
         # signal through P

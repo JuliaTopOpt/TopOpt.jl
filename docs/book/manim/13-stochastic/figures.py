@@ -708,7 +708,11 @@ class SVDRotateStretch(Scene):
         trunc.apply_matrix(lin(A1), about_point=o)
         self.play(Transform(shape, trunc), Transform(cap, capt(f"rank-1 truncation: drop σ<sub>2</sub> = {s[1]:.2f}; the ellipse collapses to a segment")), run_time=2)
         self.add(M(f"relative error ‖A − A<sub>1</sub>‖<sub>2</sub> / ‖A‖<sub>2</sub> = σ<sub>2</sub>/σ<sub>1</sub> = {s[1] / s[0]:.2f}", 16, MUTED).move_to([0, -3.6, 0]))
-        self.wait(6.5)
+        self.play(FadeIn(VGroup(M("rose: A<sub>1</sub>v<sub>1</sub> = σ<sub>1</sub>u<sub>1</sub>", 16, ROSE),
+                                M("teal: A<sub>1</sub>v<sub>2</sub> = 0, dropped", 16, TEAL),
+                                M("faint: the full A, before", 16, MUTED))
+                         .arrange(DOWN, aligned_edge=LEFT, buff=0.12).move_to([5.4, -0.5, 0])), run_time=0.6)
+        self.wait(6.0)
 
 
 # ---------------------------------------------------------------------------

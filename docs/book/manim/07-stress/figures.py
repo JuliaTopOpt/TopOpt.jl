@@ -825,7 +825,7 @@ class PorousCellStress(Scene):
                           title="σ<sub>vm</sub> / (E<sub>0</sub>ε)", size=12))
         self.add(M("the struts along the load see the full strain\nand carry σ ≈ E<sub>0</sub>ε, whatever the hole size", 12, MUTED).move_to([-3.55, -2.98, 0]))
         rho = d["rho"]
-        c2p, ax = make_plot_axes(origin=(0.6, -2.2), width=4.9, height=3.4, xlim=(0, 1), ylim=(0, 2.2),
+        c2p, ax = make_plot_axes(origin=(0.68, -2.2), width=4.82, height=3.4, xlim=(0, 1), ylim=(0, 2.2),
                                  xticks=[0, 0.25, 0.5, 0.75, 1], yticks=[0, 0.5, 1, 1.5, 2],
                                  x_label="relative density ρ", y_label="stress / (E<sub>0</sub>ε)",
                                  tick_font=12, label_font=14, x_label_buff=0.42, y_label_buff=0.55)

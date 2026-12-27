@@ -340,7 +340,7 @@ class GaussStaircase(Scene):
         g.add(M("Gauss points at x = h/2 ± h/(2√3)", 14, MUTED).move_to([-3.55, -2.5, 0]))
         g.add(T("What the Gauss points see (x₀ = 0.35h)", 18, INK, BOLD).move_to([-3.55, 1.9, 0]))
         # right: alpha vs x0
-        c2q, ax2 = make_plot_axes(origin=(0.95, -1.4), width=5.4, height=2.75, xlim=(-0.25, 1.25), ylim=(0, 1.05),
+        c2q, ax2 = make_plot_axes(origin=(1.05, -1.4), width=5.3, height=2.75, xlim=(-0.25, 1.25), ylim=(0, 1.05),
                                   xticks=[0, 0.5, 1], yticks=[0, 0.25, 0.5, 0.75, 1], x_label="interface position x₀ / h",
                                   y_label="α<sub>e</sub>", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.55)
         r = VGroup(ax2)

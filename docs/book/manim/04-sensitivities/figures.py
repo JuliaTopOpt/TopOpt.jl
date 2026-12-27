@@ -301,8 +301,8 @@ class GradientCost(Scene):
         specs = [(fwd + fd, ORANGE, "finite differences (n refactorizations)"),
                  (fwd + dr, PURPLE, "direct method (n solves, one factorization)"),
                  (fwd + adj, BLUE, "adjoint (one solve)"),
-                 (fwd, MUTED, "forward solve alone")]
-        for y, col, lab in specs:
+                 (fwd, MUTED, "forward solve alone (under the adjoint line)")]
+        for y, col, lab in specs[::-1]:  # forward solve first, so the adjoint is drawn over it
             self.add(polyline(c2p, lx, np.log10(y), col, 3.6, dashed=(col == MUTED)))
             for a, b in zip(lx, np.log10(y)):
                 self.add(Dot(c2p(a, b), radius=0.055, color=col))

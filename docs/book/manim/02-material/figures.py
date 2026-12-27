@@ -718,8 +718,9 @@ class PenaltyEnvelope(Scene):
         self.add(DashedVMobject(VMobject().set_points_as_corners([c2p(p, c) for p, c in zip(pg, env)]),
                                 num_dashes=60).set_stroke(INK, 3.5))
         rows.append(legend_row("lower envelope", INK, dashed=True, font_size=16))
-        rows.append(legend_row("tangent ∂C/∂p at the optimum", MUTED, font_size=16))
-        self.add(legend_block(rows, center=[4.75, 0.3, 0], buff=0.1))
+        leg = legend_block(rows, center=[4.75, 0.5, 0], buff=0.1)
+        self.add(leg, M("dot: the design's own p;\nthin straight line: its tangent ∂C/∂p", 15, MUTED)
+                 .next_to(leg, DOWN, buff=0.2))
 
 
 class PenaltySweep(Scene):

@@ -542,7 +542,7 @@ class EigenvalueCrossing(Scene):
                         "S(x) = diag(1 + x, 1 − x): two eigenvalue branches cross at x = 0"))
         self.add(rounded_panel([-3.45, -0.45, 0], 6.5, 5.7), rounded_panel([3.45, -0.45, 0], 6.5, 5.7))
         self.add(M("λ<sub>min</sub> and its smooth KS lower bound", 18, INK, BOLD).move_to([-3.45, 1.95, 0]))
-        c2p, axes = make_plot_axes(origin=(-6.0, -2.2), width=5.2, height=3.6, xlim=(-1, 1), ylim=(0, 2),
+        c2p, axes = make_plot_axes(origin=(-5.9, -2.2), width=5.1, height=3.6, xlim=(-1, 1), ylim=(0, 2),
                                    xticks=[-1, -0.5, 0, 0.5, 1], yticks=[0, 0.5, 1, 1.5, 2],
                                    x_label="design parameter  x", y_label="eigenvalue",
                                    tick_font=13, label_font=16, x_label_buff=0.45, y_label_buff=0.55)
@@ -744,7 +744,7 @@ class LoadDisplacementPaths(Scene):
         for cx, ttl, sub, Pf, xl, yl in specs:
             self.add(rounded_panel([cx, -0.4, 0], 4.45, 5.6))
             self.add(T(ttl, 17, INK, BOLD).move_to([cx, 1.95, 0]), M(sub, 13, MUTED).move_to([cx, 1.62, 0]))
-            c2p, axes = make_plot_axes(origin=(cx - 1.5, -2.4), width=3.45, height=3.4, xlim=xl, ylim=(0, yl[1]),
+            c2p, axes = make_plot_axes(origin=(cx - 1.4, -2.4), width=3.35, height=3.4, xlim=xl, ylim=(0, yl[1]),
                                        xticks=[0, 0.5, 1.0], yticks=[0, 0.5, 1.0, 1.5, 2.0][: int(yl[1] / 0.5) + 1],
                                        x_label="rotation θ", y_label="P / P<sub>cr</sub>", tick_font=12, label_font=14,
                                        x_label_buff=0.42, y_label_buff=0.55)
@@ -772,7 +772,7 @@ class LoadDisplacementPaths(Scene):
         P = np.array([2 * (L0 - np.hypot(1, h - w)) / L0 * (h - w) / np.hypot(1, h - w) for w in ws])
         Pm = P.max()
         # linearized buckling estimate at the undeformed state for this arch (vertical mode)
-        c2p, axes = make_plot_axes(origin=(cx - 1.5, -2.4), width=3.45, height=3.4, xlim=(0, 2), ylim=(-1.1, 1.3),
+        c2p, axes = make_plot_axes(origin=(cx - 1.4, -2.4), width=3.35, height=3.4, xlim=(0, 2), ylim=(-1.1, 1.3),
                                    xticks=[0, 1, 2], yticks=[-1, 0, 1], x_label="apex deflection w / h",
                                    y_label="P / P<sub>max</sub>", tick_font=12, label_font=14, x_label_buff=0.42, y_label_buff=0.55)
         self.add(axes, dashed_segment(c2p, 0, 0, 2, 0, color=GRID))
