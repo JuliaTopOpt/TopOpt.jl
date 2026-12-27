@@ -209,6 +209,11 @@ class SDPvsEigenvalueAggregation(Scene):
             rtitle,
             axes_r,
             b1,
+            *[TL(rf"$\lambda_{i + 1}$", 16, BLUE if i > 0 else ORANGE).next_to(c2p_l(ev, 4.65 - i * 0.88), RIGHT, buff=0.1)
+              for i, ev in enumerate(evals)],
+            TL(r"dashed: smooth KS aggregate, a bit below $\lambda_1$", 16, MUTED).move_to([-3.45, 1.1, 0]),
+            TL(r"$B=-\log\det S$ grows without bound", 16, MUTED).move_to(c2p_r(0.62, 3.5)),
+            TL(r"as $S$ approaches singular", 16, MUTED).move_to(c2p_r(0.62, 3.05)),
         )
 
 
