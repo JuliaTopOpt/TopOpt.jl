@@ -103,7 +103,7 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-847a3a158921879617e88753e9c54843.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script src="site_libs/quarto-contrib/videojs/video.min.js"></script>
 <link href="site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
@@ -1445,6 +1445,36 @@ Wright, Stephen J. 1997. <em>Primal-Dual Interior-Point Methods</em>. SIAM.
   window.addEventListener("load", function () {
     if (window.__tahrirReviewMissing) installReviewFallback();
   });
+})();
+</script>
+<!-- Stable/released book only: a link to the same page of the dev book, where
+     problems can be reported and edits suggested with the review tools.
+     Shown only when the URL is .../stable/book/... or .../vX.Y.Z/book/...,
+     so dev, PR-preview and local builds are unaffected. -->
+<style>
+#dev-edit-link{position:fixed;right:1.2rem;bottom:4.4rem;z-index:1000;display:none;align-items:center;gap:7px;padding:11px 15px;border:1px solid #cbd5e1;border-radius:999px;background:#fff;color:#0f172a;font:600 14px/1 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-decoration:none;box-shadow:0 8px 22px rgba(15,23,42,.16);transition:transform 120ms ease,box-shadow 120ms ease}
+#dev-edit-link:hover{transform:translateY(-1px);box-shadow:0 12px 28px rgba(15,23,42,.22);color:#0f172a}
+#dev-edit-link:focus-visible{outline:3px solid #075e45;outline-offset:2px}
+@media print{#dev-edit-link{display:none!important}}
+</style>
+<script>
+(function () {
+  function install() {
+    var m = location.pathname.match(/^(.*\/)(stable|v\d[^\/]*)\/book\/(.*)$/);
+    if (!m || document.getElementById("dev-edit-link")) return;
+    var a = document.createElement("a");
+    a.id = "dev-edit-link";
+    a.href = m[1] + "dev/book/" + m[3] + location.hash;
+    a.textContent = "Suggest an edit or report a problem";
+    a.title = "Open this page in the development version of the book, which has the review tools";
+    a.style.display = "inline-flex";
+    window.addEventListener("hashchange", function () {
+      a.href = m[1] + "dev/book/" + m[3] + location.hash;
+    });
+    document.body.appendChild(a);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", install);
+  else install();
 })();
 </script>
 <button id="toc-toggle-btn" type="button" aria-controls="quarto-margin-sidebar" aria-expanded="false" hidden="">Show chapter contents</button>
