@@ -113,8 +113,8 @@ class GlossaryVisualIndex(Scene):
             r = r0 - lev
             self.add(DashedVMobject(Circle(radius=r * sc, color=MUTED, stroke_width=1.4).move_to(cc), num_dashes=30))
         self.add(Circle(radius=r0 * sc, color=INK, stroke_width=3).move_to(cc))
-        self.add(T("φ > 0", 12, WHITE, BOLD).move_to(cc))
-        self.add(T("φ < 0", 12, ORANGE, BOLD).move_to(cc + np.array([0.85, 0.9, 0])))
+        self.add(on_bg(T("φ > 0", 14, BLUE, BOLD).move_to(cc)))
+        self.add(on_bg(T("φ < 0", 14, ORANGE, BOLD).move_to(cc + np.array([0.85, -1.0, 0]))))
         self.cap(c, "φ = 0 on Γ, |∇φ| = 1")
 
     # (d) marching squares on nodal values
@@ -143,7 +143,7 @@ class GlossaryVisualIndex(Scene):
             for j in range(n):
                 col = BLUE if phi[i, j] > 0 else ORANGE
                 self.add(Dot(P(i, j), radius=0.06, color=col))
-        self.cap(c, "node signs → a straight cut")
+        self.cap(c, "blue φ > 0, orange φ < 0 → cut")
 
     # (e) KKT: -grad f = lambda grad g at the constrained optimum
     def kkt(self, c):
