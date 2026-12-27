@@ -1,5 +1,21 @@
 # Release notes
 
+## 0.18.6
+
+Documentation-only release: no changes to the package code.
+
+### Documentation
+
+- Restyled landing page at <https://topopt.dev/>: a shorter description,
+  call-to-action buttons, icon cards for the documentation, tutorials, theory
+  book and source code, dark mode, and the SIMP animation as a small looping
+  video (about 60 KB instead of a 1.6 MB GIF) with an instant first-frame
+  placeholder.
+- Book: clicking outside the **Cite** or **Feedback** dialog closes it.
+- Book preface: the arrows in the topology optimization loop figure meet
+  their boxes, and the legend and caption say solid arrows include the
+  design update.
+
 ## 0.18.5
 
 Documentation-only release: no changes to the package code.
