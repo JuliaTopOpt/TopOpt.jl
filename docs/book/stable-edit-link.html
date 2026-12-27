@@ -87,6 +87,10 @@
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && panel.classList.contains("open")) closeAndReturn();
     });
+    // A click (or tap) outside the dialog and its button closes it.
+    document.addEventListener("pointerdown", function (e) {
+      if (panel.classList.contains("open") && !panel.contains(e.target) && !fab.contains(e.target)) setOpen(false);
+    });
 
     document.body.appendChild(fab);
     document.body.appendChild(panel);
