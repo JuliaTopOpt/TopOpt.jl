@@ -7,119 +7,221 @@
   <meta name="description" content="TopOpt.jl is a Julia package for topology optimization of continuum and truss structures in 2D and 3D, with documentation, tutorials and a theory book.">
   <link rel="canonical" href="https://topopt.dev/">
   <link rel="icon" href="stable/assets/favicon.ico">
+  <meta name="theme-color" content="#075e45">
+  <link rel="preload" href="media/simp_cantilever.webp" as="image" fetchpriority="high">
   <meta property="og:title" content="TopOpt.jl: topology optimization in Julia">
   <meta property="og:description" content="Documentation, tutorials and a theory book for TopOpt.jl.">
   <meta property="og:url" content="https://topopt.dev/">
   <meta property="og:image" content="https://topopt.dev/stable/assets/preview.png">
   <style>
-    :root { --ink:#0f172a; --muted:#475569; --line:#e2e8f0; --soft:#f8fafc; --accent:#075e45; --accent-dark:#064e3a; }
-    * { box-sizing: border-box; }
-    body { margin:0; color:var(--ink); background:#fff;
-           font:16px/1.6 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    :root {
+      --ink:#0f172a; --body:#334155; --muted:#64748b; --line:#e2e8f0; --card:#ffffff; --page:#ffffff;
+      --soft:#f6faf8; --accent:#0b7a5a; --accent-strong:#075e45; --accent-tint:#e7f4ef; --code:#0f172a;
+      --shadow:0 1px 2px rgba(15,23,42,.05), 0 8px 24px rgba(15,23,42,.06);
+      --shadow-hover:0 2px 4px rgba(15,23,42,.06), 0 18px 40px rgba(7,94,69,.16);
+      --font:Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono:ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ink:#f1f5f9; --body:#cbd5e1; --muted:#94a3b8; --line:#243041; --card:#111a24; --page:#0b1219;
+        --soft:#0f1a1f; --accent:#34d399; --accent-strong:#6ee7b7; --accent-tint:#0f2a22; --code:#020617;
+        --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+        --shadow-hover:0 2px 4px rgba(0,0,0,.3), 0 18px 40px rgba(52,211,153,.12);
+      }
+      .btn.primary { color:#052e22 !important; }
+    }
+    * { box-sizing:border-box; }
+    html { scroll-behavior:smooth; }
+    body { margin:0; color:var(--body); background:var(--page); font:16px/1.65 var(--font); -webkit-font-smoothing:antialiased; }
     a { color:var(--accent); }
-    header { display:flex; align-items:center; justify-content:space-between; gap:1rem;
-             max-width:1040px; margin:0 auto; padding:1.1rem 1.5rem; }
-    .brand { display:flex; align-items:center; gap:.6rem; font-weight:700; font-size:1.15rem; color:var(--ink); text-decoration:none; }
-    .brand img { width:34px; height:34px; }
-    .top-links a { margin-left:1.2rem; color:var(--muted); text-decoration:none; font-weight:500; }
-    .top-links a:hover { color:var(--ink); }
-    main { max-width:1040px; margin:0 auto; padding:1rem 1.5rem 3rem; }
-    .hero { display:grid; grid-template-columns: 1.05fr 1fr; gap:2.5rem; align-items:center; margin:1.5rem 0 2.5rem; }
-    h1 { font-size:2.6rem; line-height:1.15; margin:0 0 .6rem; letter-spacing:-.01em; }
-    .tagline { font-size:1.2rem; color:var(--muted); margin:0 0 1.1rem; }
-    .hero p.lead { margin:0; color:#334155; }
-    .hero figure { margin:0; }
-    .hero img.anim { width:100%; border:1px solid var(--line); border-radius:10px; display:block; }
-    .hero figcaption { font-size:.85rem; color:var(--muted); margin-top:.4rem; }
-    .version-row { display:flex; align-items:center; gap:.75rem; flex-wrap:wrap; margin:0 0 1rem; }
-    .version-row label { font-weight:600; }
-    .version-row select { font:inherit; padding:.35rem 2rem .35rem .7rem; border:1px solid #cbd5e1; border-radius:8px; background:#fff; color:var(--ink); }
-    .version-row .hint { color:var(--muted); font-size:.9rem; }
+    .wrap { max-width:1120px; margin:0 auto; padding:0 1.5rem; }
+
+    /* Header */
+    header.site { position:sticky; top:0; z-index:10; backdrop-filter:saturate(1.4) blur(10px);
+                  background:color-mix(in srgb, var(--page) 82%, transparent); border-bottom:1px solid var(--line); }
+    header.site .wrap { display:flex; align-items:center; justify-content:space-between; height:64px; }
+    .brand { display:flex; align-items:center; gap:.55rem; color:var(--ink); text-decoration:none; font-weight:750; font-size:1.12rem; letter-spacing:-.01em; }
+    .brand img { height:30px; width:auto; }
+    .top-links { display:flex; align-items:center; gap:.35rem; }
+    .top-links a { display:inline-flex; align-items:center; gap:.4rem; padding:.4rem .75rem; border-radius:8px;
+                   color:var(--muted); text-decoration:none; font-weight:550; font-size:.95rem; }
+    .top-links a:hover { color:var(--ink); background:var(--soft); }
+    .top-links svg { width:18px; height:18px; }
+
+    /* Hero */
+    .hero { position:relative; overflow:hidden;
+            background:
+              radial-gradient(900px 420px at 85% 10%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%),
+              radial-gradient(700px 380px at 0% 100%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%),
+              var(--page); }
+    .hero .wrap { display:grid; grid-template-columns:1.1fr 1fr; gap:3rem; align-items:center; padding-top:4.2rem; padding-bottom:4.2rem; }
+    h1 { margin:0 0 1rem; color:var(--ink); font-size:clamp(2.2rem, 4.2vw, 3.15rem); line-height:1.06; letter-spacing:-.03em; font-weight:800; }
+    h1 .accent { background:linear-gradient(120deg, var(--accent), #389826 55%, #9558b2); -webkit-background-clip:text; background-clip:text; color:transparent; }
+    .lead { margin:0 0 1rem; font-size:1.06rem; max-width:36rem; }
+    .lead + .actions { margin-top:1.6rem; }
+    .actions { display:flex; flex-wrap:wrap; gap:.75rem; margin-bottom:1.4rem; }
+    .btn { display:inline-flex; align-items:center; gap:.5rem; padding:.75rem 1.2rem; border-radius:10px; font-weight:650;
+           text-decoration:none; border:1px solid transparent; transition:transform .12s, box-shadow .12s, background .12s; }
+    .btn.primary { background:var(--accent-strong); color:#fff; box-shadow:0 8px 22px color-mix(in srgb, var(--accent) 30%, transparent); }
+    .btn.primary:hover { transform:translateY(-1px); background:var(--accent); }
+    .btn.secondary { background:var(--card); color:var(--ink); border-color:var(--line); }
+    .btn.secondary:hover { border-color:var(--accent); }
+
+    .showcase { margin:0; padding:.6rem; border:1px solid var(--line); border-radius:18px; background:var(--card); box-shadow:var(--shadow); }
+    .showcase video { display:block; width:100%; height:auto; border-radius:12px; background:#fff; }
+    .showcase figcaption { padding:.55rem .35rem .1rem; font-size:.85rem; color:var(--muted); }
+
+    /* Explore */
+    section.explore { padding:3.5rem 0 4rem; background:var(--soft); border-top:1px solid var(--line); }
+    .explore-head { display:flex; align-items:end; justify-content:space-between; gap:1.5rem; flex-wrap:wrap; margin-bottom:1.6rem; }
+    .explore-head h2 { margin:0; color:var(--ink); font-size:1.7rem; letter-spacing:-.02em; }
+    .explore-head p { margin:.25rem 0 0; color:var(--muted); }
+    .version { display:flex; align-items:center; gap:.6rem; padding:.35rem .4rem .35rem .85rem; border:1px solid var(--line); border-radius:12px; background:var(--card); box-shadow:var(--shadow); }
+    .version label { font-size:.85rem; font-weight:650; color:var(--muted); }
+    .version select { appearance:none; font:600 .95rem var(--font); color:var(--ink); padding:.45rem 2.1rem .45rem .7rem; border:1px solid var(--line); border-radius:8px; cursor:pointer;
+                      background:var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2364748b' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right .7rem center; }
+    .version select:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+
     .cards { display:grid; grid-template-columns:repeat(4, 1fr); gap:1.1rem; }
-    .card { display:block; padding:1.3rem 1.4rem; border:1px solid var(--line); border-radius:12px; background:var(--soft);
-            color:var(--ink); text-decoration:none; transition:border-color .15s, box-shadow .15s; }
-    .card:hover, .card:focus-visible { border-color:var(--accent); box-shadow:0 4px 18px rgba(7,94,69,.12); }
+    .card { position:relative; display:flex; flex-direction:column; padding:1.4rem 1.35rem 1.3rem; border:1px solid var(--line); border-radius:16px;
+            background:var(--card); color:var(--body); text-decoration:none; box-shadow:var(--shadow); transition:transform .15s, box-shadow .15s, border-color .15s; }
+    .card:hover, .card:focus-visible { transform:translateY(-3px); box-shadow:var(--shadow-hover); border-color:color-mix(in srgb, var(--accent) 45%, var(--line)); }
     .card:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
-    .card h2 { margin:0 0 .35rem; font-size:1.25rem; display:flex; justify-content:space-between; align-items:center; }
-    .card h2 .arrow { color:var(--accent); }
-    .card p { margin:0; color:var(--muted); font-size:.95rem; }
-    .card[aria-disabled="true"] { opacity:.5; pointer-events:none; }
-    footer { max-width:1040px; margin:0 auto; padding:1.5rem; border-top:1px solid var(--line); color:var(--muted); font-size:.85rem; }
-    @media (max-width: 1000px) and (min-width: 821px) {
-      .cards { grid-template-columns:repeat(2, 1fr); }
+    .card .icon { display:grid; place-items:center; width:44px; height:44px; margin-bottom:1rem; border-radius:12px; background:var(--accent-tint); color:var(--accent-strong); }
+    .card .icon svg { width:22px; height:22px; }
+    .card h3 { margin:0 0 .35rem; color:var(--ink); font-size:1.12rem; letter-spacing:-.01em; }
+    .card p { margin:0 0 1rem; font-size:.93rem; color:var(--muted); flex:1; }
+    .card .go { font-size:.88rem; font-weight:650; color:var(--accent-strong); }
+    .card .go span { display:inline-block; transition:transform .15s; }
+    .card:hover .go span { transform:translateX(3px); }
+    .card[aria-disabled="true"] { opacity:.45; pointer-events:none; }
+
+    footer { padding:1.8rem 0 2.2rem; border-top:1px solid var(--line); color:var(--muted); font-size:.87rem; }
+    footer .wrap { display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+    footer a { color:var(--muted); }
+    footer a:hover { color:var(--ink); }
+    footer nav { display:flex; gap:1.1rem; flex-wrap:wrap; }
+
+    @media (max-width: 1000px) { .cards { grid-template-columns:repeat(2, 1fr); } }
+    @media (max-width: 860px) {
+      .hero .wrap { grid-template-columns:1fr; gap:2.2rem; padding-top:2.6rem; padding-bottom:3rem; }
+      .top-links .label { display:none; }
     }
-    @media (max-width: 820px) {
-      .hero { grid-template-columns:1fr; gap:1.5rem; }
-      .cards { grid-template-columns:1fr; }
-      h1 { font-size:2.1rem; }
-    }
+    @media (max-width: 560px) { .cards { grid-template-columns:1fr; } .explore-head { align-items:start; } }
+    @media (prefers-reduced-motion: reduce) { * { transition:none !important; scroll-behavior:auto !important; } }
   </style>
 </head>
 <body>
-  <header>
-    <a class="brand" href="./"><img src="stable/assets/logo.png" alt="">TopOpt.jl</a>
-    <nav class="top-links" aria-label="External links">
-      <a href="https://github.com/JuliaTopOpt/TopOpt.jl">GitHub</a>
-      <a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/CITATION.bib">Cite</a>
-    </nav>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="stable/assets/logo.png" alt="" width="45" height="30">TopOpt.jl</a>
+      <nav class="top-links" aria-label="External links">
+        <a href="#explore">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
+          <span class="label">Docs</span></a>
+        <a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/CITATION.bib">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h4v4H7zM7 11c0 3-1 5-3 6M15 7h4v4h-4zM15 11c0 3-1 5-3 6"/></svg>
+          <span class="label">Cite</span></a>
+        <a href="https://github.com/JuliaTopOpt/TopOpt.jl">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
+          <span class="label">GitHub</span></a>
+      </nav>
+    </div>
   </header>
+
   <main>
     <section class="hero">
-      <div>
-        <h1>Topology optimization in Julia</h1>
-        <p class="tagline">Continuum and truss, 2D and 3D.</p>
-        <p class="lead">
-          Topology optimization chooses where to put material inside a design region so
-          that a structure performs as well as possible: stiffest for its weight, coolest
-          for its heat load, safest against buckling or stress failure. TopOpt.jl gives you
-          the whole loop in one package: finite-element analysis for structural mechanics
-          and heat conduction; density, level-set and feature-mapping designs; filters and
-          penalties; differentiable objectives and constraints; and optimizers such as MMA,
-          Ipopt, TOBS, BESO and GESO.
-        </p>
+      <div class="wrap">
+        <div>
+          <h1>Topology optimization <span class="accent">in Julia</span></h1>
+          <p class="lead">
+            TopOpt.jl is an open-source Julia package for topology optimization of continuum
+            and truss structures in 2D and 3D, with linear and nonlinear mechanics and heat
+            conduction. Describe designs by densities, level sets, B-splines or geometric
+            features, build differentiable objectives and constraints, and optimize with MMA,
+            Ipopt, TOBS, BESO, GESO and more.
+          </p>
+          <div class="actions">
+            <a class="btn primary" id="cta-docs" href="stable/">Get started <span aria-hidden="true">→</span></a>
+            <a class="btn secondary" id="cta-tutorials" href="stable/tutorials/">Browse tutorials</a>
+          </div>
+        </div>
+        <figure class="showcase">
+          <video autoplay muted loop playsinline preload="auto" width="900" height="506"
+                 poster="media/simp_cantilever.webp"
+                 aria-label="A SIMP run on a 90 by 30 cantilever: the gray initial design sharpens into a black-and-white structure as the compliance falls from 946 to 187 over 91 iterations.">
+            <source src="media/simp_cantilever.webm" type="video/webm">
+            <source src="media/simp_cantilever.mp4" type="video/mp4">
+          </video>
+          <figcaption>A cantilever beam optimized with SIMP and MMA in TopOpt.jl.</figcaption>
+        </figure>
       </div>
-      <figure>
-        <img class="anim" src="stable/assets/gifs/simp_cantilever.gif" width="900" height="300"
-             alt="A SIMP run on a 90 by 30 cantilever: the gray initial design sharpens into a black-and-white structure as the compliance falls from 946 to 187 over 91 iterations.">
-        <figcaption>A cantilever beam optimized with SIMP and MMA in TopOpt.jl.</figcaption>
-      </figure>
     </section>
 
-    <div class="version-row">
-      <label for="version">Version</label>
-      <select id="version">
-        <option value="stable">stable (latest release)</option>
-        <option value="dev">dev (unreleased)</option>
-      </select>
-      <span class="hint" id="version-hint">The links below open this version.</span>
-    </div>
+    <section class="explore" id="explore">
+      <div class="wrap">
+        <div class="explore-head">
+          <div>
+            <h2>Explore TopOpt.jl</h2>
+            <p>Every link below opens the version you pick.</p>
+          </div>
+          <div class="version">
+            <label for="version">Version</label>
+            <select id="version">
+              <option value="stable">stable (latest release)</option>
+              <option value="dev">dev (unreleased)</option>
+            </select>
+          </div>
+        </div>
 
-    <nav class="cards" aria-label="Documentation">
-      <a class="card" id="link-docs" href="stable/">
-        <h2>Documentation <span class="arrow" aria-hidden="true">→</span></h2>
-        <p>Installation, a quick start, the feature list and the API reference.</p>
-      </a>
-      <a class="card" id="link-tutorials" href="stable/tutorials/">
-        <h2>Tutorials <span class="arrow" aria-hidden="true">→</span></h2>
-        <p>Worked, runnable examples: compliance, stress, heat, buckling, level sets, trusses and more.</p>
-      </a>
-      <a class="card" id="link-book" href="stable/book/">
-        <h2>Theory book <span class="arrow" aria-hidden="true">→</span></h2>
-        <p>The methods behind the package, from finite elements to optimizers, with figures and animations.</p>
-      </a>
-      <a class="card" id="link-source" href="https://github.com/JuliaTopOpt/TopOpt.jl">
-        <h2>Source code <span class="arrow" aria-hidden="true">→</span></h2>
-        <p>The package on GitHub: code, issues and pull requests, at the selected version.</p>
-      </a>
-    </nav>
+        <nav class="cards" aria-label="Documentation">
+          <a class="card" id="link-docs" href="stable/">
+            <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></span>
+            <h3>Documentation</h3>
+            <p>Installation, a quick start, the feature list and the API reference.</p>
+            <span class="go">Read the docs <span aria-hidden="true">→</span></span>
+          </a>
+          <a class="card" id="link-tutorials" href="stable/tutorials/">
+            <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 9-3 3 3 3M16 9l3 3-3 3M13.5 6l-3 12"/></svg></span>
+            <h3>Tutorials</h3>
+            <p>Worked, runnable examples: compliance, stress, heat, buckling, level sets, trusses and more.</p>
+            <span class="go">Try an example <span aria-hidden="true">→</span></span>
+          </a>
+          <a class="card" id="link-book" href="stable/book/">
+            <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z"/></svg></span>
+            <h3>Theory book</h3>
+            <p>The methods behind the package, from finite elements to optimizers, with figures and animations.</p>
+            <span class="go">Open the book <span aria-hidden="true">→</span></span>
+          </a>
+          <a class="card" id="link-source" href="https://github.com/JuliaTopOpt/TopOpt.jl">
+            <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-10.5 6"/></svg></span>
+            <h3>Source code</h3>
+            <p>The package on GitHub: code, issues and pull requests, at the selected version.</p>
+            <span class="go">View on GitHub <span aria-hidden="true">→</span></span>
+          </a>
+        </nav>
+      </div>
+    </section>
   </main>
+
   <footer>
-    TopOpt.jl is MIT licensed. Book text, figures and animations: CC BY-NC 4.0.
+    <div class="wrap">
+      <span>TopOpt.jl is MIT licensed. Book text, figures and animations: CC BY-NC 4.0.</span>
+      <nav aria-label="Footer">
+        <a href="https://github.com/JuliaTopOpt/TopOpt.jl/issues">Issues</a>
+        <a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/NEWS.md">Release notes</a>
+        <a href="https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/CITATION.bib">Cite</a>
+      </nav>
+    </div>
   </footer>
+
   <script>
   (function () {
     var select = document.getElementById("version");
     var links = { docs: "", tutorials: "tutorials/", book: "book/" };
+    var REPO = "https://github.com/JuliaTopOpt/TopOpt.jl";
+    var stableTag = null;
 
     function point(v, hasBook) {
       Object.keys(links).forEach(function (k) {
@@ -128,28 +230,24 @@
         a.removeAttribute("aria-disabled");
         a.removeAttribute("tabindex");
       });
+      document.getElementById("cta-docs").href = v + "/";
+      document.getElementById("cta-tutorials").href = v + "/tutorials/";
       var book = document.getElementById("link-book");
       if (hasBook === false) {
         book.setAttribute("aria-disabled", "true");
         book.setAttribute("tabindex", "-1");
       }
+      var tag = v === "dev" ? "master" : v === "stable" ? stableTag : v;
+      document.getElementById("link-source").href = tag ? REPO + "/tree/" + tag : REPO;
     }
 
     function apply(info) {
       var v = select.value;
       var item = info && info[v];
       point(v, item ? item.book : true);
-      pointSource(v);
       var url = new URL(location.href);
       if (v === "stable") url.searchParams.delete("v"); else url.searchParams.set("v", v);
       history.replaceState(null, "", url);
-    }
-
-    var REPO = "https://github.com/JuliaTopOpt/TopOpt.jl";
-    var stableTag = null;
-    function pointSource(v) {
-      var tag = v === "dev" ? "master" : v === "stable" ? stableTag : v;
-      document.getElementById("link-source").href = tag ? REPO + "/tree/" + tag : REPO;
     }
 
     var info = null;
