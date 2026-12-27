@@ -1,0 +1,13 @@
+{
+  "stable": "v0.18.4",
+  "versions": [
+    {
+      "name": "v0.18.4",
+      "book": true
+    },
+    {
+      "name": "v0.17.4",
+      "book": true
+    }
+  ]
+}
