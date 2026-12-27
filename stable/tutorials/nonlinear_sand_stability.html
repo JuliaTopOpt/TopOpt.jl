@@ -82,7 +82,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-bc179b47d1fdd70c26a22a9a6b2101e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-864fc832d49ff735d3040b1a11ae5ad2.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -133,6 +133,121 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     "license": "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/LICENSE.md"
   }
 }
+</script>
+<!-- Stable/released book and tutorials only: a "Feedback" button at the
+     bottom right (to the left of "Cite" when there is one). It opens a panel
+     that explains how feedback works (it is collected on the development
+     version, with its Review button) and offers to open the same page there.
+     Shown only when the URL is .../stable/{book,tutorials}/... or
+     .../vX.Y.Z/{book,tutorials}/..., so dev, PR-preview and local builds are
+     unaffected. Included by docs/book/_quarto.yml and docs/tutorials/_quarto.yml. -->
+<style>
+#feedback-fab{position:fixed;right:1.2rem;bottom:1.2rem;z-index:1000;display:inline-flex;align-items:center;padding:11px 16px;border:1px solid #cbd5e1;border-radius:999px;background:#fff;color:#075e45;font:700 14px/1 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.01em;box-shadow:0 10px 28px rgba(7,69,51,.18);cursor:pointer;transition:transform 120ms ease,box-shadow 120ms ease}
+#feedback-fab:hover{transform:translateY(-1px);box-shadow:0 14px 34px rgba(7,69,51,.26)}
+#feedback-fab:focus-visible{outline:3px solid #075e45;outline-offset:2px}
+#feedback-panel{position:fixed;right:1.2rem;bottom:4.2rem;z-index:1001;width:min(460px,92vw);max-height:calc(100vh - 5.4rem);overflow:auto;background:#fff;color:#13201c;border:1px solid #d9e2de;border-radius:12px;box-shadow:0 24px 80px rgba(5,22,16,.28),0 4px 16px rgba(5,22,16,.16);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:none}
+#feedback-panel.open{display:block}
+#feedback-panel .fb-header{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;padding:.75rem 1rem;border-bottom:1px solid #d9e2de;background:linear-gradient(180deg,#fbfdfc,#f4f8f6)}
+#feedback-panel .fb-eyebrow{color:#075e45;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;margin-bottom:1px}
+#feedback-panel h2{font-size:16px;line-height:1.25;margin:0;border:0;padding:0}
+#feedback-panel #feedback-close{width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font:400 22px/1 system-ui,sans-serif;cursor:pointer}
+#feedback-panel #feedback-close:hover{background:#f7f9f8}
+#feedback-panel .fb-body{padding:.8rem 1rem 1rem}
+#feedback-panel p{margin:0 0 .55rem}
+#feedback-panel ol{margin:0 0 .8rem;padding-left:1.3rem}
+#feedback-panel li{margin:.2rem 0}
+#feedback-panel .fb-actions{display:flex;gap:.6rem;flex-wrap:wrap}
+#feedback-go{display:inline-flex;align-items:center;padding:8px 14px;border-radius:9px;background:#0b7a5a;color:#fff!important;font-weight:600;text-decoration:none}
+#feedback-go:hover{background:#075e45}
+#feedback-go:focus-visible,#feedback-panel #feedback-close:focus-visible,#feedback-panel #feedback-cancel:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+#feedback-panel #feedback-cancel{padding:8px 14px;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font-weight:600;font-size:14px;cursor:pointer}
+@media print{#feedback-fab,#feedback-panel{display:none!important}}
+</style>
+<script>
+(function () {
+  function install() {
+    var m = location.pathname.match(/^(.*\/)(stable|v\d[^\/]*)\/(book|tutorials)\/(.*)$/);
+    if (!m || document.getElementById("feedback-fab")) return;
+    var section = m[3] === "book" ? "book" : "tutorials";
+    function devUrl() { return m[1] + "dev/" + m[3] + "/" + m[4] + location.hash; }
+
+    var fab = document.createElement("button");
+    fab.id = "feedback-fab";
+    fab.type = "button";
+    fab.textContent = "Feedback";
+    fab.setAttribute("aria-controls", "feedback-panel");
+    fab.setAttribute("aria-expanded", "false");
+
+    var panel = document.createElement("div");
+    panel.id = "feedback-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-labelledby", "feedback-title");
+    panel.innerHTML =
+      '<header class="fb-header"><div><div class="fb-eyebrow">TopOpt.jl ' + section + '</div>' +
+      '<h2 id="feedback-title">Report a problem or suggest an edit</h2></div>' +
+      '<button id="feedback-close" type="button" aria-label="Close feedback dialog">\u00d7</button></header>' +
+      '<div class="fb-body">' +
+      '<p>You are reading a released version of the ' + section + '. Feedback is collected on the ' +
+      '<strong>development version</strong>, the latest unreleased text, so the button below ' +
+      'opens this same page there. Its wording may differ slightly from this release.</p>' +
+      '<p>On the development page:</p><ol>' +
+      '<li>Click the green <strong>Review</strong> button at the bottom right.</li>' +
+      '<li>Sign in with GitHub when asked (a free GitHub account is needed).</li>' +
+      '<li>In the review window, highlight the passage in the page source that your comment is about.</li>' +
+      '<li>To report a problem, choose <strong>Create GitHub issue</strong> and describe it. ' +
+      'To suggest a fix, edit the source text and choose <strong>Create draft pull request</strong>.</li>' +
+      '<li>Click <strong>Confirm &amp; submit</strong>. The authors are notified on GitHub.</li></ol>' +
+      '<div class="fb-actions"><a id="feedback-go">Go to the development version \u2192</a>' +
+      '<button id="feedback-cancel" type="button">Stay here</button></div></div>';
+
+    var go = panel.querySelector("#feedback-go");
+    go.href = devUrl();
+    window.addEventListener("hashchange", function () { go.href = devUrl(); });
+
+    function setOpen(open) {
+      panel.classList.toggle("open", open);
+      fab.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) {
+        var cite = document.getElementById("cite-panel");
+        if (cite && cite.classList.contains("open")) {
+          var close = document.getElementById("cite-close");
+          if (close) close.click();
+        }
+        go.focus();
+      }
+    }
+    function closeAndReturn() { setOpen(false); fab.focus(); }
+    fab.addEventListener("click", function () { setOpen(!panel.classList.contains("open")); });
+    panel.querySelector("#feedback-close").addEventListener("click", closeAndReturn);
+    panel.querySelector("#feedback-cancel").addEventListener("click", closeAndReturn);
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && panel.classList.contains("open")) closeAndReturn();
+    });
+
+    document.body.appendChild(fab);
+    document.body.appendChild(panel);
+
+    // Sit just to the left of the Cite button, whatever its label width.
+    var citeFab = document.getElementById("cite-fab");
+    function place() {
+      if (!citeFab) return;
+      var r = citeFab.getBoundingClientRect();
+      if (!r.width) return;
+      fab.style.right = (document.documentElement.clientWidth - r.left + 10) + "px";
+      fab.style.bottom = (window.innerHeight - r.bottom) + "px";
+    }
+    if (citeFab) {
+      // Opening the citation dialog closes this one.
+      citeFab.addEventListener("click", function () { setOpen(false); });
+      if (window.ResizeObserver) new ResizeObserver(place).observe(citeFab);
+    }
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("load", place);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", install);
+  else install();
+})();
 </script>
 
   <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
@@ -317,30 +432,30 @@ window.Quarto = {
 <span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>uf <span class="op">=</span> <span class="fu">copy</span>(solver.u[solver.free_dofs])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>converged = true
-free residual norm = 2.9749730555900526e-12</code></pre>
+free residual norm = 2.974985971789458e-12</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
 <pre><code>24-element Vector{Float64}:
- -0.03742521817610319
- -0.029100478729256245
- -0.0015646689882005819
- -0.024889729780591282
- -0.06697295886703375
- -0.08342538153631346
- -0.0051931495572910685
- -0.0848427841548457
- -0.08838896689794166
- -0.1600738916044493
+ -0.0374252181761032
+ -0.029100478729256283
+ -0.0015646689882005695
+ -0.02488972978059123
+ -0.06697295886703376
+ -0.08342538153631344
+ -0.005193149557291126
+ -0.08484278415484567
+ -0.0883889668979417
+ -0.16007389160444926
   ⋮
- -0.25650393617779027
-  0.03322868912588004
- -0.032338971189081106
-  0.05552111811134966
- -0.09165382496779292
-  0.06491998941893615
- -0.17267313860270045
-  0.06187411238631494
- -0.25785993416191966</code></pre>
+ -0.2565039361777902
+  0.033228689125880034
+ -0.03233897118908115
+  0.05552111811134961
+ -0.0916538249677929
+  0.06491998941893598
+ -0.17267313860270037
+  0.061874112386314815
+ -0.2578599341619195</code></pre>
 </div>
 </div>
 <p>The reduced <code>NonlinearResidualFun</code> and <code>NonlinearTangentFun</code> evaluate directly from the reduced state and design, without requiring a nested solve. Compare them with the solver’s converged residual and tangent:</p>
@@ -385,7 +500,7 @@ reduced tangent matches solver = 0.0</code></pre>
 <pre><code>number of element residuals = 8
 element tangent size = (8, 8)
 assembled full residual matches solver = 0.0
-assembled full tangent matches solver = 1.4894649328968775e-16</code></pre>
+assembled full tangent matches solver = 1.1425495133384694e-16</code></pre>
 </div>
 </div>
 <p><code>ElementResidualFun</code> and <code>ElementTangentFun</code> include the density interpolation in their element contributions; <code>AssembleResidualFun</code> subtracts nothing, so the external load and any springs must be added at the global level when assembling by hand. In contrast, <code>NonlinearResidualFun</code> includes both springs and external loads, as shown above.</p>
@@ -407,8 +522,8 @@ assembled full tangent matches solver = 1.4894649328968775e-16</code></pre>
 <span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"tangent adjoint state error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(g_u, du) <span class="op">-</span> fd_u) <span class="op">/</span> <span class="fu">abs</span>(fd_u))</span>
 <span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"tangent adjoint design error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(g_x, dx) <span class="op">-</span> fd_x) <span class="op">/</span> <span class="fu">abs</span>(fd_x))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>tangent adjoint state error = 1.1813230750400068e-9
-tangent adjoint design error = 2.3109923785882032e-10</code></pre>
+<pre><code>tangent adjoint state error = 5.290475471022497e-10
+tangent adjoint design error = 2.3109679314378915e-10</code></pre>
 </div>
 </div>
 <p>The residual block has its own reverse rule. Check it in the same directional way at a slightly perturbed state, where the residual is nonzero and the relative error is meaningful (at an exact equilibrium the residual vanishes and a centered difference of its squared norm is dominated by roundoff):</p>
@@ -422,8 +537,8 @@ tangent adjoint design error = 2.3109923785882032e-10</code></pre>
 <span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"residual adjoint state error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(gu_r, du) <span class="op">-</span> fd_ur) <span class="op">/</span> <span class="fu">abs</span>(fd_ur))</span>
 <span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"residual adjoint design error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(gx_r, dx) <span class="op">-</span> fd_xr) <span class="op">/</span> <span class="fu">abs</span>(fd_xr))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>residual adjoint state error = 4.23272033209879e-12
-residual adjoint design error = 1.8093623884349345e-10</code></pre>
+<pre><code>residual adjoint state error = 4.200254720722485e-11
+residual adjoint design error = 1.8094026345126205e-10</code></pre>
 </div>
 </div>
 </section>
@@ -462,10 +577,10 @@ expanded state error = 0.0</code></pre>
 <span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"lowest eigenvalues = "</span>, sand_stability.eigenvalues)</span>
 <span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"NAND solid-energy fractions = "</span>, nand_stability.solid_energy_fraction)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>SAND stability value = 0.5167636496844901
-NAND stability value = 0.5167636496844901
+<pre><code>SAND stability value = 0.5167636496844902
+NAND stability value = 0.5167636496844902
 difference at equilibrium = 0.0
-lowest eigenvalues = [0.0029694466476251247, 0.03926511084836969]
+lowest eigenvalues = [0.0029694466476250124, 0.03926511084836939]
 NAND solid-energy fractions = [1.0, 1.0]</code></pre>
 </div>
 </div>
@@ -476,7 +591,7 @@ NAND solid-energy fractions = [1.0, 1.0]</code></pre>
 <span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>fd_sand <span class="op">=</span> (<span class="fu">sand_objective</span>(x <span class="op">.+</span> h <span class="op">.*</span> dx) <span class="op">-</span> <span class="fu">sand_objective</span>(x <span class="op">.-</span> h <span class="op">.*</span> dx)) <span class="op">/</span> (<span class="fl">2</span>h)</span>
 <span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"SAND stability design gradient error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(g_sand, dx) <span class="op">-</span> fd_sand) <span class="op">/</span> <span class="fu">abs</span>(fd_sand))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>SAND stability design gradient error = 5.7105711301193434e-8</code></pre>
+<pre><code>SAND stability design gradient error = 2.103653832055642e-8</code></pre>
 </div>
 </div>
 <p><code>SANDStabilityFun</code> also accepts <code>pseudo_mass=true</code>, <code>pseudo_mass_exponent</code>, and <code>mass_floor</code> to filter modes dominated by low-density elements, just like <code>NonlinearStabilityFun</code>; see the <a href="nonlinear_mechanics.html">Nonlinear Mechanics and Stability</a> tutorial for the pseudo-mass diagnostics and the full <code>stability_diagnostics</code> report.</p>
@@ -494,8 +609,8 @@ NAND solid-energy fractions = [1.0, 1.0]</code></pre>
 <span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"minimum eigenvalue with margin 0.5 = "</span>, <span class="fu">minimum</span>(<span class="fu">eigvals</span>(<span class="fu">Symmetric</span>(M_sand))))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>SAND/NAND matrix difference = 0.0
-symmetry error = 1.9822963803774608e-16
-minimum eigenvalue with margin 0.5 = -0.4970305533523758</code></pre>
+symmetry error = 1.510704135196192e-16
+minimum eigenvalue with margin 0.5 = -0.4970305533523749</code></pre>
 </div>
 </div>
 <p>With a positive margin of 0.5 the lowest eigenvalue is negative, so the shifted matrix is not PSD and the stability constraint is violated. With zero margin the unshifted tangent is positive definite at this equilibrium:</p>
@@ -505,7 +620,7 @@ minimum eigenvalue with margin 0.5 = -0.4970305533523758</code></pre>
 <span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"minimum eigenvalue of K_T = "</span>, <span class="fu">minimum</span>(<span class="fu">eigvals</span>(<span class="fu">Symmetric</span>(M_zero))))</span>
 <span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"K_T is positive definite = "</span>, <span class="fu">minimum</span>(<span class="fu">eigvals</span>(<span class="fu">Symmetric</span>(M_zero))) <span class="op">&gt;</span> <span class="fl">0</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>minimum eigenvalue of K_T = 0.00296944664762513
+<pre><code>minimum eigenvalue of K_T = 0.0029694466476249564
 K_T is positive definite = true</code></pre>
 </div>
 </div>
@@ -516,7 +631,7 @@ K_T is positive definite = true</code></pre>
 <span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>fd_matrix <span class="op">=</span> (<span class="fu">matrix_objective</span>(uf, x <span class="op">.+</span> h <span class="op">.*</span> dx) <span class="op">-</span> <span class="fu">matrix_objective</span>(uf, x <span class="op">.-</span> h <span class="op">.*</span> dx)) <span class="op">/</span> (<span class="fl">2</span>h)</span>
 <span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"tangent matrix design gradient error = "</span>, <span class="fu">abs</span>(<span class="fu">dot</span>(g_matrix, dx) <span class="op">-</span> fd_matrix) <span class="op">/</span> <span class="fu">abs</span>(fd_matrix))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>tangent matrix design gradient error = 2.1581976891728455e-10</code></pre>
+<pre><code>tangent matrix design gradient error = 7.958574209254916e-11</code></pre>
 </div>
 </div>
 <p>To enforce a nonlinear tangent-stability constraint in an optimization, pass <code>TangentStabilityFun(solver; margin=..., equilibrium=true)</code> (NAND) or <code>TangentStabilityFun(solver; margin=..., equilibrium=false)</code> together with the SAND state (SAND) to <code>add_sd_constraint!</code> and solve with <code>SDPBarrierAlg</code> from <code>NonconvexSemidefinite</code>, following the same semidefinite-programming workflow as the <a href="buckling.html">buckling tutorial</a>. Because <code>TangentStabilityFun</code> returns a dense matrix and evaluates eigenvalues, it is intended for moderate free-DOF counts; for larger models the book discusses compressed and low-rank alternatives.</p>

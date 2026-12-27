@@ -134,6 +134,121 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   }
 }
 </script>
+<!-- Stable/released book and tutorials only: a "Feedback" button at the
+     bottom right (to the left of "Cite" when there is one). It opens a panel
+     that explains how feedback works (it is collected on the development
+     version, with its Review button) and offers to open the same page there.
+     Shown only when the URL is .../stable/{book,tutorials}/... or
+     .../vX.Y.Z/{book,tutorials}/..., so dev, PR-preview and local builds are
+     unaffected. Included by docs/book/_quarto.yml and docs/tutorials/_quarto.yml. -->
+<style>
+#feedback-fab{position:fixed;right:1.2rem;bottom:1.2rem;z-index:1000;display:inline-flex;align-items:center;padding:11px 16px;border:1px solid #cbd5e1;border-radius:999px;background:#fff;color:#075e45;font:700 14px/1 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.01em;box-shadow:0 10px 28px rgba(7,69,51,.18);cursor:pointer;transition:transform 120ms ease,box-shadow 120ms ease}
+#feedback-fab:hover{transform:translateY(-1px);box-shadow:0 14px 34px rgba(7,69,51,.26)}
+#feedback-fab:focus-visible{outline:3px solid #075e45;outline-offset:2px}
+#feedback-panel{position:fixed;right:1.2rem;bottom:4.2rem;z-index:1001;width:min(460px,92vw);max-height:calc(100vh - 5.4rem);overflow:auto;background:#fff;color:#13201c;border:1px solid #d9e2de;border-radius:12px;box-shadow:0 24px 80px rgba(5,22,16,.28),0 4px 16px rgba(5,22,16,.16);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:none}
+#feedback-panel.open{display:block}
+#feedback-panel .fb-header{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;padding:.75rem 1rem;border-bottom:1px solid #d9e2de;background:linear-gradient(180deg,#fbfdfc,#f4f8f6)}
+#feedback-panel .fb-eyebrow{color:#075e45;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;margin-bottom:1px}
+#feedback-panel h2{font-size:16px;line-height:1.25;margin:0;border:0;padding:0}
+#feedback-panel #feedback-close{width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font:400 22px/1 system-ui,sans-serif;cursor:pointer}
+#feedback-panel #feedback-close:hover{background:#f7f9f8}
+#feedback-panel .fb-body{padding:.8rem 1rem 1rem}
+#feedback-panel p{margin:0 0 .55rem}
+#feedback-panel ol{margin:0 0 .8rem;padding-left:1.3rem}
+#feedback-panel li{margin:.2rem 0}
+#feedback-panel .fb-actions{display:flex;gap:.6rem;flex-wrap:wrap}
+#feedback-go{display:inline-flex;align-items:center;padding:8px 14px;border-radius:9px;background:#0b7a5a;color:#fff!important;font-weight:600;text-decoration:none}
+#feedback-go:hover{background:#075e45}
+#feedback-go:focus-visible,#feedback-panel #feedback-close:focus-visible,#feedback-panel #feedback-cancel:focus-visible{outline:2px solid #075e45;outline-offset:1px}
+#feedback-panel #feedback-cancel{padding:8px 14px;border:1px solid #d9e2de;border-radius:9px;background:#fff;color:#13201c;font-weight:600;font-size:14px;cursor:pointer}
+@media print{#feedback-fab,#feedback-panel{display:none!important}}
+</style>
+<script>
+(function () {
+  function install() {
+    var m = location.pathname.match(/^(.*\/)(stable|v\d[^\/]*)\/(book|tutorials)\/(.*)$/);
+    if (!m || document.getElementById("feedback-fab")) return;
+    var section = m[3] === "book" ? "book" : "tutorials";
+    function devUrl() { return m[1] + "dev/" + m[3] + "/" + m[4] + location.hash; }
+
+    var fab = document.createElement("button");
+    fab.id = "feedback-fab";
+    fab.type = "button";
+    fab.textContent = "Feedback";
+    fab.setAttribute("aria-controls", "feedback-panel");
+    fab.setAttribute("aria-expanded", "false");
+
+    var panel = document.createElement("div");
+    panel.id = "feedback-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-labelledby", "feedback-title");
+    panel.innerHTML =
+      '<header class="fb-header"><div><div class="fb-eyebrow">TopOpt.jl ' + section + '</div>' +
+      '<h2 id="feedback-title">Report a problem or suggest an edit</h2></div>' +
+      '<button id="feedback-close" type="button" aria-label="Close feedback dialog">\u00d7</button></header>' +
+      '<div class="fb-body">' +
+      '<p>You are reading a released version of the ' + section + '. Feedback is collected on the ' +
+      '<strong>development version</strong>, the latest unreleased text, so the button below ' +
+      'opens this same page there. Its wording may differ slightly from this release.</p>' +
+      '<p>On the development page:</p><ol>' +
+      '<li>Click the green <strong>Review</strong> button at the bottom right.</li>' +
+      '<li>Sign in with GitHub when asked (a free GitHub account is needed).</li>' +
+      '<li>In the review window, highlight the passage in the page source that your comment is about.</li>' +
+      '<li>To report a problem, choose <strong>Create GitHub issue</strong> and describe it. ' +
+      'To suggest a fix, edit the source text and choose <strong>Create draft pull request</strong>.</li>' +
+      '<li>Click <strong>Confirm &amp; submit</strong>. The authors are notified on GitHub.</li></ol>' +
+      '<div class="fb-actions"><a id="feedback-go">Go to the development version \u2192</a>' +
+      '<button id="feedback-cancel" type="button">Stay here</button></div></div>';
+
+    var go = panel.querySelector("#feedback-go");
+    go.href = devUrl();
+    window.addEventListener("hashchange", function () { go.href = devUrl(); });
+
+    function setOpen(open) {
+      panel.classList.toggle("open", open);
+      fab.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) {
+        var cite = document.getElementById("cite-panel");
+        if (cite && cite.classList.contains("open")) {
+          var close = document.getElementById("cite-close");
+          if (close) close.click();
+        }
+        go.focus();
+      }
+    }
+    function closeAndReturn() { setOpen(false); fab.focus(); }
+    fab.addEventListener("click", function () { setOpen(!panel.classList.contains("open")); });
+    panel.querySelector("#feedback-close").addEventListener("click", closeAndReturn);
+    panel.querySelector("#feedback-cancel").addEventListener("click", closeAndReturn);
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && panel.classList.contains("open")) closeAndReturn();
+    });
+
+    document.body.appendChild(fab);
+    document.body.appendChild(panel);
+
+    // Sit just to the left of the Cite button, whatever its label width.
+    var citeFab = document.getElementById("cite-fab");
+    function place() {
+      if (!citeFab) return;
+      var r = citeFab.getBoundingClientRect();
+      if (!r.width) return;
+      fab.style.right = (document.documentElement.clientWidth - r.left + 10) + "px";
+      fab.style.bottom = (window.innerHeight - r.bottom) + "px";
+    }
+    if (citeFab) {
+      // Opening the citation dialog closes this one.
+      citeFab.addEventListener("click", function () { setOpen(false); });
+      if (window.ResizeObserver) new ResizeObserver(place).observe(citeFab);
+    }
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("load", place);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", install);
+  else install();
+})();
+</script>
 
 
 <link rel="stylesheet" href="topopt-tutorials.css">
@@ -355,13 +470,13 @@ This program contains Ipopt, a library for large-scale nonlinear optimization.
          For more information visit https://github.com/coin-or/Ipopt
 ******************************************************************************
 
-status:                (MathOptInterface.LOCALLY_SOLVED, MathOptInterface.FEASIBLE_POINT)
-binary: compliance     4.957, volume 0.484
-best bound:            4.957
-relative gap:          0.0
-B&amp;B nodes explored:    35
-objective evaluations: 237696, wall time 37.5 s
-all binary: true, bars kept: 23 of 42</code></pre>
+status:                (MathOptInterface.LOCALLY_INFEASIBLE, MathOptInterface.UNKNOWN_RESULT_STATUS)
+binary: compliance     NaN, volume NaN
+best bound:            4.7895
+relative gap:          NaN
+B&amp;B nodes explored:    3
+objective evaluations: 47271, wall time 28.0 s
+all binary: false, bars kept: 0 of 42</code></pre>
 </div>
 </div>
 <p>The status <code>LOCALLY_SOLVED</code> is the termination status Juniper reports, and the printed gap between the incumbent and the best bound is zero. Do not read that as a proof of optimality; the comparison below shows why. Juniper treats every node relaxation as a local NLP, accepts relaxations that IPOPT solves only to its “acceptable” tolerance (the hidden <em>Only almost solved</em> notices), and by default prunes with heuristics. Its bound is therefore not a rigorous lower bound, even when the relaxations are convex.</p>
@@ -392,8 +507,8 @@ Figure&nbsp;2: Left: continuous optimum (line width ∝ area). Middle: the conti
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"integrality gap (binary vs continuous): "</span>, <span class="fu">round</span>(<span class="fl">100</span> <span class="op">*</span> (c_bin <span class="op">/</span> c_cont <span class="op">-</span> <span class="fl">1</span>); digits<span class="op">=</span><span class="fl">1</span>), <span class="st">" %"</span>)</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">"rounding loss  (rounded vs binary):     "</span>, <span class="fu">round</span>(<span class="fl">100</span> <span class="op">*</span> (c_round <span class="op">/</span> c_bin <span class="op">-</span> <span class="fl">1</span>); digits<span class="op">=</span><span class="fl">1</span>), <span class="st">" %"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>integrality gap (binary vs continuous): 3.5 %
-rounding loss  (rounded vs binary):     -2.3 %</code></pre>
+<pre><code>integrality gap (binary vs continuous): NaN %
+rounding loss  (rounded vs binary):     NaN %</code></pre>
 </div>
 </div>
 <p>The continuous optimum is the best any design can do; a binary design pays an <em>integrality gap</em> for using only full-size bars. Now look at the sign of the second line. In this run the cheap rounded design is <em>better</em> than the design branch and bound returned with a “zero gap”. The B&amp;B result is a good binary design, but not the binary optimum, and the rounded design is the better binary design found on this page. Rounding is not safe in general either: if it removes a bar that kept the structure from being a mechanism, the compliance is governed by <code>xmin</code> and explodes. Always evaluate a few candidate binary designs; do not trust either method’s result unchecked. Branch and bound is worth its cost when the design really must be binary and the problem is small: the number of nodes grows quickly with the number of bars, so for large ground structures binary methods such as <a href="tobs.html">TOBS</a> or a continuous method with a penalty are used instead.</p>
