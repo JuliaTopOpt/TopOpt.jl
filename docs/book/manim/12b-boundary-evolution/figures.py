@@ -291,14 +291,16 @@ class SensitivityMappingVariants(Scene):
         xc_l, yc = -3.45, -0.18
         r_ls = 2.0 * 0.46
         lgrid = draw_grid_panel(xc_l, yc, h=0.46, mode="gauss", support_radius=r_ls)
-        lnote = M("Gauss points · fit radius r = 2 cells", 18, MUTED).move_to([-3.45, -1.72, 0])
+        lnote = VGroup(TL(r"blue: Gauss points within $r=2$ cells (dashed)", 16, MUTED),
+                       TL(r"their fit is evaluated at the boundary point $x_\Gamma$", 16, MUTED)).arrange(DOWN, buff=0.08).move_to([-3.45, -1.85, 0])
 
         # Right: local perturbation of nodal values.
         rtitle = T("Local perturbation", 24, INK, BOLD).move_to([3.45, 1.48, 0])
         xc_r = 3.45
         support = 1.5 * 0.46
         rgrid = draw_grid_panel(xc_r, yc, h=0.46, mode="nodes", support_radius=support)
-        rnote = M("1.5-cell support · δ = 0.15", 18, MUTED).move_to([3.45, -1.72, 0])
+        rnote = VGroup(TL(r"orange: nodes within 1.5 cells of $x_\Gamma$ (dashed)", 16, MUTED),
+                       TL(r"their $\varphi$ is lowered by up to $1.5\,\delta$, $\delta=0.15$", 16, MUTED)).arrange(DOWN, buff=0.08).move_to([3.45, -1.85, 0])
 
         self.add(
             head,

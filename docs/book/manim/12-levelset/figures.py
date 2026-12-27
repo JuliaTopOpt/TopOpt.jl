@@ -522,8 +522,10 @@ class ShapeDerivative(Scene):
         rtitle = T("Hadamard shape derivative", 24, INK, BOLD).move_to([3.45, 1.45, 0])
         formula = M(r"$\dfrac{dJ}{dt} = \int_\Gamma g(x)\,V_n(x)\,ds$", 31, INK, BOLD).move_to([3.45, 0.30, 0])
         desc = VGroup(M(r"$g$: shape gradient on $\Gamma$", 20, MUTED),
-                      M(r"for compliance $g = \lambda - \varepsilon : C : \varepsilon$", 20, MUTED)
-                      ).arrange(DOWN, buff=0.18).move_to([3.45, -1.15, 0])
+                      M(r"for compliance $g = \lambda - \varepsilon : C : \varepsilon$", 20, MUTED),
+                      M(r"descent $V_n=-\tau g$ gives", 20, MUTED),
+                      M(r"$dJ/dt=-\tau\int_\Gamma g^2\,ds\le0$", 20, MUTED)
+                      ).arrange(DOWN, buff=0.14).move_to([3.45, -1.3, 0])
 
         self.add(
             head,
@@ -561,8 +563,9 @@ class LevelSetShift(Scene):
         c2p, axes = make_plot_axes(
             origin=(-5.92, -1.95), width=4.6, height=3.0,
             xlim=(0, 2), ylim=(-1, 2.2), xticks=[0, 0.5, 1, 1.5, 2], yticks=[-1, 0, 1],
-            x_label="x", y_label="φ(x)", label_font=16, tick_font=13, x_label_buff=0.45, y_label_buff=0.5,
+            x_label=None, y_label="φ(x)", label_font=16, tick_font=13, y_label_buff=0.5,
         )
+        axes.add(M("x", 16, INK).next_to(c2p(2, -1), RIGHT, buff=0.15))
         zero = DashedLine(c2p(0, 0), c2p(2, 0), color=AXIS, stroke_width=1.6, dash_length=0.06)
         g = VGroup()
         for s, col, lab in [(2.0, BLUE, "steep, |φ′| = 2"), (0.5, ORANGE, "flat, |φ′| = 0.5")]:
@@ -579,7 +582,7 @@ class LevelSetShift(Scene):
             T("flat (|φ′| = 0.5): crossing moves 0.4", 13.5, ORANGE, BOLD),
             T("signed distance (|φ′| = 1): moves exactly δ", 13.5, INK),
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to(c2p(1.12, 1.82))
-        note_l = T("solid ← φ > 0 | φ < 0 → void      dashed: φ + δ", 13, MUTED).move_to([-3.52, -2.68, 0])
+        note_l = T("solid ← φ > 0 | φ < 0 → void      dashed: φ + δ", 16, MUTED).move_to([-3.52, -2.72, 0])
 
         rtitle = T("Volume change of an outward move", 19, INK, BOLD).move_to([3.52, 1.55, 0])
         cx, cy = 3.2, -0.6
@@ -1103,7 +1106,7 @@ class StrainEnergyBoundary(Scene):
             M("High strain energy (red) pushes the boundary into the hole (add material); low energy (blue) pulls it back (remove material).", 15, MUTED),
             M(f"40 × 20 plane-stress cantilever, nine holes of radius 2, area fractions by marching squares; compliance {comp:.3f}.", 14, MUTED),
         ).arrange(DOWN, buff=0.1).move_to([0, -3.15, 0])
-        self.add(head, im, frame, bnd, arrows, support, load, cb_r, notes)
+        self.add(head, im, frame, bnd, arrows, support, load, T("load", 16, ROSE).next_to(load, DOWN, buff=0.08), cb_r, notes)
 
 
 class LevelSetMethodsOverviewStatic(Scene):
