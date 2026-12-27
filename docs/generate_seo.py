@@ -1,14 +1,23 @@
 #!/usr/bin/env python3
-"""Generate the topopt.dev root robots.txt, sitemap.xml, and redirect page.
+"""Generate the topopt.dev root files: landing page, version lists, robots.txt
+and sitemap.xml.
 
 The sitemap is built from the HTML pages in the deployed ``stable/`` tree. Each
 page's canonical link is used when present; pages deployed before canonical
 links were added are mapped from their file path.
+
+The version lists are built from the ``vX.Y.Z`` folders on gh-pages: the newest
+patch of each of the most recent minor versions that include the book.
+``versions.json`` feeds the landing page's version selector and ``versions.js``
+the version menu in the Documenter pages.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
+import re
+import shutil
 from html.parser import HTMLParser
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -16,6 +25,9 @@ from xml.sax.saxutils import escape
 BASE_URL = "https://topopt.dev"
 STABLE_URL = f"{BASE_URL}/stable"
 MAX_HEAD_BYTES = 1024 * 1024
+LANDING_PAGE = Path(__file__).resolve().parent / "landing" / "index.html"
+MAX_RECENT_VERSIONS = 5
+VERSION_DIR = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 
 
 class HeadMetadataParser(HTMLParser):
@@ -118,20 +130,44 @@ def robots_txt() -> str:
     )
 
 
-def root_index_html() -> str:
+def released_versions(gh_pages: Path) -> list[tuple[tuple[int, int, int], str]]:
+    found = []
+    for path in gh_pages.iterdir():
+        match = VERSION_DIR.match(path.name)
+        if match and path.is_dir():
+            found.append((tuple(int(g) for g in match.groups()), path.name))
+    return sorted(found, reverse=True)
+
+
+def recent_versions(gh_pages: Path) -> list[str]:
+    """Newest patch of each recent minor version that has the book."""
+    newest_patch: dict[tuple[int, int], str] = {}
+    for (major, minor, _), name in released_versions(gh_pages):
+        newest_patch.setdefault((major, minor), name)
+    recent = [
+        name
+        for _, name in sorted(newest_patch.items(), reverse=True)
+        if (gh_pages / name / "book" / "index.html").is_file()
+    ]
+    return recent[:MAX_RECENT_VERSIONS]
+
+
+def versions_json(stable: str | None, recent: list[str]) -> str:
+    data = {
+        "stable": stable,
+        "versions": [{"name": name, "book": True} for name in recent],
+    }
+    return json.dumps(data, indent=2) + "\n"
+
+
+def versions_js(recent: list[str]) -> str:
+    entries = ["stable", *recent, "dev"]
+    lines = "".join(f"  {json.dumps(name)},\n" for name in entries)
+    newest = json.dumps(recent[0] if recent else "dev")
     return (
-        "<!DOCTYPE html>\n"
-        '<html lang="en">\n'
-        "<head>\n"
-        '  <meta charset="utf-8">\n'
-        "  <title>TopOpt.jl</title>\n"
-        f'  <link rel="canonical" href="{STABLE_URL}/">\n'
-        f'  <meta http-equiv="refresh" content="0; url={STABLE_URL}/">\n'
-        "</head>\n"
-        "<body>\n"
-        f'  <p>Redirecting to the <a href="{STABLE_URL}/">TopOpt.jl documentation</a>.</p>\n'
-        "</body>\n"
-        "</html>\n"
+        f"var DOC_VERSIONS = [\n{lines}];\n"
+        f"var DOCUMENTER_NEWEST = {newest};\n"
+        'var DOCUMENTER_STABLE = "stable";\n'
     )
 
 
@@ -143,12 +179,20 @@ def main() -> None:
     stable_dir = gh_pages / "stable"
     if not stable_dir.is_dir():
         raise SystemExit(f"Missing stable site directory: {stable_dir}")
-    urls = collect_urls(stable_dir)
+    urls = [f"{BASE_URL}/", *collect_urls(stable_dir)]
+    released = released_versions(gh_pages)
+    stable = released[0][1] if released else None
+    recent = recent_versions(gh_pages)
     (gh_pages / "robots.txt").write_text(robots_txt(), encoding="utf-8")
     (gh_pages / "sitemap.xml").write_text(sitemap_xml(urls), encoding="utf-8")
-    (gh_pages / "index.html").write_text(root_index_html(), encoding="utf-8")
+    shutil.copyfile(LANDING_PAGE, gh_pages / "index.html")
+    (gh_pages / "versions.json").write_text(
+        versions_json(stable, recent), encoding="utf-8"
+    )
+    (gh_pages / "versions.js").write_text(versions_js(recent), encoding="utf-8")
     print(
-        f"Wrote robots.txt, sitemap.xml, and index.html with {len(urls)} stable URLs"
+        f"Wrote index.html, versions.json, versions.js (stable {stable}; "
+        f"{', '.join(recent)}), robots.txt, and sitemap.xml with {len(urls)} URLs"
     )
 
 
