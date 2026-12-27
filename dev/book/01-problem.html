@@ -103,7 +103,7 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-847a3a158921879617e88753e9c54843.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script src="site_libs/quarto-contrib/videojs/video.min.js"></script>
 <link href="site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
@@ -1207,7 +1207,99 @@ Figure&nbsp;6.10: <strong>Two parallel springs as <span class="math inline">\(p\
 <p>TopOpt.jl provides two complementary mechanisms.</p>
 <p><code>FixedElementProjectorFun</code> (constructed by <code>get_fixed_element_projector(problem, black_cells, white_cells)</code>) maps a vector of free design variables to a full density vector. Black elements are set to one, white elements to zero, and free elements copy their values. The optimizer sees only the free variables. The projector’s reverse-mode derivative (used by automatic differentiation) passes gradients only through the free entries and returns zero for fixed entries, so a gradient-based optimizer cannot move the fixed regions. The volume constraint counts both the fixed solid elements and the free elements; the fixed regions consume part of the volume budget. The <a href="../tutorials/fixed_elements.html">fixed elements tutorial</a> demonstrates the workflow and the immediate-error checks for overlapping black/white lists and wrong free-variable lengths.</p>
 <p>A <strong>domain mask</strong> is an optional <code>BitVector</code> (a vector of true/false flags) stored on the problem and returned by <code>getdomainmask(problem)</code> (<code>nothing</code> by default). Masked-out cells are excluded from the active design domain. <code>DensityRepresentation</code> forces masked cells to zero and zeroes their gradient; <code>VolumeFun</code> excludes them from both the volume numerator and the active-volume denominator (the total volume used to normalize the volume fraction); the level-set map also masks excluded cells. The <a href="../tutorials/levelset_representations.html">level-set representation tutorial</a> shows masks with both density and level-set representations for the L-shaped beam stress example (introduced below), and separately runs BESO/GESO on a masked density problem.</p>
-<p>The distinction between a mask and a fixed-element projector matters. A mask excludes cells from the design domain entirely and normalizes the volume over the active domain; a fixed white element is still part of the analysis mesh and carries the floor stiffness set by <span class="math inline">\(x_{\min}\)</span>, while a fixed black element contributes stiffness and volume. A load or support that falls on a masked-out or void region is a modeling error, not a valid design; the tutorials include custom checks that the mesh is connected and that loaded nodes are supported (these are tutorial checks, not package-level validation that raises an immediate error).</p>
+<p>The three kinds of non-free cells look alike in a picture but are treated differently at every stage of the computation. <a href="#tbl-fixed-masked" class="quarto-xref">Table&nbsp;<span>6.1</span></a> compares them with free cells and with cells that are absent from the mesh altogether (the L-shaped beam built with <code>mesh = :lshape</code>, whose missing corner has no elements).</p>
+<div id="tbl-fixed-masked" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-fixed-masked-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;6.1: How each kind of cell is treated. <span class="math inline">\(v_e\)</span> is the element volume.
+</figcaption>
+<div aria-describedby="tbl-fixed-masked-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Free</th>
+<th>Fixed solid (black)</th>
+<th>Fixed void (white)</th>
+<th>Masked out</th>
+<th>Not in the mesh</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Optimizer variable</td>
+<td>yes</td>
+<td>no: removed by <code>FixedElementProjectorFun</code></td>
+<td>no: removed by <code>FixedElementProjectorFun</code></td>
+<td>the entry stays in the design vector, but it is multiplied by 0 and its gradient is zeroed (BESO/GESO treat it as fixed white)</td>
+<td>no cell</td>
+</tr>
+<tr class="even">
+<td>Density before any filter</td>
+<td><span class="math inline">\(x_e\)</span></td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>Stiffness in <span class="math inline">\(K\)</span></td>
+<td>penalized, <span class="math inline">\(g(x_e)\)</span></td>
+<td>full</td>
+<td>floor stiffness from <span class="math inline">\(x_{\min}\)</span></td>
+<td>floor stiffness from <span class="math inline">\(x_{\min}\)</span></td>
+<td>none</td>
+</tr>
+<tr class="even">
+<td>Volume counted (numerator)</td>
+<td><span class="math inline">\(x_e v_e\)</span></td>
+<td><span class="math inline">\(v_e\)</span></td>
+<td>0</td>
+<td>0</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>Part of the reference volume (denominator)</td>
+<td>yes</td>
+<td>yes</td>
+<td>yes</td>
+<td><strong>no</strong></td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td>Filters</td>
+<td>averaged with neighbours</td>
+<td>its 1 is averaged into neighbours, unless re-pinned after filtering</td>
+<td>its 0 is averaged into neighbours, unless re-pinned</td>
+<td>its 0 is averaged into neighbours (filters are not mask-aware)</td>
+<td>no neighbour</td>
+</tr>
+<tr class="odd">
+<td>Loads and supports</td>
+<td>allowed, but the cell may turn void</td>
+<td>the intended place for them</td>
+<td>modeling error</td>
+<td>modeling error</td>
+<td>impossible</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Three consequences follow from the table.</p>
+<p><strong>The volume target means something different.</strong> A volume fraction is measured against the reference volume, and only a mask changes it. On the <span class="math inline">\(20\times20\)</span> L-beam grid of <a href="#fig-fixed-regions-masks" class="quarto-xref">Figure&nbsp;<span>6.11</span></a> the masked corner holds 100 of the 400 cells. With the mask, <span class="math inline">\(V=0.5\)</span> allows 150 solid cells, half of the 300 usable ones. If the same corner were marked <em>white</em> instead, it would stay in the reference volume and <span class="math inline">\(V=0.5\)</span> would allow 200 solid cells, two thirds of the usable region. Black cells work the other way: they count as material, so a solid pad uses up part of the budget before the optimizer starts.</p>
+<p><strong>In the analysis, white and masked cells are the same.</strong> Both stay in the mesh at density 0 and carry only the floor stiffness of <span class="math inline">\(x_{\min}\)</span>, so both add a weak, nearly void region to <span class="math inline">\(K\)</span>. Only removing the cells from the mesh (as <code>LBeam(...; mesh = :lshape)</code> does) removes them from the analysis, which also makes the system smaller and better conditioned.</p>
+<p><strong>Fixed values are exact only if nothing changes them afterwards.</strong> The projector and the mask set the densities before the filter. A density filter then averages a black cell’s 1 and a white or masked cell’s 0 into the neighbouring cells, and the neighbours’ values into the fixed cells. Reapply the projector (or the mask) after filtering if the fixed regions must stay exactly 1 or 0 (see <a href="./03-filters.html">Filters and Projections</a>).</p>
+<p>A load or support that falls on a masked-out or void region is a modeling error, not a valid design; the tutorials include custom checks that the mesh is connected and that loaded nodes are supported (these are tutorial checks, not package-level validation that raises an immediate error).</p>
 <div id="fig-fixed-regions-masks" class="quarto-float quarto-figure quarto-figure-center anchored" alt="A 20 by 20 grid. The upper-right quarter is crossed out as masked. A round group of cells marked 0 sits in the upper-left arm, and a two-by-four block of cells marked 1 sits at the right edge of the lower arm where a downward load arrow acts. The top edge of the upper-left arm is clamped. A legend explains free, fixed solid, fixed void and masked cells.">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-fixed-regions-masks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">

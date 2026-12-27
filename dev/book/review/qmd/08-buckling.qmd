@@ -33,7 +33,8 @@ stress field acting on the rotation of material lines. For a tensile stress
 field, $K_\sigma$ stiffens the structure; for a compressive stress field, it
 softens it. Buckling occurs when the tensile/compressive balance is lost and
 a nonzero perturbation $\delta u$ can grow without an incremental restoring
-force.
+force. @sec-buckling-derivation derives this equation and $K_\sigma$ from the
+total potential energy.
 
 The linearized stability condition at load level $c$ is
 
@@ -106,6 +107,156 @@ the equilibrium equation makes the overall topology optimization problem
 nonconvex.
 
 ![The positive-semidefinite cone of $2\times2$ symmetric matrices $\begin{pmatrix}a&b\\b&c\end{pmatrix}$, drawn in the coordinates $((a-c)/2,\,b,\,(a+c)/2)$, where the condition $a,c\ge0$, $ac\ge b^2$ is a circular cone. The orange segment is the computed line $K+cK_\sigma$ of the two-bar truss in @fig-toggle-stability: it starts inside the cone at $c=0$ and leaves through the surface at $c=\lambda_{\mathrm{cr}}=0.2273$. For fixed displacements the matrix is affine in the design factors, so the feasible set of a linear-matrix-inequality constraint is a slice of this convex cone.](figures/08-buckling/psd_cone.png){#fig-psd-cone}
+
+## Derivation from the potential energy {#sec-buckling-derivation}
+
+The stability condition above can be derived from scratch with two
+ingredients: a strain measure that does not mistake rotation for
+deformation, and the principle that an equilibrium is stable when it is a
+minimum of the total potential energy. Linearized buckling then follows from
+one approximation, stated explicitly in Step 4.
+
+**Step 1: kinematics.** Small-strain elasticity uses
+$\varepsilon_{ij}=\tfrac12(\partial_ju_i+\partial_iu_j)$, which is not zero
+for a rigid rotation ([Nonlinear Mechanics](nonlinear-mechanics.qmd)). Buckling is a sideways
+rotation of compressed material, so we need the Green–Lagrange strain,
+written in index form (summation over repeated indices, $a$ runs over the
+displacement components):
+
+$$
+E_{ij}(u)=\underbrace{\tfrac12\left(\partial_ju_i+\partial_iu_j\right)}_{\varepsilon_{ij}(u)}
++\underbrace{\tfrac12\,\partial_iu_a\,\partial_ju_a}_{\text{quadratic part}} .
+$$
+
+The quadratic part is what @fig-fiber-geometric-stiffness shows: a fiber
+rotated by $\theta$ has zero linear strain but Green strain $\theta^2/2$.
+
+**Step 2: total potential energy.** Take a St. Venant–Kirchhoff material
+(second Piola–Kirchhoff stress $S=\mathbb C:E$, with $\mathbb C$ the same
+elasticity tensor as in linear elasticity) and a dead load $c\,f$ scaled by the
+load factor $c$:
+
+$$
+\Pi(u)=\int_\Omega \tfrac12\,E(u):\mathbb C:E(u)\,d\Omega-c\,\ell(u),
+\qquad \ell(u)=\int_\Omega f\cdot u\,d\Omega+\int_{\Gamma_N}t\cdot u\,d\Gamma .
+$$
+
+**Step 3: equilibrium and stability.** Perturb a state $u$ by $s\,v$, with
+$v$ any admissible displacement ($v=0$ on the supports), and expand
+$\Pi(u+sv)$ in $s$. The derivatives of the strain are
+
+$$
+\frac{d}{ds}E_{ij}(u+sv)\Big|_{s=0}=\varepsilon_{ij}(v)+\tfrac12\bigl(\partial_iv_a\,\partial_ju_a+\partial_iu_a\,\partial_jv_a\bigr)
+\equiv \bar E_{ij}(u;v),
+\qquad
+\frac{d^2}{ds^2}E_{ij}(u+sv)=\partial_iv_a\,\partial_jv_a .
+$$
+
+The first variation must vanish for every $v$ (equilibrium):
+
+$$
+\delta\Pi=\int_\Omega S:\bar E(u;v)\,d\Omega-c\,\ell(v)=0 .
+$$
+
+The equilibrium is **stable** if it is a strict local minimum, i.e. if the
+second variation is positive for every $v\neq0$:
+
+$$
+\delta^2\Pi(u;v)
+=\underbrace{\int_\Omega \bar E(u;v):\mathbb C:\bar E(u;v)\,d\Omega}_{\text{material term}}
++\underbrace{\int_\Omega S_{ij}\,\partial_iv_a\,\partial_jv_a\,d\Omega}_{\text{stress term}}
+\;>\;0 .
+$$
+
+The load term $c\,\ell$ is linear in $u$ and has no second variation. The
+first term is never negative. Only the second can be: it is negative when
+$S$ is compressive along the directions in which $v$ rotates the material.
+Loss of stability is the moment the stress term cancels the material term
+for some $v$, which is the buckling mode.
+
+**Step 4: the linearized-buckling approximation.** Evaluating
+$\delta^2\Pi$ exactly needs the nonlinear prebuckling path $u(c)$
+([Nonlinear Mechanics](nonlinear-mechanics.qmd)). Linearized buckling replaces it by the
+linear solution:
+
+$$
+u(c)\approx c\,u_0,\qquad K u_0=f,\qquad S\approx c\,\sigma_0,\qquad \sigma_0=\mathbb C:\varepsilon(u_0),
+$$
+
+and drops the prebuckling gradients from the material term,
+$\bar E(u;v)\approx\varepsilon(v)$. This is the single approximation of the
+method: *the structure does not rotate noticeably before it buckles*. It is
+not the same as dropping the stress term. In a bending-like mode the
+linear strain $\varepsilon(v)$ is small (the material mostly rotates), so
+the two terms of $\delta^2\Pi$ are comparable even though
+$|\sigma_0|\ll|\mathbb C|$. The dropped terms are of order
+$|\nabla u_0|$ relative to the kept ones; they are the "initial displacement"
+matrix of a full nonlinear analysis [@Bathe1996]. The result is a quadratic form
+that is affine in $c$:
+
+$$
+\delta^2\Pi\approx\int_\Omega \varepsilon(v):\mathbb C:\varepsilon(v)\,d\Omega
++c\int_\Omega \sigma_{0,ij}\,\partial_iv_a\,\partial_jv_a\,d\Omega .
+$$
+
+**Step 5: discretize.** Insert the finite-element interpolation
+$v_a=\sum_AN_A\,v_{A,a}$. The first integral is $v^{\mathsf T}Kv$ with the
+usual $K_e^0=\int_{\Omega_e}B^{\mathsf T}CB\,d\Omega$ ([Finite-Element Analysis](fea.qmd)). The second
+becomes $v^{\mathsf T}K_\sigma v$, where the element matrix is read off by
+substituting $\partial_iv_a=\sum_A\partial_iN_A\,v_{A,a}$:
+
+$$
+v^{\mathsf T}K_{\sigma,e}v=\sum_{A,B}\sum_a v_{A,a}\,
+\underbrace{\int_{\Omega_e}\partial_iN_A\,\sigma_{0,ij}\,\partial_jN_B\,d\Omega}_{H_{AB}}\;v_{B,a},
+$$
+
+which is the continuum formula derived in the next section:
+$K_{\sigma,e}=H\otimes I_d$, the same matrix $H$ for each displacement
+component. Since $\sigma_0$ is linear in $u_0$, $K_\sigma$ is linear in the
+prebuckling displacement, which is why the text writes
+$K_\sigma(u(\rho),\rho)$.
+
+**Step 6: the eigenvalue problem.** The structure is stable at load factor
+$c$ if $v^{\mathsf T}(K+cK_\sigma)v>0$ for all $v\neq0$, i.e. if
+$K+cK_\sigma\succ0$. At $c=0$ this is positive definiteness of $K$. As
+$c$ grows, the first value at which some $\phi\neq0$ makes the quadratic form
+zero is the critical load factor. There the form has a minimum at $\phi$, so
+its gradient vanishes: $(K+\lambda_{\mathrm{cr}}K_\sigma)\phi=0$, which is
+the generalized eigenproblem of the previous section. The same statement as a
+Rayleigh quotient,
+
+$$
+\lambda_{\mathrm{cr}}=\min_{\phi:\ \phi^{\mathsf T}K_\sigma\phi<0}\;
+\frac{\phi^{\mathsf T}K\phi}{-\phi^{\mathsf T}K_\sigma\phi},
+$$
+
+reads as an energy balance: the critical load is reached when the strain
+energy stored by the mode equals the energy released by the existing
+compressive stress as the material rotates into it. Only modes for which the
+stress releases energy ($\phi^{\mathsf T}K_\sigma\phi<0$) can buckle; in pure
+tension no mode qualifies and $\lambda_{\mathrm{cr}}=\infty$.
+
+**Check: Euler's formula from the same steps.** For a pinned column of
+length $L$ with axial compressive force $P$ ($\sigma_{0,11}=-P/A$) and a
+transverse deflection $w(x)$, Euler–Bernoulli kinematics turn the two terms
+of Step 4 into $\int_0^L EI\,(w'')^2dx$ and $-P\int_0^L(w')^2dx$; the second
+is the stress term with $\partial_1v_2=w'$, integrated over the cross-section.
+The Rayleigh quotient with $w=\sin(\pi x/L)$ is
+
+$$
+P_{\mathrm{cr}}=\frac{\int_0^LEI\,(w'')^2dx}{\int_0^L(w')^2dx}
+=\frac{EI\,(\pi/L)^4\,L/2}{(\pi/L)^2\,L/2}=\frac{\pi^2EI}{L^2},
+$$
+
+and since $\sin(\pi x/L)$ is the lowest eigenfunction, this is exact.
+@fig-euler-column computes the same load with beam elements and the matrix $K+cK_\sigma$.
+
+**Check: the truss bar.** For a bar with axial force $N$, the stress term
+integrated over the cross-section is $N\int_0^L (w')^2dx$ with $w$ the
+transverse displacement. A two-node bar interpolates $w$ linearly, so
+$w'=(w_2-w_1)/L$ and the term is $\frac{N}{L}(w_2-w_1)^2$, i.e.
+$\frac{N}{L}\,(b^{\mathsf T}u_e)^2$. This is the truss $K_{\sigma,e}$ below,
+obtained here without any picture.
 
 ## Geometric stiffness
 
