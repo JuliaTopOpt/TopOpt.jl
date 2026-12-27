@@ -129,7 +129,9 @@ class StickBreaking(Scene):
             dash_length=0.08,
             dashed_ratio=0.55,
         )
-        sum_note = M("m<sub>1</sub> + m<sub>2</sub> + m<sub>3</sub> = 1 automatically", 21, INK, BOLD).move_to([0, -1.62, 0])
+        sum_note = VGroup(M("m<sub>1</sub> + m<sub>2</sub> + m<sub>3</sub> = 1 automatically", 21, INK, BOLD),
+                          M("z<sub>j</sub> ∈ (0, 1): fraction of the remaining stick cut off at stage j,", 17, MUTED),
+                          M("the logistic function of an unconstrained variable y<sub>j</sub>", 17, MUTED)).arrange(DOWN, buff=0.12).move_to([0, -1.9, 0])
 
         content = VGroup(row1, cut_line, row2, sum_note).shift(DOWN * 0.55)
         self.add(head, content)
@@ -181,6 +183,7 @@ class MaterialInterpolation(Scene):
             [
                 legend_row(M("penalized p = 3", 16, INK), BLUE, sample_width=0.36),
                 legend_row(M("linear p = 1", 16, INK), ORANGE, dashed=True, sample_width=0.36),
+                legend_row(M("E<sub>soft</sub> = 1", 16, INK), ROSE, dashed=True, sample_width=0.36),
             ],
             center=c2p(0.28, 3.25),
             buff=0.08,
@@ -440,7 +443,8 @@ class SimplexStiffness(Scene):
         bar.set_fill(color=["#1E40AF", "#FFF7ED"], opacity=1).set_stroke(AXIS, 1.2)
         b1 = T("0", 13, MUTED).next_to(bar, UP, buff=0.06)
         b0 = T("1", 13, MUTED).next_to(bar, DOWN, buff=0.06)
-        self.add(head, g, bar, b1, b0)
+        bt = VGroup(T("penalized /", 16, MUTED), T("linear", 16, MUTED)).arrange(DOWN, buff=0.04).next_to(b1, UP, buff=0.1)
+        self.add(head, g, bar, b1, b0, bt)
 
 
 class SimplexFilterProjection(Scene):
@@ -519,6 +523,7 @@ class MultiMaterialRun(Scene):
         cases = [("tutorial", "soft density 0.5 (tutorial): soft E/ϱ = 2 &lt; stiff 4", 117),
                  ("lightsoft", "soft density 0.2: soft E/ϱ = 5 &gt; stiff 4", 39)]
         cols = [GRID, ORANGE, INK]
+        self.add(M(f'design colours: white = void, <span foreground="{ORANGE}">orange = soft</span>, dark = stiff', 16, MUTED).move_to([0, 2.45, 0]))
         for r, (name, lab, its) in enumerate(cases):
             cy = 0.85 - 2.95 * r
             m, img, comp = _mm_load(name)
