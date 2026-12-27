@@ -69,7 +69,7 @@ class TwoParadigms(Scene):
         self.add(M("one number ρ<sub>e</sub> in [0, 1] per element;\ngray cells are allowed but penalized", 17, MUTED)
                  .move_to([-3.4, -1.35, 0]))
         self.add(M("a function φ: <span foreground='#2563EB'>φ &gt; 0 solid</span>, "
-                   "<span foreground='#EA580C'>φ &lt; 0 void</span>;\nthe boundary is the zero contour (black)", 17, MUTED)
+                   "<span foreground='#EA580C'>φ &lt; 0 void</span>;\nthe boundary is the zero contour (black); darker = farther from it", 17, MUTED)
                  .move_to([3.4, -1.35, 0]))
         # a horizontal slice of phi through the middle row
         row = nely // 2
@@ -78,7 +78,7 @@ class TwoParadigms(Scene):
         self.add(ax, dashed_segment(c2p, 0, 0, nelx, 0, MUTED))
         pts = [c2p(j + 0.5, phi[row, j]) for j in range(nelx)]
         self.add(VMobject(color=BLUE, stroke_width=3).set_points_as_corners(pts))
-        self.add(M("φ along the middle row: it changes sign at each boundary crossing", 15, MUTED).move_to([3.4, -2.05, 0]))
+        self.add(M("φ along the middle row, elements 0 to 60:\nit changes sign at each boundary", 15, MUTED).move_to([3.4, -2.1, 0]))
         hist_note = M(f"compliance c = {comps[-1]:.1f} after {len(comps)} iterations", 15, MUTED).move_to([-3.4, -2.05, 0])
         self.add(hist_note)
 
