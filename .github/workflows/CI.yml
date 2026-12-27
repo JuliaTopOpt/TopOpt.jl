@@ -747,7 +747,8 @@ jobs:
           publish_dir: docs/build/
           destination_dir: ${{ github.ref_name }}
 
-  # Keep the site root robots.txt and sitemap.xml in sync with stable docs.
+  # Keep the site root (landing page, version lists, robots.txt, sitemap.xml)
+  # in sync with the deployed versions.
   deploy-seo:
     name: "deploy: Search engine files"
     needs: [deploy-dev, deploy-stable]
@@ -770,7 +771,7 @@ jobs:
           ref: gh-pages
           path: .gh-pages-seo
           fetch-depth: 1
-      - name: Regenerate robots.txt and sitemap.xml
+      - name: Regenerate the landing page, version lists, robots.txt and sitemap.xml
         run: python3 docs/generate_seo.py .gh-pages-seo
       # Safety net for previews that outlived their pull request: the Pages
       # site has a size limit, and over it every Pages build fails, so dev and
@@ -791,7 +792,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add robots.txt sitemap.xml index.html
+          git add robots.txt sitemap.xml index.html versions.json versions.js
           if git diff --cached --quiet; then
             echo "SEO files and previews unchanged"
             exit 0

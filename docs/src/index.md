@@ -2,21 +2,13 @@
 
 *Topology optimization in Julia: continuum and truss, 2D and 3D.*
 
-**Topology optimization** chooses where to put material inside a design region
-so that a structure performs as well as possible: stiffest for its weight,
-coolest for its heat load, safest against buckling or stress failure.
-`TopOpt` gives you the whole loop in one package: a finite-element solver for
-**structural mechanics** (linear and nonlinear elasticity) on continuum and
-truss meshes and **heat conduction** on continuum meshes, in 2D and 3D;
-density, level-set and feature-mapping design descriptions; filters and
-penalties; objectives
-and constraints that are differentiable through automatic differentiation; and
-optimizers through [`Nonconvex.jl`](https://github.com/JuliaNonconvex/Nonconvex.jl)
-(MMA, Ipopt, TOBS, Juniper and others) as well as BESO and GESO.
+`TopOpt` is a Julia package for topology optimization: finite-element analysis,
+design descriptions, filters, differentiable objectives and constraints, and
+optimizers in one loop. For an overview, other versions, the tutorials and the
+theory book, see [topopt.dev](https://topopt.dev/).
 
 ```@raw html
-<p align="center"><img src="assets/gifs/simp_cantilever.gif" width="100%" alt="A SIMP run on a 90 by 30 cantilever: the gray initial design sharpens into a black-and-white structure as the compliance falls from 946 to 187 over 91 iterations."></p>
-<p align="center"><b><a href="tutorials/">Tutorials</a></b> · <b><a href="book/index.html">Theory book</a></b> · <b><a href="#Features">Features</a></b> · <b><a href="https://github.com/JuliaTopOpt/TopOpt.jl">GitHub</a></b></p>
+<p align="center"><b><a href="https://topopt.dev/">Overview</a></b> · <b><a href="tutorials/">Tutorials</a></b> · <b><a href="book/index.html">Theory book</a></b> · <b><a href="#Features">Features</a></b> · <b><a href="https://github.com/JuliaTopOpt/TopOpt.jl">GitHub</a></b></p>
 ```
 
 ## Installation
