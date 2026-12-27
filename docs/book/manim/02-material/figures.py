@@ -417,8 +417,8 @@ class StiffnessPerVolume(Scene):
                  dashed_segment(c2p, 0, 0.125, 0.5, 0.125))
         self.add(M("ρ = 0.5:  g = 0.125", 18, ROSE, BOLD).move_to(c2p(0.56, 0.06), aligned_edge=LEFT))
         self.add(Dot(c2q(0.5, 0.25), color=ROSE, radius=0.075))
-        self.add(M("ρ = 0.5, p = 3: a quarter of the\nstiffness per volume of solid", 17, ROSE).move_to(
-            c2q(0.52, 0.12), aligned_edge=LEFT))
+        self.add(M("ρ = 0.5, p = 3:\na quarter of the stiffness\nper volume of solid", 17, ROSE).move_to(
+            c2q(0.53, 0.13), aligned_edge=LEFT))
         self.add(M("shaded: stiffness lost by\nbuying gray instead of solid", 16, MUTED).move_to(c2q(0.05, 0.86),
                                                                                              aligned_edge=LEFT))
 
@@ -605,8 +605,8 @@ class WeakModes(Scene):
         self.add(header("What the void floor punishes (computed)",
                         "Plate clamped on the left, unit load (orange). Shapes are normalized; compliance is not."))
         names = [("shadow", "loaded node inside a void hole"),
-                 ("island", "floating island in a void moat"),
-                 ("hinge", "island held by a one-node hinge")]
+                 ("island", "island in a void moat"),
+                 ("hinge", "island on a one-node hinge")]
         cols = {"shadow": BLUE, "island": ORANGE, "hinge": PURPLE}
         cell = 0.135
         tops = [2.45, 0.35, -1.75]

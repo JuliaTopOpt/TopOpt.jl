@@ -77,7 +77,7 @@ class RepresentationPipeline(Scene):
             ("Feature mapping: capsules", "CapsuleDensityMap",
              ["3 capsules: 15 variables (P, Q, r)", "signed distance to the nearest capsule", "smooth profile of the distance"]),
             ("Feature mapping: moving morphable components", "MorphableComponentDensityMap",
-             ["4 components: 24 variables (x₀, y₀, L, t₁, t₂, θ)", "K-S union of the components' TDFs", "smoothed Heaviside, averaged over nodes"]),
+             ["4 components: 24 variables", "K-S union of the components' TDFs", "smoothed Heaviside, averaged over nodes"]),
         ]
         for i, (name, api, caps) in enumerate(rows):
             ly = 4.3 - 2.75 * i

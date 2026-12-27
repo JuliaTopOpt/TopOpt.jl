@@ -438,16 +438,16 @@ class TOBSRun(Scene):
         self.add(img)
         self.add(M("<span foreground='#16A34A'>green: added</span> this step,  <span foreground='#E11D48'>red: removed</span>", 15, INK)
                  .move_to([-2.95, -2.35, 0]))
-        c2p, ax = make_plot_axes(origin=(1.65, 0.05), width=4.3, height=1.95, xlim=(0, n), ylim=(0.45, 1.02),
-                                 xticks=[0, 50, 100, 150], yticks=[0.5, 0.75, 1.0], y_label="volume",
-                                 tick_font=12, label_font=14, y_label_buff=0.55)
-        q2p, ax2 = make_plot_axes(origin=(1.65, -2.75), width=4.3, height=1.95, xlim=(0, n), ylim=(20, 40),
+        c2p, ax = make_plot_axes(origin=(2.0, 0.05), width=4.0, height=1.95, xlim=(0, n), ylim=(0.45, 1.02),
+                                 xticks=[0, 50, 100, 150], yticks=[0.5, 1.0], y_label="volume",
+                                 tick_font=12, label_font=14, y_label_buff=0.62)
+        q2p, ax2 = make_plot_axes(origin=(2.0, -2.75), width=4.0, height=1.95, xlim=(0, n), ylim=(20, 40),
                                   xticks=[0, 50, 100, 150], yticks=[20, 25, 30, 35, 40], x_label="iteration",
-                                  y_label="compliance", tick_font=12, label_font=14, x_label_buff=0.4, y_label_buff=0.55)
+                                  y_label="compliance", tick_font=12, label_font=14, x_label_buff=0.4, y_label_buff=0.62)
         self.add(ax, ax2)
         self.add(VMobject(color=TEAL, stroke_width=2.5).set_points_as_corners(
             [c2p(k, max(0.99 ** k, 0.5)) for k in range(n + 1)]).set_fill(opacity=0))
-        self.add(M("target schedule max((1−ε₁)<sup>k</sup>, 0.5)", 12, TEAL).move_to(c2p(100, 0.93)))
+        self.add(VGroup(M("target schedule", 12, TEAL), M("max((1−ε₁)<sup>k</sup>, 0.5)", 12, TEAL)).arrange(DOWN, buff=0.05).move_to(c2p(105, 0.88)))
         lab = M("iteration 0", 17, INK, BOLD).move_to([-2.95, 2.1, 0])
         stat = M(" ", 14, INK).move_to([-2.95, -2.75, 0])
         self.add(lab, stat)
@@ -512,7 +512,7 @@ class TOBSKnapsack(Scene):
         self.add(VGroup(M(f"volume {d['vol']:.3f}, target Δg = {dg:+.4f}", 14, INK),
                         M(f"<span foreground='{ROSE}'>removed: {nr}</span> solids, mostly the least valuable", 14, INK),
                         M(f"<span foreground='{GREEN}'>added: {na}</span> voids, the most valuable", 14, INK),
-                        M("The LP spends the volume budget like a knapsack:\nremove cheap solids, add valuable voids,\nuntil Δg and the caps are used up.", 14, MUTED))
+                        M("The LP spends the volume budget like a\nknapsack: remove cheap solids, add\nvaluable voids, until Δg and the caps\nare used up.", 14, MUTED))
                  .arrange(DOWN, aligned_edge=LEFT, buff=0.14).move_to([3.95, -0.3, 0]))
 
 

@@ -208,7 +208,7 @@ class DensityFilterKernel(Scene):
             label_font=18,
             tick_font=14,
             x_label_buff=0.48,
-            y_label_buff=0.75,
+            y_label_buff=0.6,
         )
         shade = Polygon(
             c2p(0, 0),
@@ -336,17 +336,17 @@ class TwoStageOperator(Scene):
             return soft_blue_color(v / max_val if max_val > 0 else 0.0)
 
         act3.add(
-            cell_squares(filtered, [0, grid_cy], cell_size, spacing, color_func=filt_color, stroke_width=1.2)
+            cell_squares(filtered, [0, grid_cy - 0.25], 1.3, 1.3, color_func=filt_color, stroke_width=1.2)
         )
         for r in range(3):
             for c in range(4):
                 v = filtered[r, c]
                 if v > 1e-9:
                     act3.add(T(f"{v:.4g}", 19, INK if v < 0.2 else BG, BOLD).move_to(
-                        [(c - 1.5) * spacing, grid_cy + (1 - r) * spacing, 0]))
-        act3.add(M("Filtered field   ρ̃ = B A ρ", 28, INK, BOLD).move_to([0, -2.15, 0]))
+                        [(c - 1.5) * 1.3, grid_cy - 0.25 + (1 - r) * 1.3, 0]))
+        act3.add(M("Filtered field   ρ̃ = B A ρ", 28, INK, BOLD).move_to([0, -3.2, 0]))
         act3.add(M("0.25 + 4 × 0.125 + 4 × 0.0625 = 1: the filter spreads the cell's mass without losing any",
-                   20, MUTED).move_to([0, -2.75, 0]))
+                   20, MUTED).move_to([0, -3.8, 0]))
         self.play(FadeOut(act2), run_time=0.5)
         self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.6)
         self.wait(8.0)  # formula plus a 20-word sentence
@@ -520,11 +520,11 @@ class ProjectionContinuation(Scene):
         cs = [h[2] for h in hist]
         gs = [topopt_simp.grayness(h[5]) for h in hist]
         n_it = its[-1]
-        c2p, ax = make_plot_axes(origin=(-5.7, -3.35), width=5.0, height=1.9, xlim=(0, n_it), ylim=(180, 260),
+        c2p, ax = make_plot_axes(origin=(-5.7, -3.12), width=5.0, height=1.75, xlim=(0, n_it), ylim=(180, 260),
                                  xticks=[0, n_it // 2, n_it], yticks=[180, 220, 260],
                                  x_label="iteration", y_label="compliance (clipped at 260)", tick_font=13, label_font=15,
                                  y_label_buff=0.7)
-        c2q, ax2 = make_plot_axes(origin=(1.2, -3.35), width=5.0, height=1.9, xlim=(0, n_it), ylim=(0, 1),
+        c2q, ax2 = make_plot_axes(origin=(1.2, -3.12), width=5.0, height=1.75, xlim=(0, n_it), ylim=(0, 1),
                                   xticks=[0, n_it // 2, n_it], yticks=[0, 0.5, 1], ytick_labels=["0", "50%", "100%"],
                                   x_label="iteration", y_label="grayness", tick_font=13, label_font=15,
                                   y_label_buff=0.7)
@@ -985,7 +985,7 @@ class FilterCatalogue(Scene):
             self.add(T(names[k], 16, INK, BOLD).move_to([x0, 2.5, 0]))
             self.add(framed(crop / crop.max(), 2.1, (x0, 1.55), cmap="blue", scale=16))
             reach = int((col > 0.01 * col.max()).sum())
-            self.add(T(f"{reach} elements above 1% of peak", 13, MUTED).move_to([x0, 0.65, 0]))
+            self.add(T(f"{reach} cells > 1% of peak", 13, MUTED).move_to([x0, 0.65, 0]))
             d = r["designs"][k]
             self.add(framed(d["x"], w, (x0, -0.3), scale=max(1, 300 // nx)))
             self.add(M(f"c = {d['c']:.1f}, gray {100 * ts.grayness(d['x']):.0f}%", 15, INK)

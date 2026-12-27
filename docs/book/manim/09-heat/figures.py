@@ -460,7 +460,7 @@ class HeatPlatePenalty(Scene):
         self.add(header("Heat flux in a solid plate, and what the penalty does",
                         "unit flux on the top edge, T = 0 on the bottom edge, insulated sides (computed)"))
         # left: temperature + flux arrows
-        self.add(rounded_panel([-3.7, -0.45, 0], 6.6, 5.7))
+        self.add(rounded_panel([-3.7, -0.55, 0], 6.6, 5.9))
         self.add(T("solid plate (40 × 20): temperature and flux", 16, INK, BOLD).move_to([-3.7, 1.95, 0]))
         T_ = d["T"]
         w = 5.8
@@ -485,18 +485,18 @@ class HeatPlatePenalty(Scene):
         self.add(M(f"T from 0 (bottom) to {T_.max():.1f} (top);  J<sub>T</sub> = {d['c_solid']:.1f} at full volume", 14, INK)
                  .next_to(below, DOWN, buff=0.48))
         # right: p = 1 vs continuation
-        self.add(rounded_panel([3.45, -0.45, 0], 7.0, 5.7))
+        self.add(rounded_panel([3.45, -0.55, 0], 7.0, 5.9))
         self.add(T("80 × 40, volume 0.3: penalty p = 1 versus p = 1 → 2 → 3", 16, INK, BOLD).move_to([3.45, 1.95, 0]))
-        for k, (key, lab) in enumerate([("1", "p = 1 (200 iterations)"), ("3", "p = 1 → 2 → 3 (40 + 40 + 120)")]):
-            y = 0.75 - 2.35 * k
-            im = _img(d[f"x{key}"], density_color, 3.3).move_to([1.95, y, 0])
+        for k, (key, lab) in enumerate([("1", "p = 1 (200 iterations)"), ("3", "p = 1 → 2 → 3\n(40 + 40 + 120 iterations)")]):
+            y = 0.85 - 2.05 * k
+            im = _img(d[f"x{key}"], density_color, 3.0).move_to([1.85, y, 0])
             self.add(im)
             self.add(VGroup(M(lab, 14, INK, BOLD),
                             M(f"J<sub>T</sub> = {float(d[f'c{key}']):.1f}", 14, INK),
                             M(f"gray (0.1–0.9): {100 * float(d[f'g{key}']):.0f}%", 14, INK))
                      .arrange(DOWN, aligned_edge=LEFT, buff=0.08).next_to(im, RIGHT, buff=0.25))
-        self.add(M("With p = 1 the uniform gray start is already optimal (k is linear in ρ, so\nspreading material costs nothing) and nothing moves; p = 3 makes gray\ninefficient and forces a 0/1 design. Each J<sub>T</sub> uses its own interpolation.",
-                   12, MUTED).move_to([3.45, -2.95, 0]))
+        self.add(M("With p = 1 the uniform gray start is already optimal\n(k is linear in ρ, so spreading material costs nothing)\nand nothing moves; p = 3 makes gray inefficient and\nforces a 0/1 design. Each J<sub>T</sub> uses its own interpolation.",
+                   12, MUTED).move_to([3.45, -2.78, 0]))
 
 
 class HeatConductivityBounds(Scene):
@@ -514,15 +514,15 @@ class HeatConductivityBounds(Scene):
         # 2D Hashin-Shtrikman bounds
         hs_up = k1 + (1 - rho) / (1 / (k0 - k1) + rho / (2 * k1))
         simp3 = k0 + (k1 - k0) * rho ** 3
-        c2p, axes = make_plot_axes(origin=(-5.4, -2.6), width=5.4, height=4.2, xlim=(0, 1), ylim=(0, 1),
+        c2p, axes = make_plot_axes(origin=(-5.2, -2.6), width=5.2, height=4.2, xlim=(0, 1), ylim=(0, 1),
                                    xticks=[0, 0.25, 0.5, 0.75, 1], yticks=[0, 0.25, 0.5, 0.75, 1],
                                    x_label="solid fraction ρ", y_label="effective conductivity k<sub>eff</sub>",
-                                   tick_font=13, label_font=16, x_label_buff=0.45, y_label_buff=0.6)
+                                   tick_font=13, label_font=16, x_label_buff=0.45, y_label_buff=0.72)
         self.add(axes)
-        curves = [(par, BLUE, "parallel laminate (upper bound, layers along the flux)"),
+        curves = [(par, BLUE, "parallel laminate (upper bound,\nlayers along the flux)"),
                   (hs_up, TEAL, "Hashin–Shtrikman upper bound (isotropic)"),
                   (simp3, ORANGE, "SIMP, p = 3"),
-                  (ser, ROSE, "series laminate (lower bound, layers across the flux)")]
+                  (ser, ROSE, "series laminate (lower bound,\nlayers across the flux)")]
         for y, col, _ in curves:
             self.add(VMobject(color=col, stroke_width=4).set_points_as_corners([c2p(a, b) for a, b in zip(rho, y)]))
         self.add(legend_block([legend_row(M(lab, 13, INK), col) for _, col, lab in curves], [3.45, 1.2, 0]))
@@ -555,7 +555,7 @@ class VolumeToPointTree(Scene):
         lo, hi = np.log10(hist[:, 1].min()), np.log10(hist[:, 1].max())
         step = 0.5 if hi - lo > 1.0 else 0.1
         yt = [round(v, 1) for v in np.arange(np.ceil(lo / step) * step, hi + 1e-9, step)]
-        c2p, axes = make_plot_axes(origin=(1.2, -2.4), width=4.4, height=3.6, xlim=(0, len(hist)), ylim=(np.log10(hist[:, 1].min()) - 0.1, np.log10(hist[:, 1].max()) + 0.1),
+        c2p, axes = make_plot_axes(origin=(1.4, -2.4), width=4.2, height=3.6, xlim=(0, len(hist)), ylim=(np.log10(hist[:, 1].min()) - 0.1, np.log10(hist[:, 1].max()) + 0.1),
                                    xticks=[0, 40, 80, 120, 160, 200], yticks=yt, x_label="iteration",
                                    y_label="log<sub>10</sub> J<sub>T</sub>", tick_font=12, label_font=15,
                                    x_label_buff=0.4, y_label_buff=0.62)
@@ -647,11 +647,12 @@ class HeatFinConvection(Scene):
         rgb = np.where(np.isnan(dQ)[..., None], base, col)[::-1]
         im2 = _rgb_img(rgb, 3.8).move_to([0.25, -0.2, 0])
         self.add(SurroundingRectangle(im2, buff=0, color=GRID, stroke_width=1), im2)
-        self.add(VGroup(M("solid boundary element removed, or", 12, INK),
-                        M("fluid element next to the solid filled;", 12, INK),
-                        M(f"red: Q rises (up to +{np.nanmax(dQ):.3f}); colours clipped at ±{S}", 12, ROSE),
-                        M(f"blue: Q falls (down to {np.nanmin(dQ):.3f})", 12, BLUE))
-                 .arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([0.25, -2.45, 0]))
+        self.add(VGroup(M("solid boundary element removed,", 12, INK),
+                        M("or fluid neighbour filled;", 12, INK),
+                        M(f"red: Q rises (up to +{np.nanmax(dQ):.3f})", 12, ROSE),
+                        M(f"blue: Q falls (down to {np.nanmin(dQ):.3f})", 12, BLUE),
+                        M(f"colours clipped at ±{S}", 12, MUTED))
+                 .arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([0.25, -2.5, 0]))
         # right: what the numbers say
         self.add(T("what this shows", 15, INK, BOLD).move_to([4.75, 1.95, 0]))
         fin_rem = dQ[4:24, 19:21]

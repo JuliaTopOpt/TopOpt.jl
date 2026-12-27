@@ -77,7 +77,7 @@ class CapsuleMap(Scene):
 
         # right: the two boundary profiles against the signed distance
         panel_r = rounded_panel([3.85, -0.75], 5.9, 5.2)
-        c2p, axg = make_plot_axes((1.75, -2.2), 4.3, 2.9, (-2, 2), (0, 1), [-2, -1, 0, 1, 2], [0, 0.5, 1],
+        c2p, axg = make_plot_axes((1.95, -2.2), 4.15, 2.9, (-2, 2), (0, 1), [-2, -1, 0, 1, 2], [0, 0.5, 1],
                                   x_label="signed distance s", y_label="density ψ", tick_font=16, label_font=19,
                                   y_label_buff=0.7)
         band = Polygon(c2p(-W, 0), c2p(W, 0), c2p(W, 1), c2p(-W, 1), fill_color=AMBER_BG, fill_opacity=1, stroke_width=0)
@@ -184,7 +184,7 @@ class MMCComponent(Scene):
             legend_row(M("φ &gt; 0  inside", 16, INK), BLUE),
             legend_row(M("φ &lt; 0  outside", 16, INK), ORANGE),
             legend_row(M("φ = 0  boundary", 16, INK), INK),
-        ).arrange(RIGHT, buff=0.35).move_to([-3.45, -2.6, 0])
+        ).arrange(RIGHT, buff=0.22).move_to([-3.45, -2.6, 0])
         self.add(panel_l, im, outline, axis, dot, lc, lL, t1l, t2l, lt1, lt2, arc, href, lth, leg)
 
         # right top: the smoothed Heaviside function
@@ -207,7 +207,7 @@ class MMCComponent(Scene):
         sc2 = 4.2 / 2.0
         outline2 = Polygon(*[np.array([ox2 + sc2 * p[0], oy2 + sc2 * p[1], 0]) for p in component_outline(d)],
                            stroke_color=ORANGE, stroke_width=2.5)
-        cap2 = T("element densities, 40 × 20 mesh: mean of the nodal H(φ)", 15, MUTED).next_to(im2, UP, buff=0.12)
+        cap2 = T("element densities, 40 × 20 mesh: mean of nodal H(φ)", 15, MUTED).next_to(im2, UP, buff=0.12)
         self.add(panel_r, band, axg, hc, bl, im2, outline2, cap2)
 
 

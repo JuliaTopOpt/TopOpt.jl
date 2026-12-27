@@ -202,7 +202,7 @@ class EigenCrossing(Scene):
         left = rounded_panel([-3.05, -0.55], 7.7, 5.75)
         it = np.arange(len(h))
         c2p, ax = make_plot_axes(
-            (-5.85, -2.7), 6.0, 4.35, (0, len(h) - 1), (0.01, 0.036),
+            (-5.7, -2.7), 5.9, 4.35, (0, len(h) - 1), (0.01, 0.036),
             [0, 20, 40, 60, 80, 100], [0.01, 0.015, 0.02, 0.025, 0.03, 0.035],
             ytick_labels=["0.010", "0.015", "0.020", "0.025", "0.030", "0.035"],
             x_label="MMA iteration", y_label="angular frequency ω", y_label_buff=0.95,

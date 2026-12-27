@@ -448,11 +448,11 @@ class LoadRankSpectrum(Scene):
         self.add(header("When does the SVD save solves?",
                         "singular values of two 100-scenario load matrices on a 40 × 20 cantilever (computed)"))
         self.add(rounded_panel([-2.3, -0.45, 0], 8.6, 5.7), rounded_panel([4.4, -0.45, 0], 3.9, 5.7))
-        c2p, ax = make_plot_axes(origin=(-5.75, -2.5), width=7.2, height=4.0, xlim=(0, 101), ylim=(-17, 2),
+        c2p, ax = make_plot_axes(origin=(-5.5, -2.5), width=6.95, height=4.0, xlim=(0, 101), ylim=(-17, 2),
                                  xticks=[1, 25, 50, 75, 100], yticks=[-16, -12, -8, -4, 0],
                                  ytick_labels=["1e-16", "1e-12", "1e-8", "1e-4", "1"],
                                  x_label="index i", y_label="σ<sub>i</sub> / σ<sub>1</sub>", tick_font=12, label_font=15,
-                                 x_label_buff=0.42, y_label_buff=0.75)
+                                 x_label_buff=0.42, y_label_buff=0.7)
         self.add(ax)
         for key, col in [("s_low", ROSE), ("s_full", BLUE)]:
             s = d[key] / d[key][0]
@@ -460,7 +460,8 @@ class LoadRankSpectrum(Scene):
                 self.add(Dot(c2p(i + 1, np.log10(max(v, 1e-17))), radius=0.035, color=col))
         rt = float(d["rtol"])
         self.add(DashedLine(c2p(0, np.log10(rt)), c2p(101, np.log10(rt)), color=MUTED))
-        self.add(M(f"cut-off: TopOpt.jl default rtol = max(L, loaded DOFs) × eps ≈ {rt:.1e}", 13, MUTED).move_to(c2p(70, np.log10(rt) + 0.8)))
+        self.add(VGroup(M("cut-off: TopOpt.jl default rtol", 13, MUTED), M(f"= max(L, loaded DOFs) × eps ≈ {rt:.1e}", 13, MUTED))
+                 .arrange(DOWN, buff=0.06).move_to(c2p(62, np.log10(rt) + 1.25)))
         self.add(legend_block([legend_row(M("3 base loads, 100 random combinations", 14, INK), ROSE),
                                legend_row(M("100 independent point loads", 14, INK), BLUE)], c2p(55, -6.5)))
         # bars: solves needed
@@ -495,22 +496,23 @@ class HutchinsonError(Scene):
         run = np.cumsum(q) / np.arange(1, NP + 1)
         self.add(T("Hutchinson with a 3 × 3 matrix, tr A = 9", 16, INK, BOLD).move_to([-3.3, 1.95, 0]))
         self.add(M("A = [[4, 1, −2], [1, 3, 0.5], [−2, 0.5, 2]],  v<sub>k</sub> ∈ {±1}³", 13, INK).move_to([-3.3, 1.55, 0]))
-        c2p, ax = make_plot_axes(origin=(-6.0, -1.95), width=5.3, height=3.0, xlim=(0, NP), ylim=(0, 18),
+        c2p, ax = make_plot_axes(origin=(-6.0, -1.7), width=5.3, height=2.85, xlim=(0, NP), ylim=(0, 18),
                                  xticks=[0, 100, 200, 300, 400], yticks=[0, 9, 18], x_label="number of probes k",
-                                 tick_font=12, label_font=14, x_label_buff=0.4)
+                                 tick_font=12, label_font=14, x_label_buff=0.47)
         self.add(ax)
         for k in range(NP):
             self.add(Dot(c2p(k + 1, q[k]), radius=0.02, color="#94A3B8"))
         self.add(VMobject(color=ORANGE, stroke_width=3.5).set_points_as_corners([c2p(k + 1, run[k]) for k in range(NP)]))
         self.add(DashedLine(c2p(0, 9), c2p(NP, 9), color=INK))
-        self.add(M("grey: v<sup>T</sup>Av, one per probe;  orange: running mean → tr A", 12, MUTED).move_to([-3.3, -2.8, 0]))
-        self.add(M("v<sup>T</sup>Av = Σ<sub>i</sub>A<sub>ii</sub> + Σ<sub>i≠j</sub>v<sub>i</sub>v<sub>j</sub>A<sub>ij</sub>; the second sum has mean zero", 12, MUTED).move_to([-3.3, -3.08, 0]))
+        self.add(VGroup(M("grey: v<sup>T</sup>Av, one per probe;  orange: running mean → tr A", 12, MUTED),
+                        M("v<sup>T</sup>Av = Σ<sub>i</sub>A<sub>ii</sub> + Σ<sub>i≠j</sub>v<sub>i</sub>v<sub>j</sub>A<sub>ij</sub>;", 12, MUTED),
+                        M("the second sum has mean zero", 12, MUTED)).arrange(DOWN, buff=0.05).move_to([-3.3, -2.82, 0]))
         # right: relative error vs probes
         nv, hut, had = d["nv"], d["hut"], d["had"]
-        q2p, ax2 = make_plot_axes(origin=(0.9, -2.3), width=4.9, height=3.6, xlim=(0, np.log10(128)), ylim=(-3, 0.5),
+        q2p, ax2 = make_plot_axes(origin=(1.15, -2.3), width=4.7, height=3.6, xlim=(0, np.log10(128)), ylim=(-3, 0.5),
                                   xticks=[0, 1, 2], xtick_labels=["1", "10", "100"], yticks=[-3, -2, -1, 0],
                                   ytick_labels=["0.1%", "1%", "10%", "100%"], x_label="linear solves n<sub>v</sub>",
-                                  y_label="relative error", tick_font=12, label_font=14, x_label_buff=0.4, y_label_buff=0.6)
+                                  y_label="relative error", tick_font=12, label_font=14, x_label_buff=0.45, y_label_buff=0.82)
         self.add(ax2)
         self.add(VMobject(color=ORANGE, stroke_width=3.5).set_points_as_corners([q2p(np.log10(a), np.log10(b)) for a, b in zip(nv, hut)]))
         self.add(VMobject(color=PURPLE, stroke_width=3.5).set_points_as_corners([q2p(np.log10(a), np.log10(max(b, 1e-3))) for a, b in zip(nv, had)]))
@@ -535,9 +537,9 @@ class FormMonteCarlo(Scene):
             self.add(rounded_panel([cx, -0.45, 0], 4.25, 5.7))
         # panel 1: physical space
         self.add(T("physical space (P, R)", 16, INK, BOLD).move_to([-4.45, 1.95, 0]))
-        c1, a1 = make_plot_axes(origin=(-6.1, -2.3), width=3.4, height=3.4, xlim=(0.4, 2.6), ylim=(1.2, 2.8),
+        c1, a1 = make_plot_axes(origin=(-5.85, -2.15), width=3.3, height=3.3, xlim=(0.4, 2.6), ylim=(1.2, 2.8),
                                 xticks=[0.5, 1.5, 2.5], yticks=[1.5, 2, 2.5], x_label="load P", y_label="resistance R",
-                                tick_font=11, label_font=13, x_label_buff=0.38, y_label_buff=0.45)
+                                tick_font=11, label_font=13, x_label_buff=0.46, y_label_buff=0.45)
         self.add(a1)
         rng = np.random.default_rng(7)
         u = rng.normal(size=(400, 2))
@@ -546,13 +548,13 @@ class FormMonteCarlo(Scene):
             if 0.4 < p_ < 2.6 and 1.2 < r_ < 2.8:
                 self.add(Dot(c1(p_, r_), radius=0.022, color=ROSE if r_ < p_ else "#94A3B8"))
         self.add(Line(c1(1.2, 1.2), c1(2.6, 2.6), color=INK, stroke_width=3))
-        self.add(M("G = R − P = 0", 12, INK).move_to(c1(2.2, 2.75)))
+        self.add(M("G = R − P = 0", 12, INK).move_to(c1(1.75, 2.62)))
         self.add(M("failure", 12, ROSE).move_to(c1(2.2, 1.5)))
         # panel 2: u-space
         self.add(T("standard normal space u", 16, INK, BOLD).move_to([0, 1.95, 0]))
-        c2, a2 = make_plot_axes(origin=(-1.6, -2.3), width=3.4, height=3.4, xlim=(-1, 4), ylim=(-3, 2),
+        c2, a2 = make_plot_axes(origin=(-1.35, -2.15), width=3.3, height=3.3, xlim=(-1, 4), ylim=(-3, 2),
                                 xticks=[0, 2, 4], yticks=[-2, 0, 2], x_label="u<sub>1</sub> (load)", y_label="u<sub>2</sub> (resistance)",
-                                tick_font=11, label_font=13, x_label_buff=0.38, y_label_buff=0.45)
+                                tick_font=11, label_font=13, x_label_buff=0.46, y_label_buff=0.45)
         self.add(a2)
         for r in (1, 2):
             # only the part of each circle inside the axes (the full r = 2 circle crossed the axis label and card edge)
@@ -582,14 +584,14 @@ class FormMonteCarlo(Scene):
         self.add(Line(c2(0, 0), c2(*us), color=ROSE, stroke_width=3), Dot(c2(*us), radius=0.06, color=ROSE))
         self.add(M(rf"$\beta = \|u^*\| = {beta:.3f}$", 13, ROSE, BOLD).move_to(c2(1.85, 1.65))
                  .add_background_rectangle(color=PANEL, opacity=1, buff=0.04))  # left of the limit-state curve
-        self.add(M("orange: HL-RF iterates from u = 0\ndashed teal: tangent plane at u*", 11, MUTED).move_to([0, -3.05, 0]))
+        self.add(M("orange: HL-RF iterates from u = 0\ndashed teal: tangent plane at u*", 11, MUTED).move_to([0, -2.99, 0]))
         # panel 3: Monte Carlo convergence
         self.add(T("Monte Carlo versus FORM", 16, INK, BOLD).move_to([4.45, 1.95, 0]))
         n, pm = d["mc_n"], d["mc_p"]
-        c3, a3 = make_plot_axes(origin=(3.0, -1.85), width=3.3, height=3.0, xlim=(1, 6), ylim=(0, 0.012),
+        c3, a3 = make_plot_axes(origin=(3.25, -1.6), width=3.1, height=2.8, xlim=(1, 6), ylim=(0, 0.012),
                                 xticks=[2, 4, 6], xtick_labels=["10²", "10⁴", "10⁶"], yticks=[0, 0.005, 0.01],
                                 ytick_labels=["0", "0.005", "0.010"], x_label="samples N", tick_font=11, label_font=13,
-                                x_label_buff=0.38)
+                                x_label_buff=0.5)
         self.add(a3)
         band = 1.96 * np.sqrt(pf_ex * (1 - pf_ex) / n)
         lx = np.log10(n)
@@ -601,7 +603,7 @@ class FormMonteCarlo(Scene):
         self.add(VGroup(M(f"exact P<sub>f</sub> = {pf_ex:.5f}", 12, INK),
                         M(f"FORM Φ(−β) = {pf_form:.5f} ({100 * (pf_form / pf_ex - 1):+.1f}%)", 12, ROSE),
                         M("blue band: 95% Monte Carlo interval", 12, BLUE))
-                 .arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([4.45, -2.95, 0]))
+                 .arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([4.45, -2.78, 0]))
         hw = lambda N: 100 * 1.96 * np.sqrt((1 - pf_ex) / (pf_ex * N))
         self.add(M(f"95% half-width of MC: ±{hw(1e4):.0f}% at 10<sup>4</sup> samples, ±{hw(1e6):.1f}% at 10<sup>6</sup>;  HL-RF used {len(path) - 1} gradient evaluations (converged after about 4)",
                    13, MUTED).move_to([0, -3.75, 0]))
@@ -633,7 +635,7 @@ class MeanVsCVaR(Scene):
         self.add(legend_block([legend_row(M(f"mean-optimal $a = {float(d['a_mean']):.3f}$: mean {cm.mean():.2f}, $\\mathrm{{CVaR}}_{{{eta:g}}}$ {cvar(cm, eta):.2f}", 12, INK), ORANGE),
                                legend_row(M(f"CVaR-optimal $a = {float(d['a_cvar']):.2f}$: mean {cc.mean():.2f}, $\\mathrm{{CVaR}}_{{{eta:g}}}$ {cvar(cc, eta):.2f}", 12, INK), TEAL)],
                               [-3.3, 1.35, 0]))
-        self.add(M("the CVaR design is isotropic: the same compliance in every direction", 12, MUTED).move_to([-3.3, -3.05, 0]))
+        self.add(M("CVaR design: the same compliance in every direction", 12, MUTED).move_to([-3.3, -3.05, 0]))
         # right: trade-off over a
         self.add(T("mean and CVaR over the area split", 16, INK, BOLD).move_to([3.3, 1.95, 0]))
         A, mu, cv = d["A"], d["means"], d["cvars"]
@@ -723,12 +725,12 @@ class UncertaintyTaxonomy(Scene):
         titles = [("nominal", "one known load f", "min c(ρ; f)"),
                   ("robust (worst case)", "f in a bounded set 𝒰", "min max<sub>f∈𝒰</sub> c(ρ; f)"),
                   ("stochastic", "f random with a distribution", r"$\min\ \mathrm{E}[c] + \kappa\,\mathrm{std}[c]$"),
-                  ("reliability-based", "f random; failure if g(ρ, f) &lt; 0", "min V  s.t. P[g &lt; 0] ≤ P<sub>f</sub>")]
+                  ("reliability-based", "f random;\nfailure if g(ρ, f) &lt; 0", "min V  s.t. P[g &lt; 0] ≤ P<sub>f</sub>")]
         for k, (t, sub, form) in enumerate(titles):
             cx = -5.1 + 3.4 * k
             self.add(rounded_panel([cx, -0.45, 0], 3.2, 5.7))
             self.add(T(t, 15, INK, BOLD).move_to([cx, 1.95, 0]))
-            self.add(M(sub, 12, MUTED).move_to([cx, 1.6, 0]))
+            self.add(M(sub, 12, MUTED).move_to([cx, 1.6, 0], aligned_edge=UP).shift(UP * 0.12))
             beam = Rectangle(width=2.2, height=0.7, fill_color="#CBD5E1", fill_opacity=1, stroke_color=INK, stroke_width=1.5)
             beam.move_to([cx - 0.35, 0.3, 0])
             self.add(beam, Line([cx - 1.45, -0.2, 0], [cx - 1.45, 0.8, 0], color=INK, stroke_width=5))
@@ -751,13 +753,13 @@ class UncertaintyTaxonomy(Scene):
                     self.add(Line(tip, tip + m * d, color=ROSE if fail else ORANGE, stroke_width=1.2,
                                   stroke_opacity=0.9 if fail else 0.45))
                 if k == 3:
-                    self.add(M("red: samples in the failure region", 11, ROSE).move_to([cx, -1.35, 0]))
+                    self.add(M("red: samples that fail", 11, ROSE).move_to([cx, -1.35, 0]))
                 else:
                     self.add(M("a cloud of possible loads", 11, ORANGE).move_to([cx, -1.35, 0]))
             self.add(M(form, 13, BLUE, BOLD).move_to([cx, -2.1, 0]))
-        notes = ["one solve per design", "inner max: a worst-case search", "expectations: SVD, trace estimators", "inner MPP search: FORM / PMA"]
+        notes = ["one solve per design", "inner max:\na worst-case search", "expectations:\nSVD, trace estimators", "inner MPP search:\nFORM / PMA"]
         for k, n in enumerate(notes):
-            self.add(M(n, 11, MUTED).move_to([-5.1 + 3.4 * k, -2.7, 0]))
+            self.add(M(n, 11, MUTED).move_to([-5.1 + 3.4 * k, -2.75, 0]))
 
 
 # ---------------------------------------------------------------------------
@@ -779,7 +781,7 @@ class MeanStdPareto(Scene):
                         "two bars at ±45°, areas (a, 1 − a), unit load in a random direction (computed)"))
         self.add(rounded_panel([-2.2, -0.45, 0], 8.4, 5.7), rounded_panel([4.45, -0.45, 0], 4.3, 5.7))
         sel = (A > 0.35) & (A < 0.8)
-        c2p, ax = make_plot_axes(origin=(-5.7, -2.3), width=6.8, height=3.8, xlim=(2.6, 3.4), ylim=(0, 0.8),
+        c2p, ax = make_plot_axes(origin=(-5.5, -2.3), width=6.6, height=3.8, xlim=(2.6, 3.4), ylim=(0, 0.8),
                                  xticks=[2.6, 2.8, 3.0, 3.2, 3.4], yticks=[0, 0.2, 0.4, 0.6, 0.8],
                                  x_label="mean compliance", y_label="standard deviation", tick_font=12, label_font=14,
                                  x_label_buff=0.42, y_label_buff=0.6)
@@ -806,14 +808,14 @@ class MeanStdPareto(Scene):
         for r, (kap, col) in enumerate(picks):
             i = int(np.argmin(np.abs(d["kappas"] - kap)))
             a = float(d["a_opt"][i])
-            cy = 1.15 - 1.4 * r
+            cy = 1.32 - 1.3 * r
             node = np.array([5.3, cy, 0])
             for sgn, ar in ((1, a), (-1, 1 - a)):
                 sup = np.array([3.6, cy + 0.35 * sgn, 0])
                 self.add(Line(sup, node, color=col, stroke_width=2 + 14 * ar), Dot(sup, radius=0.05, color=INK))
             self.add(M(f"mean {float(d['m_opt'][i]):.2f}, std {float(d['s_opt'][i]):.2f}", 12, INK).move_to([4.45, cy - 0.65, 0]))
-        self.add(M("Weighting the spread moves the design to the\nsymmetric split, whose compliance is the same in\nevery direction: a 4.5% higher mean, zero spread.", 12, MUTED)
-                 .move_to([4.45, -2.85, 0]))
+        self.add(M("Weighting the spread moves\nthe design to the symmetric\nsplit: equal compliance in all\ndirections, +4.5% mean, no spread.", 12, MUTED)
+                 .move_to([4.45, -2.68, 0]))
 
 
 # ---------------------------------------------------------------------------

@@ -288,7 +288,7 @@ class SizingShapeTopology(Scene):
         genus = VGroup(
             T("holes: 0, and it stays 0", 16, MUTED).move_to([centers[0], -1.95, 0]),
             T("holes: 1, and it stays 1", 16, MUTED).move_to([centers[1], -1.95, 0]),
-            T("holes: 2 → 3 (the count can change)", 16, ORANGE, BOLD).move_to([centers[2], -1.95, 0]),
+            T("holes: 2 → 3 (count changes)", 16, ORANGE, BOLD).move_to([centers[2], -1.95, 0]),
         )
         self.add(head, panel_groups, sizing, shape, topo, genus)
 
@@ -448,8 +448,10 @@ def _mesh_rect(center, width, height, cols=8, rows=3):
     return g
 
 
-def _benchmark_panel(xc, title, content):
+def _benchmark_panel(xc, title, build):
     yc = -0.35
+    with font_scale(1.4):   # the schematic is scaled by 1.4 below
+        content = build()
     g = VGroup()
     g.add(rounded_panel([xc, yc, 0], 6.35, 4.55))
     g.add(T(title, 23, INK, BOLD).move_to([xc, 1.48, 0]))
@@ -504,8 +506,8 @@ class BenchmarksCantileverMBB(Scene):
     def construct(self):
         self.camera.background_color = BG
         head = header("Point-load cantilever and HalfMBB")
-        p1 = _benchmark_panel(-3.48, "Point-load cantilever", _cantilever_schematic())
-        p2 = _benchmark_panel(3.48, "HalfMBB: half of a symmetric beam", _halfmbb_schematic())
+        p1 = _benchmark_panel(-3.48, "Point-load cantilever", _cantilever_schematic)
+        p2 = _benchmark_panel(3.48, "HalfMBB: half of a symmetric beam", _halfmbb_schematic)
         self.add(head, p1, p2)
 
 
@@ -554,16 +556,16 @@ def _tiebeam_schematic():
     for xx in [block_x - 0.05, block_x + 0.05]:
         c.add(arrow([xx, beam_cy - beam_h / 2, 0], [xx, beam_cy - beam_h / 2 - 0.27, 0], color=ORANGE,
                     stroke_width=3.2, tip_length=0.09))
-    c.add(VGroup(*[T(t, 10, ORANGE, BOLD) for t in ("pressure", "2F", "(pushes in)")])
-          .arrange(DOWN, buff=0.03).move_to([beam_w / 2 + 0.27, beam_cy + 0.55, 0]))
-    c.add(T("pressure −F (pulls out)", 10, ORANGE, BOLD).move_to([block_x - 0.27, beam_cy - beam_h / 2 - 0.47, 0]))
+    c.add(VGroup(T("right end: pressure 2F (pushes in)", 10, ORANGE, BOLD),
+                 T("under the column: pressure −F (pulls out)", 10, ORANGE, BOLD))
+          .arrange(DOWN, buff=0.08, aligned_edge=LEFT).move_to([-0.05, beam_cy - 1.02, 0]))
     c.add(T("fixed", 11, INK).move_to([-beam_w / 2 + 0.1, beam_cy + 0.34, 0]))
     top = block_bottom + block_h
     for xx in (block_x - 0.07, block_x + 0.07):
         c.add(Circle(radius=0.035, color=INK, stroke_width=1.6).move_to([xx, top + 0.035, 0]))
     c.add(Line([block_x - 0.16, top + 0.075, 0], [block_x + 0.16, top + 0.075, 0], color=INK, stroke_width=2))
     c.add(M("roller: u<sub>y</sub> = 0", 10, INK).move_to([block_x - 0.75, top + 0.06, 0]))
-    c.add(T("32 × 3 beam + 1 × 4 column", 11, MUTED).move_to([-0.75, beam_cy - 0.5, 0]))
+    c.add(T("32 × 3 beam + 1 × 4 column", 11, MUTED).move_to([-0.75, beam_cy - 0.52, 0]))
     return c
 
 
@@ -571,8 +573,8 @@ class BenchmarksLBeamTieBeam(Scene):
     def construct(self):
         self.camera.background_color = BG
         head = header("L-beam and tie-beam")
-        p3 = _benchmark_panel(-3.48, "L-beam", _lbeam_schematic())
-        p4 = _benchmark_panel(3.48, "Tie-beam", _tiebeam_schematic())
+        p3 = _benchmark_panel(-3.48, "L-beam", _lbeam_schematic)
+        p4 = _benchmark_panel(3.48, "Tie-beam", _tiebeam_schematic)
         self.add(head, p3, p4)
 
 
@@ -726,7 +728,7 @@ class ForwardBackwardLoop(Scene):
         self.add(header("One iteration: a forward pass and a backward pass",
                         "Top: compute the objective. Bottom: carry its gradient back to the design. Grey tags name the chapter."))
         fw = [("x", "design", "Problem"), ("ρ̃ = Px", "filter", "Filters"), ("ρ̂ = Π(ρ̃)", "projection", "Filters"),
-              ("K = Σ g(ρ̂ₑ)Kₑ", "interpolation", "Material"), ("Ku = f", "FE solve", "FEA"),
+              ("K(ρ̂)", "interpolation", "Material"), ("Ku = f", "FE solve", "FEA"),
               ("c = fᵀu", "objective", "Problem")]
         bw = [("x̄ = Pᵀ ρ̃̄", "", "Filters"), ("ρ̃̄ = Π′ ⊙ ρ̂̄", "", "Filters"),
               ("ρ̂̄ₑ = −g′ uₑᵀKₑuₑ", "", "Sensitivities"), ("λ = u", "adjoint solve", "Sensitivities"),
@@ -763,7 +765,8 @@ class ForwardBackwardLoop(Scene):
         start = boxes_b[0].get_left() + LEFT * 0.25
         self.add(Line(start, [start[0], yf, 0], color=PURPLE, stroke_width=3))
         self.add(arrow([start[0], yf, 0], boxes_f[0].get_left(), color=PURPLE, stroke_width=3, tip_length=0.12))
-        self.add(T("optimizer update (Optimizers)", 15, PURPLE, BOLD).rotate(PI / 2).move_to([start[0] - 0.22, 0, 0]))
+        lab = T("optimizer update (Optimizers)", 15, PURPLE, BOLD)
+        self.add(lab.move_to([start[0] + 0.15 + lab.width / 2, (yf + yb) / 2 - 0.05, 0]))
         self.add(T("forward pass", 17, BLUE, BOLD).move_to([0, 2.25, 0]))
         self.add(T("backward pass (reverse-mode AD / adjoint)", 17, ORANGE, BOLD).move_to([-1.0, -2.55, 0]))
         self.add(M("a bar marks a cotangent: ρ̂̄ = ∂c/∂ρ̂.  For compliance the adjoint vector equals u, so no extra solve is needed.",
@@ -827,7 +830,7 @@ class Microstructures(Scene):
         xs = [-4.6, 0.0, 4.6]
         titles = ["cell with a rectangular hole", "rank-2 laminate", "SIMP: a uniform gray"]
         subs = ["hole size a × b and angle θ\nare the design variables",
-                "layers of layers; optimal for\ncompliance in the homogenization theory",
+                "layers of layers; optimal\nfor compliance in the\nhomogenization theory",
                 "one number ρ; stiffness ρᵖE₀\nis a fitted law, no geometry"]
         for x, t, s in zip(xs, titles, subs):
             self.add(rounded_panel([x, -0.15, 0], 4.2, 4.6), T(t, 19, INK, BOLD).move_to([x, 1.75, 0]),
@@ -873,8 +876,8 @@ class WellPosedness(Scene):
         pos = [(-4.6, 1.0), (0.0, 1.0), (4.6, 1.0), (-2.3, -2.0), (2.3, -2.0)]
         titles = ["one-node hinge", "disconnected island", "load on removable material",
                   "point load: stress singularity", "budget below the fixed solid"]
-        notes = ["the FE model passes force through\none shared node; a real part has\na connection of zero width",
-                 "a solid piece held only by void\nstiffness: compliance grows like 1/x_min",
+        notes = ["force passes through one shared\nnode: a connection of zero width",
+                 "held only by void stiffness:\ncompliance grows like 1/xₘᵢₙ",
                  "if the cells under the load may\nbecome void, the load has no path",
                  "stress near a point load grows\nwith mesh refinement",
                  "fixed solid cells already use more\nvolume than V* allows"]
@@ -913,10 +916,10 @@ class WellPosedness(Scene):
         self.add(arrow([x, y + 0.85, 0], [x, y + 0.52, 0], color=ORANGE, stroke_width=4, tip_length=0.1))
         # budget
         x, y = pos[4]
-        self.add(Rectangle(width=2.6, height=1.0, fill_color=PANEL, fill_opacity=1, stroke_color=GRID).move_to([x, y, 0]))
-        self.add(Rectangle(width=1.6, height=1.0, fill_color="#1E293B", fill_opacity=1, stroke_width=0).move_to([x - 0.5, y, 0]))
-        self.add(T("fixed solid 62%", 13, BG, BOLD).move_to([x - 0.5, y, 0]))
-        self.add(T("V* = 50%", 14, ROSE, BOLD).move_to([x + 0.85, y, 0]))
+        self.add(Rectangle(width=3.2, height=1.0, fill_color=PANEL, fill_opacity=1, stroke_color=GRID).move_to([x, y, 0]))
+        self.add(Rectangle(width=1.98, height=1.0, fill_color="#1E293B", fill_opacity=1, stroke_width=0).move_to([x - 0.61, y, 0]))
+        self.add(T("fixed 62%", 13, BG, BOLD).move_to([x - 0.61, y, 0]))
+        self.add(T("V* = 50%", 14, ROSE, BOLD).move_to([x + 0.99, y, 0]))
 
 
 class Enumeration(Scene):

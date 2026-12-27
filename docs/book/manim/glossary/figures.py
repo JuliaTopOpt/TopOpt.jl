@@ -62,7 +62,9 @@ class GlossaryVisualIndex(Scene):
             b(np.array([cx, cy - 0.12, 0]))
 
     def cap(self, c, text):
-        self.add(T(text, 12, MUTED).move_to(c + np.array([0, -PH / 2 + 0.3, 0])))
+        lines = text.split("\n")
+        self.add(VGroup(*[T(ln, 12, MUTED) for ln in lines]).arrange(DOWN, buff=0.03)
+                 .move_to(c + np.array([0, -PH / 2 + 0.3 + 0.17 * (len(lines) - 1), 0])))
 
     # (a) checkerboard: real unfiltered SIMP result, zoomed
     def checker(self, c):
@@ -71,7 +73,7 @@ class GlossaryVisualIndex(Scene):
         im = _img(_density_rgb(crop, 12), 2.9).move_to(c + np.array([0, 0.08, 0]))
         fr = Rectangle(width=im.width, height=im.height, stroke_color=AXIS, stroke_width=1.2).move_to(im)
         self.add(im, fr)
-        self.cap(c, "unfiltered SIMP run, 16 × 10 zoom")
+        self.cap(c, "unfiltered SIMP, 16 × 10 zoom")
 
     # (b) hourglass mode of a bilinear quad
     def hourglass(self, c):
@@ -88,7 +90,7 @@ class GlossaryVisualIndex(Scene):
         self.add(Dot(c, radius=0.07, color=BLUE))
         self.add(T("1 Gauss point:", 11, BLUE).move_to(c + np.array([0, -0.22, 0])))
         self.add(T("zero strain", 11, BLUE).move_to(c + np.array([0, -0.4, 0])))
-        self.cap(c, "u_x = a ξη: deforms, yet no energy")
+        self.cap(c, "u_x = a ξη: zero-energy mode")
 
     # (c) signed distance to a circle, positive inside
     def signed(self, c):
@@ -113,7 +115,7 @@ class GlossaryVisualIndex(Scene):
         self.add(Circle(radius=r0 * sc, color=INK, stroke_width=3).move_to(cc))
         self.add(T("φ > 0", 12, WHITE, BOLD).move_to(cc))
         self.add(T("φ < 0", 12, ORANGE, BOLD).move_to(cc + np.array([0.85, 0.9, 0])))
-        self.cap(c, "φ = 0 on the boundary, |∇φ| = 1")
+        self.cap(c, "φ = 0 on Γ, |∇φ| = 1")
 
     # (d) marching squares on nodal values
     def marching(self, c):
@@ -141,7 +143,7 @@ class GlossaryVisualIndex(Scene):
             for j in range(n):
                 col = BLUE if phi[i, j] > 0 else ORANGE
                 self.add(Dot(P(i, j), radius=0.06, color=col))
-        self.cap(c, "sign at nodes → straight cut in each cell")
+        self.cap(c, "node signs → a straight cut")
 
     # (e) KKT: -grad f = lambda grad g at the constrained optimum
     def kkt(self, c):
@@ -163,22 +165,21 @@ class GlossaryVisualIndex(Scene):
         self.add(T("∇f", 12, BLUE, BOLD).move_to(Q(xs + np.array([-0.85, -0.45]))))
         self.add(T("g ≤ 0", 12, GREEN).move_to(Q([0.35, 1.0])))
         self.add(T("x*", 12, INK).move_to(Q(xs + np.array([0.12, -0.42]))))  # feasible side, off the constraint line
-        self.cap(c, "at x*: ∇f + λ∇g = 0, λ = 1.5 ≥ 0")
+        self.cap(c, "∇f + λ∇g = 0, λ = 1.5 ≥ 0")
 
     # (f) PSD cone: trace-one slice of 2x2 symmetric matrices
     def psd(self, c):
-        s = 1.55
-        cc = c + np.array([0, 0.12, 0])
+        s = 1.42
+        cc = c + np.array([0, 0.2, 0])
         self.add(Square(side_length=s * 1.2, color=GRID, stroke_width=1.2, fill_color=ROSE, fill_opacity=0.08).move_to(cc))
         self.add(Circle(radius=s * 0.5, color=BLUE, stroke_width=3, fill_color=BLUE, fill_opacity=0.18).move_to(cc))
         self.add(T("PD", 13, BLUE, BOLD).move_to(cc + np.array([-0.25, 0.22, 0])))
-        self.add(T("singular", 11, BLUE).move_to(cc + np.array([s * 0.55, s * 0.42, 0])))
         self.add(T("indefinite", 11, ROSE).move_to(cc + np.array([s * 0.62 + 0.15, -s * 0.5, 0])))
         self.add(Line(cc + np.array([-s * 0.6, 0, 0]), cc + np.array([s * 0.6, 0, 0]), color=GRID, stroke_width=1))
         self.add(Line(cc + np.array([0, -s * 0.6, 0]), cc + np.array([0, s * 0.6, 0]), color=GRID, stroke_width=1))
         self.add(T("x", 11, MUTED).move_to(cc + np.array([s * 0.6 + 0.12, 0.0, 0])))
         self.add(T("y", 11, MUTED).move_to(cc + np.array([0.0, s * 0.6 + 0.14, 0])))  # above the box, not on the axis
-        self.cap(c, "[[½+x, y], [y, ½−x]] ⪰ 0  iff  x² + y² ≤ ¼")
+        self.cap(c, "[[½+x, y], [y, ½−x]] ⪰ 0 iff\nx² + y² ≤ ¼; rim: singular")
 
     # (g) MPP in standard normal space
     def mpp(self, c):
@@ -212,4 +213,4 @@ class GlossaryVisualIndex(Scene):
         self.add(T(f"β = {beta:.2f}", 12, INK).move_to(Q(us * 0.5) + np.array([-0.38, 0.12, 0])))
         self.add(T("MPP", 12, ROSE, BOLD).move_to(Q(us) + np.array([0.33, 0.12, 0])))
         self.add(T("g(u) = 0", 11, ROSE).move_to(Q([5.0, 0.2])))
-        self.cap(c, "closest failure point to the origin")
+        self.cap(c, "failure point closest to 0")

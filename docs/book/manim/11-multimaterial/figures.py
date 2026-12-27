@@ -208,7 +208,7 @@ class MaterialInterpolation(Scene):
         mass_line = plot_curve(c2pr, lambda m: 0.5 * (1 - m) + 1.0 * m, (0, 1), TEAL, stroke_width=4.4)
         soft_dot = Dot(c2pr(0, 0.5), radius=0.075, color=TEAL)
         stiff_dot = Dot(c2pr(1, 1.0), radius=0.075, color=TEAL)
-        soft_lab = M("soft 0.5", 16, TEAL, BOLD).move_to(c2pr(0.20, 0.33))
+        soft_lab = M("soft 0.5", 16, TEAL, BOLD).move_to(c2pr(0.14, 0.72))
         stiff_lab = M("stiff 1.0", 16, TEAL, BOLD).move_to(c2pr(0.72, 1.10))
 
         mmin = 1.0 / 3.0
@@ -219,10 +219,10 @@ class MaterialInterpolation(Scene):
         )
         ratio = VGroup(
             M("stiffness per mass E/ϱ:", 14, INK, BOLD),
-            M("soft 1/0.5 = 2,  stiff 4/1 = 4", 14, INK),
+            M("soft 1/0.5 = 2,  stiff 4/1 = 4:", 14, INK),
             M("the soft phase is dominated here", 14, MUTED),
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.05)
-        ratio.move_to(c2pr(0.6, 0.2)).align_to(c2pr(0.4, 0), LEFT)
+        ratio.next_to(c2pr(0.2, 0.42), DOWN, buff=0, aligned_edge=UL)
         extra = VGroup(dip, ratio)
         self.add(
             head,
@@ -517,23 +517,23 @@ class MultiMaterialRun(Scene):
                  ("lightsoft", "soft density 0.2: soft E/ϱ = 5 &gt; stiff 4", 39)]
         cols = [GRID, ORANGE, INK]
         for r, (name, lab, its) in enumerate(cases):
-            cy = 0.85 - 2.85 * r
+            cy = 0.85 - 2.95 * r
             m, img, comp = _mm_load(name)
-            self.add(rounded_panel([0, cy - 0.1, 0], 13.4, 2.65))
+            self.add(rounded_panel([0, cy - 0.1, 0], 13.4, 2.8))
             self.add(M(lab, 14, INK, BOLD).move_to([-2.9, cy + 0.95, 0]))
             rgba = np.concatenate([img, np.full(img.shape[:2] + (1,), 255.0)], axis=-1).astype(np.uint8)
             im = ImageMobject(np.kron(rgba, np.ones((6, 6, 1), dtype=np.uint8)))
             im.set_resampling_algorithm(RESAMPLING_ALGORITHMS["nearest"])
-            im.width = 7.2
-            im.move_to([-2.9, cy - 0.15, 0])
+            im.width = 6.0
+            im.move_to([-3.1, cy - 0.08, 0])
             self.add(SurroundingRectangle(im, buff=0, color=GRID, stroke_width=1), im)
             mean = m.mean(axis=0)
-            self.add(M(f"compliance {comp:.1f}, {its} MMA iterations;  mean fractions void {mean[0]:.2f}, soft {mean[1]:.2f}, stiff {mean[2]:.2f}",
-                       12, MUTED).move_to([-2.9, cy - 1.15, 0]))
+            self.add(M(f"compliance {comp:.1f}, {its} MMA iterations;\nmean fractions void {mean[0]:.2f}, soft {mean[1]:.2f}, stiff {mean[2]:.2f}",
+                       12, MUTED).move_to([-3.1, cy - 1.2, 0]))
             # histograms of each phase fraction
             c2p, ax = make_plot_axes(origin=(2.6, cy - 0.8), width=3.6, height=1.5, xlim=(0, 1), ylim=(0, 1),
                                      xticks=[0, 0.5, 1], yticks=[], x_label="phase fraction in an element",
-                                     tick_font=11, label_font=12, x_label_buff=0.36)
+                                     tick_font=11, label_font=12, x_label_buff=0.48)
             self.add(ax)
             bins = np.linspace(0, 1, 21)
             H = [np.histogram(m[:, k], bins)[0] for k in range(3)]

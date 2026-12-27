@@ -121,7 +121,7 @@ class CompleteLoop(Scene):
         out.add(T(f"c = {h[-1, 1]:.2f}   volume {h[-1, 2]:.3f}   gray {100 * _gray(x):.0f}%", 14, INK).move_to([-3.3, -1.25, 0]))
         out.add(T("History", 16, INK, BOLD).move_to([3.85, 2.4, 0]))
         lo, hi = 50, 2000
-        c2p, ax = _log_axes((1.35, -0.95), 4.6, 2.9, n, lo, hi, [100, 300, 1000], [0, 25, 50, 75, 100])
+        c2p, ax = _log_axes((1.55, -0.95), 4.45, 2.9, n, lo, hi, [100, 300, 1000], [0, 25, 50, 75, 100])
         out.add(ax, _curve(c2p, h[:, 1], lo, hi, BLUE))
         g2p = lambda i, g: c2p(i, np.log10(lo) + g * (np.log10(hi) - np.log10(lo)))
         out.add(VMobject(color=ORANGE, stroke_width=3).set_points_as_corners([g2p(i + 1, v) for i, v in enumerate(h[:, 3])]))

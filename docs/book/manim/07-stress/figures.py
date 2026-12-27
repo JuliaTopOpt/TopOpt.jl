@@ -33,9 +33,9 @@ class StressRelaxation(Scene):
         # Left: qp-relaxation, relaxed stress rho^q * sigma.
         ltitle = T("qp-relaxation, q = 0.5", 22, INK, BOLD).move_to([-3.45, 1.55, 0])
         c2p_l, axes_l = make_plot_axes(
-            origin=(-5.75, -2.05),
-            width=4.70,
-            height=2.85,
+            origin=(-5.62, -1.93),
+            width=4.60,
+            height=2.75,
             xlim=(0, 1),
             ylim=(0, 1.75),
             xticks=[0, 0.25, 0.5, 0.75, 1],
@@ -64,19 +64,19 @@ class StressRelaxation(Scene):
         cross_l = Dot(c2p_l(rho_star, 1.0), radius=0.065, color=ORANGE)
         feas_lab = T("feasible", 16, GREEN, BOLD).move_to(c2p_l(0.20, 0.36))
         xmin_dot = Dot(c2p_l(0.0, 1.5 * np.sqrt(1e-3)), radius=0.06, color=ROSE)
-        xmin_lab = M("ρ = x<sub>min</sub> = 10<sup>−3</sup>: ρ<sup>q</sup>σ = 0.03σ, not 0;\n"
-                     "fine here, but σ grows ~1/x<sub>min</sub> if the\nwhole structure turns void",
-                     12.5, ROSE).move_to(c2p_l(0.66, 0.42))
-        xmin_arrow = arrow(c2p_l(0.36, 0.30), c2p_l(0.02, 0.07), color=ROSE, stroke_width=2.5, tip_length=0.1)
+        xmin_lab = M("x<sub>min</sub> = 10<sup>−3</sup>: ρ<sup>q</sup>σ = 0.03σ,\n"
+                     "fine here, but σ grows\n~1/x<sub>min</sub> if all turns void",
+                     12.5, ROSE).move_to(c2p_l(0.975, 0.42), aligned_edge=RIGHT)
+        xmin_arrow = arrow(c2p_l(0.335, 0.1), c2p_l(0.025, 0.06), color=ROSE, stroke_width=2.5, tip_length=0.1)
         micro_lab = M("microscopic σ<sub>e</sub>", 16.5, BLUE, BOLD).move_to(c2p_l(0.30, 1.61))
         relaxed_lab = M("ρ<sub>e</sub><sup>q</sup>σ<sub>e</sub>", 17, ORANGE, BOLD).move_to(c2p_l(0.31, 1.27))
 
         # Right: epsilon-relaxation, allowed stress 1 + eps / rho.
         rtitle = T("ε-relaxation, ε = 0.06", 22, INK, BOLD).move_to([3.45, 1.55, 0])
         c2p_r, axes_r = make_plot_axes(
-            origin=(1.05, -2.05),
-            width=4.70,
-            height=2.85,
+            origin=(1.18, -1.93),
+            width=4.60,
+            height=2.75,
             xlim=(0, 1),
             ylim=(0, 2.0),
             xticks=[0, 0.25, 0.5, 0.75, 1],
@@ -167,7 +167,7 @@ class StressAggregation(Scene):
                  rounded_panel([4.45, -0.85, 0], 4.75, 5.85))
 
         # --- top: stresses and aggregate values (p = 8, gamma = 10)
-        c2p, axes = make_plot_axes(origin=(-6.2, -0.55), width=7.0, height=2.1, xlim=(0.4, N + 0.6), ylim=(0, 0.85),
+        c2p, axes = make_plot_axes(origin=(-6.05, -0.6), width=6.85, height=1.85, xlim=(0.4, N + 0.6), ylim=(0, 0.85),
                                    xticks=list(range(1, N + 1)), yticks=[0, 0.2, 0.4, 0.6, 0.8], x_label=None,
                                    y_label="stress s<sub>e</sub>", tick_font=13, label_font=15, y_label_buff=0.55)
         bars = VGroup()
@@ -184,15 +184,15 @@ class StressAggregation(Scene):
             dashed_segment(c2p, 0.4, ksv, N + 0.6, ksv, color=TEAL),
         )
         leg = VGroup(
-            legend_row(M(f"max {peak:.2f}", 14, INK), INK, dashed=True, sample_width=0.3),
-            legend_row(M(f"p-norm (p = 8) {lpn:.2f}", 14, INK), ORANGE, dashed=True, sample_width=0.3),
-            legend_row(M(f"KS (γ = 10) {ksv:.2f}", 14, INK), TEAL, dashed=True, sample_width=0.3),
-            legend_row(M(f"p-mean {pmean:.2f}", 14, INK), BLUE, dashed=True, sample_width=0.3),
-        ).arrange(RIGHT, buff=0.3).move_to([-2.55, 1.85, 0])
+            legend_row(M(f"max: {peak:.2f}", 14, INK), INK, dashed=True, sample_width=0.3),
+            legend_row(M(f"p-norm (p = 8): {lpn:.2f}", 14, INK), ORANGE, dashed=True, sample_width=0.3),
+            legend_row(M(f"KS (γ = 10): {ksv:.2f}", 14, INK), TEAL, dashed=True, sample_width=0.3),
+            legend_row(M(f"p-mean: {pmean:.2f}", 14, INK), BLUE, dashed=True, sample_width=0.3),
+        ).arrange_in_grid(rows=2, cols=2, buff=(0.4, 0.08), col_alignments="ll").move_to([-2.55, 1.68, 0])
         self.add(axes, bars, lines, leg)
 
         # --- bottom: gradient weights (share of the gradient per element)
-        c2q, axq = make_plot_axes(origin=(-6.2, -3.25), width=7.0, height=1.55, xlim=(0.4, N + 0.6), ylim=(0, 1.0),
+        c2q, axq = make_plot_axes(origin=(-6.05, -3.25), width=6.85, height=1.4, xlim=(0.4, N + 0.6), ylim=(0, 1.0),
                                   xticks=list(range(1, N + 1)), yticks=[0, 0.5, 1.0], x_label=None,
                                   y_label="gradient share", tick_font=13, label_font=15, y_label_buff=0.55)
         self.add(axq)
@@ -209,8 +209,8 @@ class StressAggregation(Scene):
             legend_row(M("p = 32", 13, INK), "#9A3412", sample_width=0.25),
             legend_row(M("γ = 10", 13, INK), TEAL, sample_width=0.25),
             legend_row(M("γ = 60", 13, INK), "#115E59", sample_width=0.25),
-        ).arrange(RIGHT, buff=0.3).move_to([-0.6, -1.35, 0]))
-        self.add(M("larger p or γ: weight\nconcentrates on element 8", 12, MUTED).move_to([-4.6, -1.35, 0]))
+        ).arrange_in_grid(rows=2, cols=2, buff=(0.35, 0.06), col_alignments="ll").move_to([0.0, -1.47, 0]))
+        self.add(M("larger p or γ: weight\nconcentrates on element 8", 12, MUTED).move_to([-4.6, -1.47, 0]))
 
         # --- right: overestimate of the upper bounds as N grows (all stresses equal)
         self.add(T("Upper bounds versus N", 18, INK, BOLD).move_to([4.45, 1.7, 0]))
@@ -665,7 +665,7 @@ class StressCornerConvergence(Scene):
                             color=MUTED, stroke_width=2, dash_length=0.06))
         slope = np.polyfit(lx[-3:], pk[-3:], 1)[0]
         self.add(M(f"corner peak: slope {slope:.2f}", 15, ROSE, BOLD).move_to(c2p(1.75, 1.83)))
-        self.add(M("dashed: Williams singularity, slope 0.455", 13, MUTED).move_to(c2p(2.25, 1.42)))
+        self.add(M("dashed: Williams singularity,\nslope 0.455", 13, MUTED).move_to(c2p(2.2, 1.40)))
         self.add(M(f"peak away from the singular points → {tab[-1, 3]:.1f}",
                    13, BLUE, BOLD).move_to(c2p(2.0, 1.18)))
         self.add(M(f"n = 20 → 320: corner peak {tab[0, 2]:.1f} → {tab[-1, 2]:.1f}", 15, INK)
@@ -707,19 +707,24 @@ class VonMisesEllipse(Scene):
         self.add(DashedLine(c2p(-1.05, -1.05), c2p(1.05, 1.05), color=PURPLE, stroke_width=2),
                  DashedLine(c2p(-0.6, 0.6), c2p(0.6, -0.6), color=PURPLE, stroke_width=2))
         self.add(backed(M("safe:\nσ<sub>vm</sub> &lt; σ<sub>lim</sub>", 15, BLUE, BOLD).move_to(c2p(-0.5, -0.2)), inside))
-        self.add(backed(M("semi-axis √2", 13, PURPLE).move_to(c2p(1.25, 1.24))))
-        self.add(backed(M("semi-axis √(2/3)", 13, PURPLE).move_to(c2p(-0.98, 0.86))))
+        self.add(backed(M("semi-axis √2", 13, PURPLE).move_to(c2p(0.3, 1.38))))
+        self.add(backed(M("semi-axis √(2/3)", 13, PURPLE).move_to(c2p(-0.88, 1.2))))
         states = [((1, 0), "uniaxial", INK), ((1, 1), "equibiaxial", INK),
                   ((1 / np.sqrt(3), -1 / np.sqrt(3)), "pure shear", INK), ((0.5, 0.2), "safe", GREEN),
                   ((1.2, -0.3), "yields", ROSE)]
         # every label sits clear of the ellipse outline, the dashed axes and the other dots
-        offs = {"uniaxial": (0.5, 0.22), "equibiaxial": (0.42, -0.08), "pure shear": (0.37, -0.22),
-                "safe": (0.14, -0.3), "yields": (0.3, -0.2)}
+        # left-edge anchors outside the ellipse (the "safe" label sits inside, centred)
+        anchors = {"uniaxial": (1.1, 0.17), "equibiaxial": (1.1, 1.02), "pure shear": (0.66, -0.93),
+                   "safe": (0.64, -0.1), "yields": (1.3, -0.45)}
         for (x, y), lab, col in states:
             vm = np.sqrt(x * x - x * y + y * y)
             self.add(Dot(c2p(x, y), radius=0.065, color=col))
-            dx, dy = offs[lab]
-            self.add(backed(M(f"{lab}\nσ<sub>vm</sub> = {vm:.2f}", 11 if lab == "safe" else 12, col).move_to(c2p(x + dx, y + dy)), inside if lab == "safe" else PANEL))
+            m = M(f"{lab}\nσ<sub>vm</sub> = {vm:.2f}", 11 if lab == "safe" else 12, col)
+            if lab == "safe":
+                m.move_to(c2p(*anchors[lab]))
+            else:
+                m.move_to(c2p(*anchors[lab]), aligned_edge=LEFT)
+            self.add(backed(m, inside if lab == "safe" else PANEL))
         txt = VGroup(
             T("Why an ellipse", 18, INK, BOLD),
             M("σ<sub>vm</sub>² = σ<sup>T</sup>Vσ is a quadratic form.", 15, INK),
@@ -777,7 +782,7 @@ class StressLBracketJulia(Scene):
         self.add(rounded_panel([4.15, -0.45, 0], 5.0, 5.7))
         self.add(T("normalized p-mean run, 4 chunks", 15, INK, BOLD).move_to([4.15, 1.95, 0]))
         n = len(h)
-        c2p, ax = make_plot_axes(origin=(2.2, -1.85), width=3.7, height=2.95, xlim=(0, n), ylim=(0, 2),
+        c2p, ax = make_plot_axes(origin=(2.2, -1.6), width=3.7, height=2.7, xlim=(0, n), ylim=(0, 2),
                                  xticks=[0, 100, 200], yticks=[0, 0.5, 1, 1.5, 2], x_label="function evaluation",
                                  tick_font=11, label_font=13, x_label_buff=0.38)
         self.add(ax)
@@ -788,8 +793,8 @@ class StressLBracketJulia(Scene):
         self.add(VMobject(color=ROSE, stroke_width=2.5).set_points_as_corners([c2p(i, min(v, 2)) for i, v in enumerate(h[:, 4])]))
         self.add(VMobject(color=BLUE, stroke_width=2.5).set_points_as_corners([c2p(i, min(v, 2)) for i, v in enumerate(h[:, 3])]))
         self.add(legend_block([legend_row(M("true peak relaxed stress / σ<sub>lim</sub>", 11, INK), ROSE),
-                               legend_row(M("constraint c·Ψ / σ<sub>lim</sub>", 11, INK), BLUE)], [4.15, 1.55, 0]))
-        self.add(M("grey lines: c is updated between chunks and the constraint\nchanges; values above 2 are drawn at 2", 11, MUTED).move_to([4.15, -2.95, 0]))
+                               legend_row(M("constraint c·Ψ / σ<sub>lim</sub>", 11, INK), BLUE)], [4.15, 1.47, 0]))
+        self.add(M("grey lines: c is updated between chunks\nand the constraint changes; values\nabove 2 are drawn at 2", 11, MUTED).move_to([4.15, -2.85, 0]))
 
 
 # ---------------------------------------------------------------------------
@@ -815,9 +820,9 @@ class PorousCellStress(Scene):
         for s in (-1, 1):
             self.add(arrow([-3.55 + s * 1.75, -0.2, 0], [-3.55 + s * 2.35, -0.2, 0], color=BLUE, stroke_width=3.5, tip_length=0.14))
         self.add(M("ε<sub>x</sub>", 15, BLUE).move_to([-3.55 + 2.1, 0.1, 0]))
-        self.add(colorbar(HEAT, [-3.55, -2.45, 0], 3.0, 0.14, [(0, "0"), (1 / 1.2, "1"), (1, "1.2")],
+        self.add(colorbar(HEAT, [-3.55, -2.3, 0], 3.0, 0.14, [(0, "0"), (0.5 / 1.2, "0.5"), (1 / 1.2, "1")],
                           title="σ<sub>vm</sub> / (E<sub>0</sub>ε)", size=12))
-        self.add(M("the struts along the load see the full strain\nand carry σ ≈ E<sub>0</sub>ε, whatever the hole size", 12, MUTED).move_to([-3.55, -3.0, 0]))
+        self.add(M("the struts along the load see the full strain\nand carry σ ≈ E<sub>0</sub>ε, whatever the hole size", 12, MUTED).move_to([-3.55, -2.98, 0]))
         rho = d["rho"]
         c2p, ax = make_plot_axes(origin=(0.6, -2.2), width=4.9, height=3.4, xlim=(0, 1), ylim=(0, 2.2),
                                  xticks=[0, 0.25, 0.5, 0.75, 1], yticks=[0, 0.5, 1, 1.5, 2],
@@ -865,7 +870,7 @@ class GrayLayerLine(Scene):
         self.add(Line(p(x0 - 0.5, y), p(x1 + 0.5, y), color=ROSE, stroke_width=4))
         self.add(M("red: the row plotted on the right", 12, ROSE).move_to([-4.4, -2.45, 0]))
         x = d["x"]
-        c2p, ax = make_plot_axes(origin=(-1.3, -2.2), width=7.2, height=3.4, xlim=(x0 - 0.5, x1 + 0.5), ylim=(0, 3),
+        c2p, ax = make_plot_axes(origin=(-1.3, -1.95), width=7.2, height=3.2, xlim=(x0 - 0.5, x1 + 0.5), ylim=(0, 3),
                                  xticks=[float(v) for v in x[::3]], xtick_labels=[f"{v:.0f}" for v in x[::3]],
                                  yticks=[0, 1, 2, 3], x_label="element centre x along the row", tick_font=12, label_font=14,
                                  x_label_buff=0.42)
@@ -874,7 +879,7 @@ class GrayLayerLine(Scene):
         self.add(M("σ<sub>lim</sub>", 13, INK).next_to(c2p(x1 + 0.5, 1), RIGHT, buff=0.08))
         gray = (d["rho"] > 0.2) & (d["rho"] < 0.8)
         for xv in x[gray]:
-            self.add(Rectangle(width=c2p(1, 0)[0] - c2p(0, 0)[0], height=3.4, stroke_width=0, fill_color=AMBER,
+            self.add(Rectangle(width=c2p(1, 0)[0] - c2p(0, 0)[0], height=c2p(0, 3)[1] - c2p(0, 0)[1], stroke_width=0, fill_color=AMBER,
                                fill_opacity=0.15).move_to(c2p(xv, 1.5)))
         for key, col in (("rho", MUTED), ("micro", ROSE), ("rel", BLUE)):
             pts = [c2p(a, b) for a, b in zip(x, np.minimum(d[key], 3))]
@@ -886,8 +891,8 @@ class GrayLayerLine(Scene):
                                legend_row(M("relaxed ρ<sup>q</sup>σ<sub>vm</sub> / σ<sub>lim</sub> (what is constrained)", 12, INK), BLUE)],
                               [2.45, 1.62, 0]))
         k = int(np.argmax(np.where(gray, d["micro"], -1)))
-        self.add(M(f"shaded: gray elements (0.2 &lt; ρ &lt; 0.8). At x = {x[k]:.1f}, ρ = {d['rho'][k]:.2f}: relaxed {d['rel'][k]:.2f} σ<sub>lim</sub>, "
-                   f"microscopic {d['micro'][k]:.2f} σ<sub>lim</sub>", 12, INK).move_to([2.45, -3.0, 0]))
+        self.add(M(f"shaded: gray elements (0.2 &lt; ρ &lt; 0.8).\nAt x = {x[k]:.1f}, ρ = {d['rho'][k]:.2f}: relaxed {d['rel'][k]:.2f} σ<sub>lim</sub>, "
+                   f"microscopic {d['micro'][k]:.2f} σ<sub>lim</sub>", 12, INK).move_to([2.45, -2.95, 0]))
 
 
 # ---------------------------------------------------------------------------

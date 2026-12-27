@@ -63,7 +63,7 @@ class InteriorPointBarrier(Scene):
             label_font=16.5,
             tick_font=14,
             x_label_buff=0.50,
-            y_label_buff=0.78,
+            y_label_buff=0.70,
         )
         mus = [(0.1, TEAL), (0.03, PURPLE), (0.01, ROSE)]
         curves_l = VGroup()
@@ -185,19 +185,19 @@ class NewtonSystemReduction(Scene):
         ]
         left_fills = ["#EFF6FF", "#EFF6FF", AMBER_BG, AMBER_BG]
         left_strokes = ["#BFDBFE", "#BFDBFE", AMBER_STROKE, AMBER_STROKE]
-        lcenter = (-4.35, -0.45, 0)
-        lgrid = matrix_grid(lcenter, l_entries, 1.18, 0.66, row_fills=left_fills, row_strokes=left_strokes, font=15)
+        lcenter = (-4.25, -0.45, 0)
+        lgrid = matrix_grid(lcenter, l_entries, 1.26, 0.66, row_fills=left_fills, row_strokes=left_strokes, font=15)
 
-        ltitle = T("4×4 Newton system", 20, INK, BOLD).move_to([-4.35, 1.63, 0])
+        ltitle = T("4×4 Newton system", 20, INK, BOLD).move_to([-4.25, 1.63, 0])
         col_labels_l = VGroup()
         for c, lab in enumerate(
             ["d<sub>k</sub><sup>x</sup>", "d<sub>k</sub><sup>λ</sup>", "d<sub>k</sub><sup>z<sub>l</sub></sup>", "d<sub>k</sub><sup>z<sub>u</sub></sup>"]
         ):
-            x = lcenter[0] + (c - 1.5) * 1.26
+            x = lcenter[0] + (c - 1.5) * 1.34
             col_labels_l.add(M(lab, 15.5, MUTED, BOLD).move_to([x, 1.25, 0]))
 
         # ---- Arrow ----
-        elim_arrow = arrow([-1.62, -0.45, 0], [1.40, -0.45, 0], color=BLUE, stroke_width=4.2, tip_length=0.17)
+        elim_arrow = arrow([-1.45, -0.45, 0], [1.40, -0.45, 0], color=BLUE, stroke_width=4.2, tip_length=0.17)
         elim_top = M("eliminate d<sup>z</sup>", 18, BLUE, BOLD).next_to(elim_arrow, UP, buff=0.18)
         elim_bot = M("using X<sub>l,k</sub><sup>−1</sup>, X<sub>u,k</sub><sup>−1</sup>", 15.5, BLUE).next_to(
             elim_arrow, DOWN, buff=0.18
@@ -367,8 +367,8 @@ class ComplementarityCentralPath(Scene):
             ],
             center=c2p_l(1.0, 1.12), buff=0.09,
         )
-        note_l = T("a smooth curve: Newton can follow it, no guessing which bounds are active",
-                   13.5, MUTED).move_to([-3.52, -2.75, 0])
+        note_l = T("a smooth curve: Newton can follow it,\nno guessing which bounds are active",
+                   13.5, MUTED).move_to([-3.52, -3.0, 0])
 
         # ---- Right: 2-D central path ----
         rtitle = T("Central path of a small LP", 21, INK, BOLD).move_to([3.52, 1.55, 0])
@@ -405,17 +405,17 @@ class ComplementarityCentralPath(Scene):
         opt = Dot(c2p_r(1, 0.5), color=ROSE, radius=0.08).set_stroke(BG, width=1.2)
         opt_lab = T("optimal vertex", 14, ROSE, BOLD).next_to(opt, RIGHT, buff=0.12)
         ctr = Dot(c2p_r(*lp_central_point(10.0)), color=TEAL, radius=0.07)
-        ctr_lab = T("analytic centre (μ large)", 13.5, TEAL).move_to(c2p_r(0.37, 0.28))
+        ctr_lab = T("analytic centre (μ large)", 13.5, TEAL).move_to(c2p_r(0.5, 0.27))
         cdir = arrow(c2p_r(0.66, 0.06), c2p_r(0.84, 0.17), color=MUTED, stroke_width=3)
         cdir_lab = T("decreasing cost", 13, MUTED).next_to(cdir.get_start(), LEFT, buff=0.08)
         leg_r = legend_block(
             [
                 legend_row(M("central path", 13, INK), BLUE, sample_width=0.3),
-                legend_row(M("1 Newton step per μ", 13, INK), ORANGE, sample_width=0.3),
+                legend_row(M("Newton step per μ", 13, INK), ORANGE, sample_width=0.3),
             ],
-            center=[5.55, 1.0, 0], buff=0.09,
+            center=[5.5, 1.0, 0], buff=0.09,
         )
-        note_r = T("min −x₁ − 0.6x₂ on the shaded polygon", 13.5, MUTED).move_to([3.52, -2.75, 0])
+        note_r = T("min −x₁ − 0.6x₂ on the shaded polygon", 13.5, MUTED).move_to([3.52, -2.9, 0])
 
         self.add(head, left_panel, right_panel, ltitle, axes_l, Lset, hyps, leg_l, note_l,
                  rtitle, axes_r, poly, path, it, opt, opt_lab, ctr, ctr_lab, cdir, cdir_lab,
@@ -503,7 +503,7 @@ class FilterRun(Scene):
                         "min (x₁−2)² + (x₂−1)²  s.t.  x₁² + x₂² = 1 from (0.2, 2.6); Newton–KKT steps, simplified filter (computed)"))
         # left: x space
         lim = ((-0.5, 4.2), (-0.3, 2.9))
-        c2p, ax = make_plot_axes((-6.6, -2.45), 4.6, 3.6, lim[0], lim[1], [0, 1, 2, 3, 4], [0, 1, 2], x_label="x₁", y_label="x₂", tick_font=12, label_font=15)
+        c2p, ax = make_plot_axes((-6.2, -2.45), 4.3, 3.6, lim[0], lim[1], [0, 1, 2, 3, 4], [0, 1, 2], x_label="x₁", y_label="x₂", tick_font=12, label_font=15, y_label_buff=0.45)
         fz = lambda X, Y: (X - 2) ** 2 + (Y - 1) ** 2
         self.add(ax, contour_lines(c2p, fz, lim[0], lim[1], [0.5, 1.5, 3, 5, 8], n=110))
         th = np.linspace(-0.3, np.pi * 0.95, 120)
@@ -514,12 +514,12 @@ class FilterRun(Scene):
             self.add(Dot(c2p(*q), radius=0.05, color=PURPLE))
             self.add(M(str(k) if k < 4 else "", 13, PURPLE).next_to(c2p(*q), UR if k in (0, 1, 2) else DL, buff=0.04))
         self.add(M("4, 5, …", 13, PURPLE).next_to(c2p(*P[4]), LEFT, buff=0.22))
-        self.add(M("iterates (circle = constraint)", 15, INK, BOLD).move_to([-4.3, 1.75, 0]))
+        self.add(M("iterates (circle = constraint)", 15, INK, BOLD).move_to([-4.05, 1.75, 0]))
         # right: (log theta, phi)
         lo, hi = -5, 2
         L = lambda t: np.log10(max(t, 10.0 ** lo))
         c2q, axq = make_plot_axes((-1.15, -2.45), 4.3, 3.6, (lo, hi), (0, 6.5), [-4, -2, 0, 2], [0, 2, 4, 6],
-                                  xtick_labels=["10⁻⁴", "10⁻²", "1", "10²"], x_label="θ = |c(x)|  (log scale)", y_label="φ = f(x)", tick_font=12, label_font=15, y_label_buff=0.3)
+                                  xtick_labels=["10⁻⁴", "10⁻²", "1", "10²"], x_label="θ = |c(x)|  (log scale)", y_label="φ = f(x)", tick_font=12, label_font=15, y_label_buff=0.5)
         self.add(axq)
         pts = [(a[0], a[1]) for a in acc if a[0] > 10.0 ** lo]
         filt = [(t, p) for t, p in r["filter"] if t > 10.0 ** lo]
@@ -568,7 +568,7 @@ class MaratosSOC(Scene):
         self.add(header("The Maratos effect and the second-order correction",
                         "min 2(x₁² + x₂² − 1) − x₁  s.t.  x₁² + x₂² = 1, x* = (1, 0); full SQP step from θ = 0.3 rad (computed)"))
         lim = ((0.55, 1.25), (-0.12, 0.45))
-        c2p, ax = make_plot_axes((-6.4, -2.5), 6.2, 5.05, lim[0], lim[1], [0.6, 0.8, 1.0, 1.2], [0, 0.2, 0.4], x_label="x₁", y_label="x₂", tick_font=12, label_font=15)
+        c2p, ax = make_plot_axes((-5.95, -2.5), 5.75, 5.05, lim[0], lim[1], [0.6, 0.8, 1.0, 1.2], [0, 0.2, 0.4], x_label="x₁", y_label="x₂", tick_font=12, label_font=15, y_label_buff=0.5)
         f = lambda X, Y: 2 * (X ** 2 + Y ** 2 - 1) - X
         self.add(ax, contour_lines(c2p, f, lim[0], lim[1], [-1.0, -0.95, -0.9, -0.8, -0.6, -0.4], n=120))
         th = np.linspace(-0.12, 0.46, 120)

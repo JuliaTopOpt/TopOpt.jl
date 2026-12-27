@@ -383,8 +383,8 @@ class NLConfigurations(Scene):
                       stroke_width=5, max_tip_length_to_length_ratio=0.3)
         a_def = Arrow(mapped(p0, Fm, x0), mapped(p0 + dX, Fm, x0), buff=0, color=ORANGE,
                       stroke_width=5, max_tip_length_to_length_ratio=0.3)
-        l_ref = M("Ω<sub>0</sub>: reference, coordinates X", 18, MUTED).move_to([-5.0, -2.6, 0])
-        l_def = M("Ω: deformed, x = X + u(X)", 18, BLUE).move_to([-1.75, 1.75, 0])
+        l_ref = M("Ω<sub>0</sub>: reference, coordinates X", 18, MUTED).next_to([-6.6, -2.6, 0], RIGHT, buff=0)
+        l_def = M("Ω: deformed, x = X + u(X)", 18, BLUE).next_to([-0.3, 1.75, 0], LEFT, buff=0)
         t_dX = M(r"$dX$", 18, ORANGE).next_to(a_ref, DOWN, buff=0.06)
         t_dx = M(r"$dx = F\,dX$", 18, ORANGE).move_to([-0.95, -1.15, 0])
         curve = CurvedArrow(mapped([n * s, n * s], np.eye(2), X0) + np.array([0.1, 0.2, 0]),
@@ -451,9 +451,9 @@ class NLRotation(Scene):
 
         right = rounded_panel([2.45, -0.55], 8.9, 5.7)
         c2p, ax = make_plot_axes(
-            (-1.25, -2.65), 7.4, 4.3, (0, 90), (-1.05, 0.25),
+            (-0.85, -2.5), 7.0, 4.15, (0, 90), (-1.05, 0.25),
             [0, 15, 30, 45, 60, 75, 90], [-1, -0.75, -0.5, -0.25, 0, 0.25],
-            x_label="rotation θ (degrees)", y_label="strain component 11",
+            x_label="rotation θ (degrees)", y_label="strain component 11", y_label_buff=0.8,
         )
         th = np.rad2deg(np.array(d["theta"]))
         lin = _polyline([c2p(a, b)[:2] for a, b in zip(th, d["eps_lin"])], ORANGE, 4.5)
@@ -528,7 +528,7 @@ class NLMaterialModels(Scene):
         )
         panel = rounded_panel([0, -0.55], 13.4, 5.75)
         c2p, ax = make_plot_axes(
-            (-5.6, -2.85), 7.7, 4.75, (0.3, 2.0), (-3.0, 4.2),
+            (-5.6, -2.65), 7.7, 4.55, (0.3, 2.0), (-3.0, 4.2),
             [0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0], [-3, -2, -1, 0, 1, 2, 3, 4],
             x_label="stretch λ  (λ &lt; 1: compression)", y_label="P<sub>11</sub>",
         )
@@ -551,17 +551,18 @@ class NLMaterialModels(Scene):
         pk = Dot(c2p(lam[i], svk[i]), radius=0.07, color=ORANGE)
         legend = legend_block(rows, (4.6, 1.45))
         notes = VGroup(
-            M("St. Venant–Kirchhoff <b>softens</b> in compression:", 17, ORANGE),
-            M(f"its stress peaks at λ = {lam[i]:.2f} ({svk[i]:.2f}) and returns to 0", 17, ORANGE),
-            M("as λ → 0, so a strongly compressed", 17, ORANGE),
-            M("element can collapse.", 17, ORANGE),
-            M("neo-Hookean and Mooney–Rivlin resist", 17, BLUE),
-            M("J → 0 with growing stress.", 17, BLUE),
+            M("St. Venant–Kirchhoff <b>softens</b>", 17, ORANGE),
+            M("in compression: its stress peaks", 17, ORANGE),
+            M(f"at λ = {lam[i]:.2f} ({svk[i]:.2f}), then returns", 17, ORANGE),
+            M("to 0 as λ → 0, so a strongly", 17, ORANGE),
+            M("compressed element can collapse.", 17, ORANGE),
+            M("neo-Hookean and Mooney–Rivlin", 17, BLUE),
+            M("resist J → 0 with growing stress.", 17, BLUE),
             M("Near λ = 1 all four share one slope.", 17, MUTED),
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.06)
-        if notes.width > 4.4:
-            notes.scale_to_fit_width(4.4)
-        notes.move_to([4.6, -1.35, 0])
+        if notes.width > 4.1:
+            notes.scale_to_fit_width(4.1)
+        notes.move_to([4.55, -1.35, 0])
         self.add(head, panel, ax, zero, one, curves, pk, legend, notes)
 
 
@@ -607,7 +608,7 @@ class NLTrussPath(Scene):
         lam = np.array(d["lambda"])
         lmax = 1.5
         c2p, ax = make_plot_axes(
-            (-1.7, -2.75), 7.6, 4.6, (0, 2.4), (-1.1, lmax),
+            (-1.7, -2.6), 7.6, 4.45, (0, 2.4), (-1.1, lmax),
             [0, 0.4, 0.8, 1.2, 1.6, 2.0, 2.4], [-1, -0.5, 0, 0.5, 1, 1.5],
             x_label="apex deflection v / h", y_label="load factor λ",
         )
@@ -644,7 +645,7 @@ class NLNewton(Scene):
         r = np.array(d["res_at_lambdaN"]) * 1000
         sel = v <= 0.25
         c2p, ax = make_plot_axes(
-            (-6.0, -2.85), 8.7, 4.75, (0, 0.25), (-3.0, 6.5),
+            (-5.6, -2.65), 8.3, 4.55, (0, 0.25), (-3.0, 6.5),
             [0, 0.05, 0.1, 0.15, 0.2, 0.25], [-2, 0, 2, 4, 6],
             x_label="apex deflection v / h", y_label="residual R (× 10<sup>−3</sup>)",
         )

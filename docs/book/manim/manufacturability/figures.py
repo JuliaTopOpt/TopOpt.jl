@@ -122,16 +122,16 @@ class PerimeterFacets(Scene):
             facets.add(Line(mid - n, mid + n, color=col, stroke_width=2 + 7 * jmp / jmax))
             facets.add(Dot(mid, radius=0.035, color=col))
         self.add(facets)
-        self.add(M(f"𝒫 = Σ<sub>f</sub> w<sub>f</sub> φ(ρ<sub>i</sub> − ρ<sub>j</sub>) = {d['P']:.2f}"
-                   f"   ({d['npairs']} interior facets, w<sub>f</sub> = 1)", 18, INK)
-                 .move_to([origin[0] + nx * cs / 2, origin[1] - 0.45, 0]))
+        self.add(VGroup(M(f"𝒫 = Σ<sub>f</sub> w<sub>f</sub> φ(ρ<sub>i</sub> − ρ<sub>j</sub>) = {d['P']:.2f}", 18, INK),
+                        M(f"({d['npairs']} interior facets, w<sub>f</sub> = 1)", 16, MUTED)).arrange(DOWN, buff=0.06)
+                 .move_to([origin[0] + nx * cs / 2, origin[1] - 0.47, 0]))
         lx = origin[0] + nx * cs / 2
         leg = VGroup(VGroup(
             VGroup(Line(ORIGIN, RIGHT * 0.42, color=ORANGE, stroke_width=9), T("jump 1", 16, MUTED)).arrange(RIGHT, buff=0.1),
             VGroup(Line(ORIGIN, RIGHT * 0.42, color=interpolate_color(ManimColor("#FED7AA"), ManimColor(ORANGE), 0.5),
                         stroke_width=5.5), T("jump ½", 16, MUTED)).arrange(RIGHT, buff=0.1),
         ).arrange(RIGHT, buff=0.4), T("no line: equal neighbors, or the mesh boundary", 16, MUTED)
-        ).arrange(DOWN, buff=0.12).move_to([lx, origin[1] - 1.05, 0])
+        ).arrange(DOWN, buff=0.1).move_to([lx, origin[1] - 1.2, 0])
         self.add(leg)
 
         # right: the smoothed absolute value

@@ -781,8 +781,8 @@ class MarchingSquaresCases(Scene):
             cx, cy = -5.25 + col * 1.5, 2.12 - row * 1.0
             g.add(ms_cell(f, (cx, cy), size))
             g.add(T(str(idx), 13, ROSE if saddle else MUTED, BOLD if saddle else NORMAL).move_to([cx, cy - 0.43, 0]))
-        top_note = M("Case number = Σ<sub>k</sub> 2<sup>k</sup> [φ<sub>k</sub> &gt; 0], corners k = 0…3 counter-clockwise from bottom-left. "
-                     "14 cases have one unambiguous chord (or none); 5 and 10 are saddles.", 12, MUTED).move_to([0, 0.38, 0])
+        top_note = M("case = Σ<sub>k</sub> 2<sup>k</sup> [φ<sub>k</sub> &gt; 0], corners k = 0…3 counter-clockwise from bottom-left; 5 and 10 are saddles",
+                     12, MUTED).move_to([0, 0.36, 0])
 
         # bottom: one saddle cell, three ways
         sv = (1.0, -1.0, 1.0, -1.5)
@@ -791,7 +791,7 @@ class MarchingSquaresCases(Scene):
         specs = [
             (sv, "ms", f"centre sum {sum(sv):+g} &lt; 0: centre void", f"marching squares α = {LG.cell_area_ms(sv):.3f}"),
             (sv2, "ms", f"centre sum {sum(sv2):+g} &gt; 0: centre solid", f"marching squares α = {LG.cell_area_ms(sv2):.3f}"),
-            (sv, "tri", "four-triangle clipping (hole nucleation)", f"triangle rule α = {LG.cell_area_triangles(sv):.3f}"),
+            (sv, "tri", "four triangles (hole nucleation)", f"triangle rule α = {LG.cell_area_triangles(sv):.3f}"),
         ]
         for k, (f, mode, t1, t2) in enumerate(specs):
             cx = -4.3 + k * 4.3
@@ -946,12 +946,12 @@ class NewtonIterates(Scene):
                     out.add(DashedLine(c2p(pts[j + 1], target), c2p(pts[j + 1], A(pts[j + 1])), color=ROSE,
                                        stroke_width=1.2, dash_length=0.05))
             msg = (f"{status} after {len(pts) - 1} steps, λ = {pts[-1]:.3f}" if status == "converged"
-                   else f"iterate {len(pts) - 1} (λ = {pts[-1]:.2f}) lands on the flat piece: slope = 0")
+                   else f"iterate {len(pts) - 1}: λ = {pts[-1]:.2f} on the flat piece, slope 0")
             out.add(M(msg, 14, ROSE, BOLD).move_to([cx, -3.0, 0]))
         notes = VGroup(
-            M(f"Box clamps as in the stress driver: A(λ) is monotone and piecewise linear, with a kink where a point reaches its clamp; flat above λ ≈ {0.9 / s1.min():.2f}.", 14, MUTED),
-            M("The stress driver accepts the saturated state after checking that all points are clamped; the compliance driver throws on a zero slope.", 14, MUTED),
-        ).arrange(DOWN, buff=0.08).move_to([0, -3.75, 0])
+            M(f"Box clamps as in the stress driver: A(λ) is monotone and piecewise linear, flat above λ ≈ {0.9 / s1.min():.2f}.", 14, MUTED),
+            M("The stress driver accepts this saturated state once all points are clamped; the compliance driver throws on a zero slope.", 14, MUTED),
+        ).arrange(DOWN, buff=0.08).move_to([0, -3.6, 0])
         self.add(head, out, notes)
 
 
@@ -1161,7 +1161,7 @@ class TopologicalIndicator(Scene):
         mobs = Group()
         for cx, fld, ttl, sub in [
             (-3.45, DT, "Topological derivative D<sub>T</sub> = π(4σ:σ − (tr σ)²)/E",
-             "compliance increase per unit r² for a small traction-free hole"),
+             "compliance increase per unit r² (small traction-free hole)"),
             (3.45, w, "Strain energy density w = ((1+ν)σ:σ − ν(tr σ)²)/(2E)",
              "the pointwise compliance shape sensitivity used by OpenLSTO"),
         ]:

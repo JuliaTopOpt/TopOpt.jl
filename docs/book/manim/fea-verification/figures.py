@@ -109,7 +109,7 @@ class SharedFramework(Scene):
                 py = grid_y + (rows / 2 - r) * spacing
                 tnodes.add(Dot([px, py, 0], radius=0.032, color=INK))
         T_label = VGroup(
-            M("T = 0", 14, BLUE, BOLD).move_to([xc - cols * spacing / 2 - 0.42, grid_y - rows * spacing / 2 + 0.24, 0]),
+            M("T = 0", 14, BLUE, BOLD).move_to([xc - cols * spacing / 2 - 0.35, grid_y - rows * spacing / 2 + 0.24, 0]),
             VGroup(M("unit heat source; element-mean T", 12.5, MUTED), M(f"from 0 to {Te.max():.1f} (dark), computed", 12.5, MUTED))
             .arrange(DOWN, buff=0.05).move_to([xc, grid_y - rows * spacing / 2 - 0.42, 0]),
         )

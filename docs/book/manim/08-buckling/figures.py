@@ -28,8 +28,8 @@ class StabilityMargin(Scene):
             "Stability margin at a required load factor",
             "Computed for a 2 × 2 example: S(c) = K + c K<sub>σ</sub> must stay positive semidefinite",
         )
-        lp = rounded_panel([-2.2, -0.45, 0], 9.0, 4.9)
-        c2p, ax = make_plot_axes(origin=(-6.0, -2.15), width=7.4, height=3.5, xlim=(0, 6), ylim=(-1, 2.5),
+        lp = rounded_panel([-2.35, -0.45, 0], 8.6, 4.9)
+        c2p, ax = make_plot_axes(origin=(-5.95, -2.15), width=7.15, height=3.5, xlim=(0, 6), ylim=(-1, 2.5),
                                  xticks=[0, 1, 2, 3, 4, 5, 6], yticks=[-1, 0, 1, 2], x_label="load factor c",
                                  y_label="eigenvalues of S(c)", label_font=16, tick_font=13, x_label_buff=0.45, y_label_buff=0.5)
         unst = Polygon(c2p(0, 0), c2p(6, 0), c2p(6, -1), c2p(0, -1), stroke_width=0, fill_color="#FCE7EF", fill_opacity=0.8)
@@ -42,29 +42,29 @@ class StabilityMargin(Scene):
         lcr = 3.5
         dots = VGroup(Dot(c2p(lcr, 0), color=ORANGE, radius=0.08), Dot(c2p(3, lmin(3)), color=GREEN, radius=0.08), Dot(c2p(5, lmin(5)), color=ROSE, radius=0.08))
         labs = VGroup(
-            M("λ<sub>min</sub>(c): concave, lies above its chord", 14, BLUE, BOLD).move_to(c2p(1.7, 1.35)),
+            M("λ<sub>min</sub>(c): concave, lies above its chord", 14, BLUE, BOLD).move_to(c2p(1.9, 1.35)),
             T("larger eigenvalue", 13, MUTED).move_to(c2p(1.2, 2.4)),
             M("λ<sub>cr</sub> = 3.5", 15, ORANGE, BOLD).next_to(c2p(lcr, 0), DL, buff=0.08),
             T("required c = 3: margin 0.15, feasible", 13, GREEN, BOLD).next_to(c2p(3, lmin(3)), UR, buff=0.12),
             T("c = 5 would violate it", 13, ROSE, BOLD).next_to(c2p(5, lmin(5)), DL, buff=0.1),
             T("unstable", 15, ROSE).move_to(c2p(1.0, -0.6)),
         )
-        rp = rounded_panel([4.75, -0.45, 0], 4.5, 4.9)
-        rt = VGroup(T("Generalized eigenvalues", 16, INK, BOLD), M("K φ = −λ K<sub>σ</sub> φ", 15, INK)).arrange(DOWN, buff=0.1).move_to([4.75, 1.45, 0])
+        rp = rounded_panel([4.55, -0.45, 0], 4.6, 4.9)
+        rt = VGroup(T("Generalized eigenvalues", 16, INK, BOLD), M("K φ = −λ K<sub>σ</sub> φ", 15, INK)).arrange(DOWN, buff=0.1).move_to([4.55, 1.45, 0])
         ws = np.sort(np.real(np.linalg.eigvals(np.linalg.solve(-Ks, K))))
-        nl = NumberLine(x_range=[-6, 6, 2], length=3.8, color=AXIS, include_numbers=False).move_to([4.75, 0.2, 0])
+        nl = NumberLine(x_range=[-6, 6, 2], length=3.8, color=AXIS, include_numbers=False).move_to([4.55, 0.2, 0])
         g = VGroup(nl)
         for v in [-6, -4, -2, 0, 2, 4, 6]:
             g.add(T(f"{v}", 12, MUTED).next_to(nl.n2p(v), DOWN, buff=0.12))
         g.add(Dot(nl.n2p(3.5), color=ORANGE, radius=0.09), M("λ<sub>cr</sub> = 3.5", 14, ORANGE, BOLD).next_to(nl.n2p(3.5), UP, buff=0.12))
         g.add(Arrow(nl.n2p(-4.2), nl.n2p(-5.95), buff=0, color=MUTED, stroke_width=3, max_tip_length_to_length_ratio=0.3))
-        g.add(T(f"other root ≈ {ws[0]:.0f} (off scale)", 12, MUTED).next_to(nl.n2p(-4.2), UP, buff=0.12))
+        g.add(T(f"other root ≈ {ws[0]:.0f}\n(off scale)", 12, MUTED).next_to(nl.n2p(-4.0), UP, buff=0.12))
         txt = VGroup(
             T("λ_cr is the smallest positive one.", 14, INK),
             M("For c ≥ 0:  S(c) ⪰ 0  ⇔  c ≤ λ<sub>cr</sub>", 14, INK, BOLD),
             T("Same fact, two pictures: the SDP", 13, MUTED),
             T("constraint and the eigenvalue bound.", 13, MUTED),
-        ).arrange(DOWN, buff=0.1).move_to([4.75, -1.65, 0])
+        ).arrange(DOWN, buff=0.1).move_to([4.55, -1.65, 0])
         self.add(head, lp, unst, ax, zero, chord, cur_max, cur_min, dots, labs, rp, rt, g, txt)
 
 
@@ -494,7 +494,7 @@ class ToggleStability(Scene):
         cs = np.linspace(0, 1.6 * lam, 120)
         ws = np.array([np.linalg.eigvalsh(K + c * Ks) for c in cs])
         ymin, ymax = np.floor(ws.min() * 10) / 10, np.ceil(ws.max() * 10) / 10
-        c2p, axes = make_plot_axes(origin=(-5.85, -2.6), width=5.9, height=4.3, xlim=(0, 1.6 * lam), ylim=(ymin, ymax),
+        c2p, axes = make_plot_axes(origin=(-5.7, -2.6), width=5.75, height=4.3, xlim=(0, 1.6 * lam), ylim=(ymin, ymax),
                                    xticks=[0, 0.5 * lam, lam, 1.5 * lam], xtick_labels=["0", "0.5 λcr", "λcr", "1.5 λcr"],
                                    yticks=list(np.round(np.arange(ymin, ymax + 1e-9, 0.2), 1)),
                                    x_label="load factor  c", y_label="eigenvalues θ<sub>i</sub> of S(c)",
@@ -504,7 +504,7 @@ class ToggleStability(Scene):
             self.add(VMobject(color=col, stroke_width=4).set_points_smoothly([c2p(c, w[k]) for c, w in zip(cs, ws)]))
         self.add(Dot(c2p(lam, 0), radius=0.07, color=ROSE))
         self.add(M(f"θ<sub>min</sub> = 0 at c = λ<sub>cr</sub> = {lam:.3f}", 15, ROSE, BOLD).move_to(c2p(1.05 * lam, 0.09)).shift(RIGHT * 0.6))
-        self.add(M("θ<sub>min</sub>(c): concave as a minimum of affine\nfunctions of c (nearly straight here)", 14, ROSE).move_to(c2p(0.45 * lam, ws[0, 0] + 0.12)).shift(RIGHT * 0.35))
+        self.add(M("θ<sub>min</sub>(c): concave as a minimum of affine\nfunctions of c (nearly straight here)", 14, ROSE).move_to(c2p(0.45 * lam, ws[0, 0] + 0.12)).shift(RIGHT * 0.6))
         self.add(M("θ<sub>max</sub>", 15, BLUE, BOLD).move_to(c2p(1.45 * lam, ws[-1, 1] + 0.06 * (ymax - ymin))))
         # right: modes
         w1, V1 = np.linalg.eigh(K + 1.0 * 0.5 * lam * Ks)
@@ -517,7 +517,7 @@ class ToggleStability(Scene):
         self.add(arrow(apex, apex + 1.3 * np.array([*phi, 0]), color=ROSE, stroke_width=5, tip_length=0.16))
         self.add(arrow(apex, apex + 1.3 * np.array([*v, 0]), color=PURPLE, stroke_width=4, tip_length=0.15))
         self.add(M("critical mode φ", 15, ROSE, BOLD).move_to(apex + 1.3 * np.array([*phi, 0]) + np.array([1.05, 0.1, 0])))
-        self.add(M("lowest eigenvector\nof S(0.5 λ<sub>cr</sub>)", 14, PURPLE, BOLD).move_to(apex + 1.3 * np.array([*v, 0]) + np.array([1.0, -0.6, 0])))
+        self.add(M("lowest eigenvector\nof S(0.5 λ<sub>cr</sub>)", 14, PURPLE, BOLD).next_to(apex + 0.75 * np.array([*v, 0]), RIGHT, buff=0.3))
         self.add(VGroup(
             M(f"angle between them: {ang:.1f}°", 15, INK),
             M("small for this 2-DOF truss, but nonzero: S(c)'s", 14, MUTED),
@@ -553,7 +553,7 @@ class EigenvalueCrossing(Scene):
                  .move_to([-3.45, -3.05, 0]))
 
         self.add(T("Barrier: minimize −x − μ log det S", 18, INK, BOLD).move_to([3.45, 1.95, 0]))
-        c2q, axq = make_plot_axes(origin=(0.9, -1.95), width=5.2, height=3.35, xlim=(-1, 1), ylim=(-1.2, 2.0),
+        c2q, axq = make_plot_axes(origin=(0.9, -1.85), width=5.2, height=3.25, xlim=(-1, 1), ylim=(-1.2, 2.0),
                                   xticks=[-1, -0.5, 0, 0.5, 1], yticks=[-1, 0, 1, 2],
                                   x_label="x  (S ≻ 0 for |x| &lt; 1)", y_label="objective + barrier",
                                   tick_font=13, label_font=16, x_label_buff=0.45, y_label_buff=0.5)
@@ -567,11 +567,11 @@ class EigenvalueCrossing(Scene):
             xstar = -mu + np.sqrt(mu * mu + 1)
             self.add(Dot(c2q(xstar, f(xstar)), radius=0.06, color=col))
         self.add(DashedLine(c2q(1, -1.2), c2q(1, 2.0), color=ROSE, stroke_width=2))
-        self.add(M("PSD\nboundary", 13, ROSE).move_to(c2q(0.78, 1.62)))
+        self.add(M("PSD boundary x = 1", 13, ROSE).next_to(c2q(1, 2.0), UP, buff=0.08).align_to(c2q(1, 2.0) + RIGHT * 0.1, RIGHT))
         self.add(legend_block([legend_row(M(f"μ = {m}", 13, INK), c) for m, c in zip([1, 0.3, 0.1, 0.03], cols)],
                               c2q(0.3, 1.45)))
         self.add(M("minimizer x*(μ) = −μ + √(μ² + 1) → 1 as μ → 0:\nthe iterates approach the boundary without crossing it",
-                   12, MUTED).move_to([3.45, -3.0, 0]))
+                   12, MUTED).move_to([3.45, -2.93, 0]))
 
 
 class PSDCone(ThreeDScene):
@@ -660,7 +660,7 @@ class Q4ColumnCheck(Scene):
         self.add(_mesh_mob(xy, en, (-4.45, -3.0), 0.48, fill=lambda k: "#F1F5F9", stroke=GRID, sw=0.2).set_opacity(0.35))
         self.add(M("first mode, 2 × 20 mesh", 14, BLUE).move_to([-4.3, 2.05, 0]))
         self.add(Line([-4.75, -3.0, 0], [-3.95, -3.0, 0], color=INK, stroke_width=5))
-        c2p, axes = make_plot_axes(origin=(-1.4, -2.4), width=4.0, height=3.7, xlim=(0, 3), ylim=(0.9, 1.5),
+        c2p, axes = make_plot_axes(origin=(-1.4, -2.4), width=3.6, height=3.7, xlim=(0, 3), ylim=(0.9, 1.5),
                                    xticks=[0, 1, 2, 3], xtick_labels=["1", "2", "4", "8"],
                                    yticks=[0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5],
                                    x_label="elements across the width", y_label="λ<sub>cr</sub> / Euler",
@@ -673,15 +673,15 @@ class Q4ColumnCheck(Scene):
         self.add(M("Euler π²EI/(4L²)", 14, INK).move_to(c2p(2.2, 0.95)))
         self.add(VGroup(
             T("What it shows", 16, INK, BOLD),
-            M("K<sub>σ</sub> built from the Gauss-point stress", 13, INK),
-            M("reproduces Euler's cantilever load as", 13, INK),
-            M("the mesh is refined.", 13, INK),
-            M("Coarse Q4 meshes are too stiff in", 13, INK),
-            M("bending (shear locking), so λ<sub>cr</sub>", 13, INK),
-            M(f"converges from above: {r[0]:.2f} → {r[-1]:.3f}.", 13, INK),
-            M("With 8 elements across the width", 13, INK),
-            M(f"the error is {100 * (r[-1] - 1):.1f}%.", 13, INK),
-        ).arrange(DOWN, aligned_edge=LEFT, buff=0.07).move_to([4.55, -0.1, 0]))
+            M("K<sub>σ</sub> from the Gauss-point stress", 13, INK),
+            M("reproduces Euler's cantilever", 13, INK),
+            M("load as the mesh is refined.", 13, INK),
+            M("Coarse Q4 meshes are too stiff", 13, INK),
+            M("in bending (shear locking), so", 13, INK),
+            M(f"λ<sub>cr</sub> converges from above:", 13, INK),
+            M(f"{r[0]:.2f} → {r[-1]:.3f}; with 8 elements", 13, INK),
+            M(f"across the width, {100 * (r[-1] - 1):.1f}% error.", 13, INK),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.07).move_to([4.45, -0.1, 0]))
 
 
 class SpuriousVoidModes(Scene):
@@ -735,10 +735,10 @@ class LoadDisplacementPaths(Scene):
         for cx, ttl, sub, Pf, xl, yl in specs:
             self.add(rounded_panel([cx, -0.4, 0], 4.45, 5.6))
             self.add(T(ttl, 17, INK, BOLD).move_to([cx, 1.95, 0]), M(sub, 13, MUTED).move_to([cx, 1.62, 0]))
-            c2p, axes = make_plot_axes(origin=(cx - 1.75, -2.4), width=3.6, height=3.4, xlim=xl, ylim=(0, yl[1]),
+            c2p, axes = make_plot_axes(origin=(cx - 1.5, -2.4), width=3.45, height=3.4, xlim=xl, ylim=(0, yl[1]),
                                        xticks=[0, 0.5, 1.0], yticks=[0, 0.5, 1.0, 1.5, 2.0][: int(yl[1] / 0.5) + 1],
                                        x_label="rotation θ", y_label="P / P<sub>cr</sub>", tick_font=12, label_font=14,
-                                       x_label_buff=0.42, y_label_buff=0.45)
+                                       x_label_buff=0.42, y_label_buff=0.55)
             self.add(axes, dashed_segment(c2p, xl[0], 1.0, xl[1], 1.0, color=INK))
             self.add(Line(c2p(0, 0), c2p(0, min(yl[1], 1.0)), color=BLUE, stroke_width=4))
             ths = np.linspace(1e-3, xl[1], 200)
@@ -763,9 +763,9 @@ class LoadDisplacementPaths(Scene):
         P = np.array([2 * (L0 - np.hypot(1, h - w)) / L0 * (h - w) / np.hypot(1, h - w) for w in ws])
         Pm = P.max()
         # linearized buckling estimate at the undeformed state for this arch (vertical mode)
-        c2p, axes = make_plot_axes(origin=(cx - 1.75, -2.4), width=3.6, height=3.4, xlim=(0, 2), ylim=(-1.1, 1.3),
+        c2p, axes = make_plot_axes(origin=(cx - 1.5, -2.4), width=3.45, height=3.4, xlim=(0, 2), ylim=(-1.1, 1.3),
                                    xticks=[0, 1, 2], yticks=[-1, 0, 1], x_label="apex deflection w / h",
-                                   y_label="P / P<sub>max</sub>", tick_font=12, label_font=14, x_label_buff=0.42, y_label_buff=0.45)
+                                   y_label="P / P<sub>max</sub>", tick_font=12, label_font=14, x_label_buff=0.42, y_label_buff=0.55)
         self.add(axes, dashed_segment(c2p, 0, 0, 2, 0, color=GRID))
         self.add(VMobject(color=BLUE, stroke_width=4).set_points_smoothly([c2p(w / h, p / Pm) for w, p in zip(ws, P)]))
         i = np.argmax(P)
@@ -810,7 +810,7 @@ class LOBPCGLadder(Scene):
             self.add(VMobject(color=cols[k], stroke_width=3.5).set_points_as_corners(
                 [c2p(i, np.log10(max(H[i, k], 10 ** ymin))) for i in it]))
             self.add(dashed_segment(c2p, 0, np.log10(exact[k]), len(H) - 1, np.log10(exact[k]), color=cols[k]))
-        self.add(VGroup(M("solid: Ritz values per iteration", 14, INK), M("dashed: exact eigenvalues (dense solver)", 14, INK),
+        self.add(VGroup(M("solid: Ritz values per iteration", 14, INK), M("dashed: exact eigenvalues", 14, INK), M("(dense solver)", 14, INK),
                         M("iteration limit 60; the lowest value", 14, MUTED),
                         M("converges last, after a plateau,", 14, MUTED),
                         M("near iteration 50", 14, MUTED))
@@ -873,7 +873,7 @@ class BCSpectrum(Scene):
                         f"clamped 4 × 12 Q4 column, S = K + cK<sub>σ</sub> at c = 0.5 λ<sub>cr</sub>; meandiag on K, zerodiag on K<sub>σ</sub> (computed)"))
         self.add(rounded_panel([0, -0.45, 0], 13.2, 5.7))
         lo, hi = -4, 1
-        c2p, ax = make_plot_axes(origin=(-5.6, -2.3), width=7.4, height=3.9, xlim=(0, len(full) + 1), ylim=(lo, hi),
+        c2p, ax = make_plot_axes(origin=(-5.6, -2.3), width=6.9, height=3.9, xlim=(0, len(full) + 1), ylim=(lo, hi),
                                  xticks=[1, 40, 80, 120], yticks=[-4, -3, -2, -1, 0, 1],
                                  ytick_labels=["10⁻⁴", "10⁻³", "10⁻²", "10⁻¹", "1", "10"],
                                  x_label="eigenvalue index (sorted)", y_label="eigenvalue of S",
@@ -891,14 +891,14 @@ class BCSpectrum(Scene):
                                legend_row(M(f"of which artificial (= m<sub>K</sub>): {int(art.sum())}", 13, INK), ROSE),
                                legend_row(M(f"reduced free-DOF matrix, {len(red)} DOFs (circles)", 13, INK), BLUE)], [4.0, 1.3, 0]))
         self.add(VGroup(
-            M(f"The {d['nfixed']} clamped DOFs add exactly {int(art.sum())} eigenvalues", 13, INK),
-            M("equal to m<sub>K</sub>; all other eigenvalues coincide.", 13, INK),
-            M("They sit inside the physical spectrum,", 13, INK),
-            M("so they cannot be spotted by size.", 13, INK),
+            M(f"The {d['nfixed']} clamped DOFs add exactly {int(art.sum())}", 13, INK),
+            M("eigenvalues equal to m<sub>K</sub>; all others", 13, INK),
+            M("coincide. They sit inside the physical", 13, INK),
+            M("spectrum, so size cannot reveal them.", 13, INK),
             M(f"log det S<sub>full</sub> − log det S<sub>red</sub> = {d['logdet_full'] - d['logdet_red']:.3f}", 13, BLUE, BOLD),
             M(f"= {d['nfixed']} · log m<sub>K</sub>: a design-dependent", 13, BLUE),
             M("term in a full-matrix log-det barrier.", 13, BLUE),
-        ).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([4.2, -1.3, 0]))
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([4.0, -1.3, 0]))
 
 
 class SpuriousEigenmodesStatic(Storyboard, SpuriousEigenmodes):

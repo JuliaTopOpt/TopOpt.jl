@@ -21,14 +21,14 @@ class PinSupportOptions(Scene):
             "Side view (x right, z up): clamped face at x = 0, load at the bottom of the far end",
         )
         specs = [
-            (-4.75, ":none", "only the FEA supports;", "the boundary may retreat from the clamped face", None),
-            (0.0, ":soft", "boundary points with x ≤ 2 get a large", "positive sensitivity (10⁵), so they move outward", "soft"),
-            (4.75, ":hard", "level-set nodes on x = 0 and x = 1 are", "fixed solid and never updated", "hard"),
+            (-4.65, ":none", "only the FEA supports;\nthe boundary may retreat\nfrom the clamped face", None),
+            (0.0, ":soft", "boundary points with x ≤ 2 get\na large positive sensitivity (10⁵),\nso they move outward", "soft"),
+            (4.65, ":hard", "level-set nodes on x = 0 and\nx = 1 are fixed solid and\nnever updated", "hard"),
         ]
         out = VGroup()
         W, H = 3.6, 1.8
-        for cx, name, l1, l2, kind in specs:
-            out.add(rounded_panel([cx, -0.45, 0], 4.55, 4.9))
+        for cx, name, txt, kind in specs:
+            out.add(rounded_panel([cx, -0.45, 0], 4.5, 4.9))
             out.add(T(name, 20, PURPLE, BOLD).move_to([cx, 1.65, 0]))
             x0, y0 = cx - W / 2, -0.85
             body = Rectangle(width=W, height=H, stroke_color=INK, stroke_width=2, fill_color="#CBD5E1", fill_opacity=1)
@@ -50,7 +50,7 @@ class PinSupportOptions(Scene):
                 out.add(Rectangle(width=2 * cell, height=H, stroke_width=0, fill_color=TEAL, fill_opacity=0.5).move_to([x0 + cell, y0 + H / 2, 0]))
             if kind == "hard":
                 out.add(Rectangle(width=cell, height=H, stroke_width=0, fill_color=BLUE, fill_opacity=0.75).move_to([x0 + cell / 2, y0 + H / 2, 0]))
-            out.add(VGroup(T(l1, 13.5, INK), T(l2, 13.5, INK)).arrange(DOWN, buff=0.06).move_to([cx, -2.25, 0]))
+            out.add(VGroup(*[T(ln, 13.5, INK) for ln in txt.split("\n")]).arrange(DOWN, buff=0.06).move_to([cx, -2.3, 0]))
         leg = VGroup(
             VGroup(Square(0.22, stroke_width=0, fill_color=ORANGE, fill_opacity=0.55), T("load region, always biased to stay solid", 14)).arrange(RIGHT, buff=0.1),
             VGroup(Square(0.22, stroke_width=0, fill_color=TEAL, fill_opacity=0.5), T("soft: strongly biased outward", 14)).arrange(RIGHT, buff=0.1),

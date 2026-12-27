@@ -518,10 +518,12 @@ class ShapeDerivative(Scene):
         gamma_t = M("Γ<sub>t</sub>", 22, ORANGE, BOLD).move_to([cx + a + 0.55, cy + b * 0.95, 0])
         vel_lab = M(r"$V_n\,\mathbf{n}$", 22, ORANGE, BOLD).move_to([cx + 1.15, cy - 1.30, 0])
 
-        rpanel = rounded_panel([3.45, -0.25, 0], 6.0, 4.2, radius=0.18)
-        rtitle = T("Hadamard shape derivative", 24, INK, BOLD).move_to([3.45, 1.30, 0])
+        rpanel = rounded_panel([3.45, -0.25, 0], 6.2, 4.7, radius=0.18)
+        rtitle = T("Hadamard shape derivative", 24, INK, BOLD).move_to([3.45, 1.45, 0])
         formula = M(r"$\dfrac{dJ}{dt} = \int_\Gamma g(x)\,V_n(x)\,ds$", 31, INK, BOLD).move_to([3.45, 0.30, 0])
-        desc = M(r"$g$: shape gradient on $\Gamma$; for compliance $g = \lambda - \varepsilon : C : \varepsilon$", 20, MUTED).move_to([3.45, -0.55, 0])
+        desc = VGroup(M(r"$g$: shape gradient on $\Gamma$", 20, MUTED),
+                      M(r"for compliance $g = \lambda - \varepsilon : C : \varepsilon$", 20, MUTED)
+                      ).arrange(DOWN, buff=0.18).move_to([3.45, -1.15, 0])
 
         self.add(
             head,
@@ -552,13 +554,13 @@ class LevelSetShift(Scene):
             "Moving a boundary by raising the level-set function",
             "Raising φ by δ moves the zero crossing by δ/|φ′|; an outward boundary move adds a thin sliver of area",
         )
-        left_panel = rounded_panel([-3.52, -0.35, 0], 6.65, 4.55)
-        right_panel = rounded_panel([3.52, -0.35, 0], 6.65, 4.55)
+        left_panel = rounded_panel([-3.52, -0.5, 0], 6.65, 4.85)
+        right_panel = rounded_panel([3.52, -0.5, 0], 6.65, 4.85)
 
         ltitle = T("1D profile, raised by δ = 0.2", 19, INK, BOLD).move_to([-3.52, 1.55, 0])
         c2p, axes = make_plot_axes(
             origin=(-5.92, -1.95), width=4.6, height=3.0,
-            xlim=(0, 2), ylim=(-1, 1.9), xticks=[0, 0.5, 1, 1.5, 2], yticks=[-1, 0, 1],
+            xlim=(0, 2), ylim=(-1, 2.2), xticks=[0, 0.5, 1, 1.5, 2], yticks=[-1, 0, 1],
             x_label="x", y_label="φ(x)", label_font=16, tick_font=13, x_label_buff=0.45, y_label_buff=0.5,
         )
         zero = DashedLine(c2p(0, 0), c2p(2, 0), color=AXIS, stroke_width=1.6, dash_length=0.06)
@@ -576,8 +578,8 @@ class LevelSetShift(Scene):
             T("steep (|φ′| = 2): crossing moves 0.1", 13.5, BLUE, BOLD),
             T("flat (|φ′| = 0.5): crossing moves 0.4", 13.5, ORANGE, BOLD),
             T("signed distance (|φ′| = 1): moves exactly δ", 13.5, INK),
-        ).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to(c2p(1.1, 1.5))
-        note_l = T("solid ← φ > 0 | φ < 0 → void      dashed: φ + δ", 13, MUTED).move_to([-3.52, -2.75, 0])
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to(c2p(1.12, 1.82))
+        note_l = T("solid ← φ > 0 | φ < 0 → void      dashed: φ + δ", 13, MUTED).move_to([-3.52, -2.68, 0])
 
         rtitle = T("Volume change of an outward move", 19, INK, BOLD).move_to([3.52, 1.55, 0])
         cx, cy = 3.2, -0.6
@@ -596,7 +598,7 @@ class LevelSetShift(Scene):
             p1 = np.array([cx + 1.16 * r0 * np.cos(t), cy + 0.85 * 1.16 * r0 * np.sin(t), 0])
             arrows.add(Arrow(p0, p1 + 0.12 * (p1 - p0) / np.linalg.norm(p1 - p0), buff=0, color=GREEN, stroke_width=3, max_tip_length_to_length_ratio=0.5))
         olab = T("Ω (φ > 0)", 15, BG, BOLD).move_to([cx, cy, 0])
-        slab = M("new material, thickness V<sub>n</sub> Δt", 14, GREEN, BOLD).move_to([5.25, 1.0, 0])
+        slab = VGroup(M("new material,", 14, GREEN, BOLD), M("thickness V<sub>n</sub> Δt", 14, GREEN, BOLD)).arrange(DOWN, buff=0.06).move_to([5.65, 0.95, 0])
         formula = M("ΔVol ≈ Δt ∫<sub>Γ</sub> V<sub>n</sub> ds", 17, INK, BOLD).move_to([3.52, -2.3, 0])
         self.add(head, left_panel, right_panel, ltitle, axes, zero, g, labs, note_l,
                  rtitle, outer, inner, arrows, olab, slab, formula)
