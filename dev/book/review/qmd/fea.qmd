@@ -339,7 +339,9 @@ $$
 
 Now only first derivatives of $u$ appear, which is what lets
 piecewise-linear "hat" functions, which have kinks, serve as approximations
-later.
+later (@fig-hat-intro).
+
+![**Hat functions**, one per node of a bar with three linear elements. Each is 1 at its own node, 0 at every other node, and linear in between. Its slope jumps at the nodes, so its second derivative does not exist there. That is why the weak form, which needs only first derivatives, is the form that finite elements use. @fig-hat-functions shows how a hat is assembled from element shape functions and how the hats combine into the finite-element solution.](figures/fea/hat_functions_intro.png){#fig-hat-intro}
 
 **Step 3: decide what $v$ must do at the ends.** The boundary term is
 $EA\,u'(L)\,v(L)-EA\,u'(0)\,v(0)$, and the two ends are different
@@ -403,7 +405,8 @@ $$
   $\int_0^L\varphi\,r^2\,dx=0$. The integrand is never negative, so $r=0$
   everywhere [@Hughes2000, §1.4]. In pictures: if $r$ were nonzero
   anywhere, a test function shaped like a bump at that place would detect it
-  (@fig-test-function).
+  (@fig-test-function); the exact solution, by contrast, passes every test
+  (@fig-test-function-exact).
 - **The condition at the loaded end.** With $r=0$ what remains is
   $\bigl(EA\,u'(L)-F\bigr)v(L)=0$. Choose any $v$ with $v(L)=1$: then
   $EA\,u'(L)=F$. The force condition was never imposed on $u$; the weak form
@@ -419,9 +422,15 @@ form has no meaning there. The weak form still does: it requires only that
 the force $EA\,u'$ balances, not that $u'$ is smooth.
 
 ::: {#fig-test-function}
-{{< video figures/fea/test_function.mp4 >}}
+{{< video figures/fea/test_function_wrong.mp4 >}}
 
-**What a test function sees (animation).** The bar has $EA=1$, $L=3$ and $q=1$; it is fixed at the left and free at the right. *A wrong guess*, $u=4.5\sin(\pi x/6)$, satisfies both end conditions but not the differential equation: its residual $r(x)$ (orange) is negative near the support and positive near the free end. A bump-shaped test function $v$ (purple) slides along the bar. The meter shows $\int r\,v\,dx$, which is negative over one part of the bar and positive over another. The choice $v=\varphi r$ makes every contribution positive, $\int\varphi r^2\,dx>0$, so this guess fails the weak form. *The exact solution*, $u=3x-x^2/2$, has $r=0$, and every test function gives zero. *The finite-element solution*, computed with TopOpt.jl on three linear elements, satisfies the three tests with the hat functions of its free nodes exactly. A bump placed inside an element still gives $-\int q\,v\,dx\neq0$. Galerkin's method enforces only the tests it can represent.
+**A test function detects a wrong guess (animation).** The bar has $EA=1$, $L=3$ and $q=1$; it is fixed at the left and free at the right. The guess $u=4.5\sin(\pi x/6)$ satisfies both end conditions but not the differential equation: its residual $r(x)$ (orange) is negative near the support and positive near the free end. A bump-shaped test function $v$ (purple) slides along the bar, and the meter shows $\int r\,v\,dx$, which changes sign as the bump moves. The choice $v=\varphi r$ then makes every contribution positive, $\int\varphi r^2\,dx>0$, so this guess fails the weak form.
+:::
+
+::: {#fig-test-function-exact}
+{{< video figures/fea/test_function_exact.mp4 >}}
+
+**The exact solution passes every test (animation).** For $u=3x-x^2/2$ the residual is zero everywhere, so the meter stays at zero for every test function: the sliding bump, a wiggly function, and the parabola $\varphi$.
 :::
 
 ### The same argument for an elastic body
@@ -708,8 +717,14 @@ reactions.
 What is lost is every test function the mesh cannot represent. The
 discrete residual is not zero at every point; it is zero *on average* against
 each $N_i$, that is, orthogonal to the finite-element space. A bump inside one
-element still detects it (@fig-test-function). Refining the mesh adds test
-functions and shrinks what can hide between them.
+element still detects it (@fig-test-function-galerkin). Refining the mesh adds
+test functions and shrinks what can hide between them.
+
+::: {#fig-test-function-galerkin}
+{{< video figures/fea/test_function_galerkin.mp4 >}}
+
+**The finite-element solution passes only the tests it can represent (animation, computed with TopOpt.jl on three linear elements).** Inside each element $u_h$ is linear, so $r=-1$ there, and the axial force jumps at the nodes (orange arrows). Testing with the hats $N_2,N_3,N_4$ of the free nodes (dashed) gives exactly zero each time: these three tests are the three rows of $Ku=f$. A bump placed inside one element is not a sum of hats; it sees $-\int q\,v\,dx\neq0$. Galerkin's method enforces only the tests it can represent.
+:::
 
 Using the same functions for trial and test (the *Bubnov–Galerkin* choice)
 makes $K$ symmetric whenever $a$ is symmetric, and it makes $u_h$ the best

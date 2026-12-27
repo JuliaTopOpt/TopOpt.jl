@@ -103,7 +103,7 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-847a3a158921879617e88753e9c54843.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script src="site_libs/quarto-contrib/videojs/video.min.js"></script>
 <link href="site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
@@ -621,7 +621,7 @@ window.Quarto = {
   <li><a href="#linear-solvers" id="toc-linear-solvers" class="nav-link active" data-scroll-target="#linear-solvers"><span class="header-section-number">3.1</span> Linear solvers</a>
   <ul class="collapse">
   <li><a href="#direct-solvers-cholesky-and-qr" id="toc-direct-solvers-cholesky-and-qr" class="nav-link" data-scroll-target="#direct-solvers-cholesky-and-qr"><span class="header-section-number">3.1.1</span> Direct solvers: Cholesky and QR</a></li>
-  <li><a href="#iterative-solvers-conjugate-gradient" id="toc-iterative-solvers-conjugate-gradient" class="nav-link" data-scroll-target="#iterative-solvers-conjugate-gradient"><span class="header-section-number">3.1.2</span> Iterative solvers: conjugate gradient</a></li>
+  <li><a href="#sec-cg" id="toc-sec-cg" class="nav-link" data-scroll-target="#sec-cg"><span class="header-section-number">3.1.2</span> Iterative solvers: conjugate gradient</a></li>
   <li><a href="#preconditioners-accelerating-iterative-solvers" id="toc-preconditioners-accelerating-iterative-solvers" class="nav-link" data-scroll-target="#preconditioners-accelerating-iterative-solvers"><span class="header-section-number">3.1.3</span> Preconditioners: accelerating iterative solvers</a></li>
   <li><a href="#convergence-criteria" id="toc-convergence-criteria" class="nav-link" data-scroll-target="#convergence-criteria"><span class="header-section-number">3.1.4</span> Convergence criteria</a></li>
   <li><a href="#choosing-a-solver" id="toc-choosing-a-solver" class="nav-link" data-scroll-target="#choosing-a-solver"><span class="header-section-number">3.1.5</span> Choosing a solver</a></li>
@@ -721,40 +721,76 @@ Figure&nbsp;3.3: <strong>Fill-in appears column by column (computed, symbolic el
 </div>
 <p>TopOpt.jl’s <code>DirectSolver</code> uses a sparse Cholesky factorization by default and can use a QR factorization when <code>qr=true</code> is passed to the solver. QR factors <span class="math inline">\(K=QR\)</span> with an orthogonal matrix <span class="math inline">\(Q\)</span> (<span class="math inline">\(Q^{\mathsf T}Q=I\)</span>) and an upper-triangular matrix <span class="math inline">\(R\)</span>, and solves the system with orthogonal transformations and a triangular substitution. Cholesky requires positive definiteness; if the factor is not successful, the solver warns that the global matrix is not positive definite and returns the failure rather than silently continuing with a wrong solution. QR is more expensive but does not require positive definiteness and is useful when a problem class or an experimental matrix may have an indefinite (having both positive and negative eigenvalues) or rank-deficient (singular) tangent (the system matrix of the linearized problem, here the stiffness matrix). For a correctly supported stiffness matrix you should never need it. In practice QR is a <em>diagnostic fallback</em>: when a rounded design has a disconnected island, when supports are missing, or when an experimental formulation produces an indefinite matrix, QR still returns an answer so you can inspect what went wrong. It is not a performance choice. The direct solver reuses its factorization when only the right-hand side changes, which is important for adjoint solves (extra linear solves with the same matrix, used to compute objective and constraint derivatives) and for multi-load problems (several load cases sharing one stiffness matrix), such as the methods of <a href="./13-stochastic.html">Stochastic and Reliability-Based Design</a>.</p>
 </section>
-<section id="iterative-solvers-conjugate-gradient" class="level3" data-number="3.1.2">
-<h3 data-number="3.1.2" class="anchored" data-anchor-id="iterative-solvers-conjugate-gradient"><span class="header-section-number">3.1.2</span> Iterative solvers: conjugate gradient</h3>
-<p>When a factorization is too large, an iterative Krylov method solves the system using only matrix-vector products <span class="math inline">\(v\mapsto Kv\)</span>; the name refers to the Krylov subspace of successive products built below. The conjugate-gradient (CG) method is the standard Krylov method for symmetric positive-definite systems. It comes from minimizing the quadratic <span class="math inline">\(\Pi(u)=\frac12u^{\mathsf T}Ku-f^{\mathsf T}u\)</span>, whose gradient is <span class="math inline">\(\nabla\Pi(u)=Ku-f=-r\)</span>, with residual <span class="math inline">\(r=f-Ku\)</span>. A steepest-descent step (a simpler iterative method that always moves along the negative gradient) would search along the current residual; CG instead searches along directions that are mutually <span class="math inline">\(K\)</span>-orthogonal (<span class="math inline">\(p_i^{\mathsf T}Kp_j=0\)</span> for <span class="math inline">\(i\neq j\)</span>), which lets it accumulate information from previous directions instead of undoing it.</p>
-<p>To derive the step length, minimize <span class="math inline">\(\Pi\)</span> along a search direction <span class="math inline">\(p_k\)</span> from the current iterate <span class="math inline">\(u_k\)</span>:</p>
+<section id="sec-cg" class="level3" data-number="3.1.2">
+<h3 data-number="3.1.2" class="anchored" data-anchor-id="sec-cg"><span class="header-section-number">3.1.2</span> Iterative solvers: conjugate gradient</h3>
+<p>When a factorization is too large, an iterative method solves <span class="math inline">\(Ku=f\)</span> using only matrix-vector products <span class="math inline">\(v\mapsto Kv\)</span>. For symmetric positive-definite (SPD) systems the standard choice is the conjugate-gradient (CG) method. The derivation below follows the classical presentation of <span class="citation" data-cites="GolubVanLoan1996">Golub and Van Loan (<a href="references.html#ref-GolubVanLoan1996" role="doc-biblioref">1996, sec. 10.2</a>)</span> in five steps: recast the linear system as a minimization, see why the obvious minimization method is slow, introduce conjugate directions, construct them cheaply, and bound the error.</p>
+<section id="step-1-solving-kuf-is-minimizing-a-quadratic" class="level4" data-number="3.1.2.1">
+<h4 data-number="3.1.2.1" class="anchored" data-anchor-id="step-1-solving-kuf-is-minimizing-a-quadratic"><span class="header-section-number">3.1.2.1</span> Step 1: solving <span class="math inline">\(Ku=f\)</span> is minimizing a quadratic</h4>
+<p>Define the quadratic</p>
+<p><span class="math display">\[
+\Pi(u)=\tfrac12u^{\mathsf T}Ku-f^{\mathsf T}u,
+\qquad
+\nabla\Pi(u)=Ku-f=-r(u),
+\]</span></p>
+<p>where <span class="math inline">\(r=f-Ku\)</span> is the residual. Because <span class="math inline">\(K\)</span> is SPD, <span class="math inline">\(\Pi\)</span> is a bowl with a single lowest point, and the gradient vanishes exactly where <span class="math inline">\(Ku=f\)</span>. So the solution <span class="math inline">\(u^\ast=K^{-1}f\)</span> is the unique minimizer of <span class="math inline">\(\Pi\)</span>. Expanding <span class="math inline">\(\tfrac12(u-u^\ast)^{\mathsf T}K(u-u^\ast)\)</span> and using <span class="math inline">\(Ku^\ast=f\)</span> makes the connection exact:</p>
+<p><span class="math display">\[
+\Pi(u)=\tfrac12\|u-u^\ast\|_K^2-\tfrac12f^{\mathsf T}K^{-1}f,
+\qquad
+\|e\|_K^2=e^{\mathsf T}Ke .
+\]</span></p>
+<p>The last term is a constant, so <strong>lowering <span class="math inline">\(\Pi\)</span> is the same as lowering the error measured in the energy norm <span class="math inline">\(\|\cdot\|_K\)</span></strong>, even though the error itself is unknown. In structural terms, <span class="math inline">\(\Pi\)</span> is the potential energy of the discretized structure (the same <span class="math inline">\(\Pi\)</span> as in <a href="./fea.html">the FEA chapter</a>), and the equilibrium displacement is the one of least energy. Every method below is a way of walking downhill on this energy bowl, and every convergence statement is about <span class="math inline">\(\|u-u_k\|_K\)</span>.</p>
+</section>
+<section id="step-2-steepest-descent-and-why-it-zigzags" class="level4" data-number="3.1.2.2">
+<h4 data-number="3.1.2.2" class="anchored" data-anchor-id="step-2-steepest-descent-and-why-it-zigzags"><span class="header-section-number">3.1.2.2</span> Step 2: steepest descent, and why it zigzags</h4>
+<p>The obvious method moves from <span class="math inline">\(u_k\)</span> along the downhill direction <span class="math inline">\(-\nabla\Pi(u_k)=r_k\)</span> and stops at the lowest point on that line. For any search direction <span class="math inline">\(p_k\)</span>, the lowest point of <span class="math inline">\(\Pi(u_k+\alpha p_k)\)</span> follows from</p>
 <p><span class="math display">\[
 \frac{d}{d\alpha}\Pi(u_k+\alpha p_k)
-=p_k^{\mathsf T}(Ku_k-f)+\alpha p_k^{\mathsf T}Kp_k
-=-p_k^{\mathsf T}r_k+\alpha p_k^{\mathsf T}Kp_k=0,
+=-p_k^{\mathsf T}r_k+\alpha\,p_k^{\mathsf T}Kp_k=0
+\quad\Longrightarrow\quad
+\alpha_k=\frac{p_k^{\mathsf T}r_k}{p_k^{\mathsf T}Kp_k},
 \]</span></p>
-<p>so the exact line-search step is <span class="math inline">\(\alpha_k=p_k^{\mathsf T}r_k/(p_k^{\mathsf T}Kp_k)\)</span>. If the search directions are constructed as <span class="math inline">\(p_0=r_0\)</span> and <span class="math inline">\(p_k=r_k+\beta_{k-1}p_{k-1}\)</span>, then the previous direction satisfies <span class="math inline">\(p_{k-1}^{\mathsf T}r_k=0\)</span> (because <span class="math inline">\(\alpha_{k-1}\)</span> was an exact line search: the new gradient is orthogonal to the direction just searched; see the lemma below), so <span class="math inline">\(p_k^{\mathsf T}r_k=r_k^{\mathsf T}r_k\)</span> and <span class="math inline">\(\alpha_k=r_k^{\mathsf T}r_k/(p_k^{\mathsf T}Kp_k)\)</span>. The new residual follows from the residual definition: <span class="math inline">\(u_{k+1}=u_k+\alpha_kp_k, \qquad r_{k+1}=r_k-\alpha_kKp_k\)</span>. Requiring the new search direction to be <span class="math inline">\(K\)</span>-orthogonal to the previous one, <span class="math inline">\(p_{k+1}^{\mathsf T}Kp_k=0\)</span> with <span class="math inline">\(p_{k+1}=r_{k+1}+\beta_kp_k\)</span>, gives</p>
+<p>and the residual updates as <span class="math inline">\(r_{k+1}=r_k-\alpha_kKp_k\)</span>. At the new point the new residual is orthogonal to the direction just searched, <span class="math inline">\(p_k^{\mathsf T}r_{k+1}=0\)</span>: the line search stops exactly where the line is tangent to a contour of <span class="math inline">\(\Pi\)</span>. With <span class="math inline">\(p_k=r_k\)</span> (steepest descent) this means that consecutive steps are at right angles. In a long, narrow valley (<a href="#fig-cg-geometry" class="quarto-xref">Figure&nbsp;<span>3.4</span></a>, left) right-angle steps bounce from wall to wall, and each step partly undoes the progress of the previous ones. The error shrinks by a fixed factor per step,</p>
 <p><span class="math display">\[
-0=r_{k+1}^{\mathsf T}Kp_k+\beta_kp_k^{\mathsf T}Kp_k
-=\frac{1}{\alpha_k}r_{k+1}^{\mathsf T}(r_k-r_{k+1})
-  +\beta_kp_k^{\mathsf T}Kp_k .
+\|u^\ast-u_{k+1}\|_K\le\frac{\kappa-1}{\kappa+1}\,\|u^\ast-u_k\|_K,
+\qquad
+\kappa=\frac{\lambda_{\max}(K)}{\lambda_{\min}(K)},
 \]</span></p>
-<p>Using <span class="math inline">\(r_{k+1}^{\mathsf T}r_k=0\)</span> (successive residuals are orthogonal) and <span class="math inline">\(p_k^{\mathsf T}Kp_k=r_k^{\mathsf T}r_k/\alpha_k\)</span>, this simplifies to <span class="math inline">\(\beta_k=\frac{r_{k+1}^{\mathsf T}r_{k+1}}{r_k^{\mathsf T}r_k}\)</span>.</p>
-<div class="callout callout-style-default callout-note callout-titled">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
+<p>where <span class="math inline">\(\kappa\)</span> is the condition number, the ratio of the largest to the smallest eigenvalue (for SPD <span class="math inline">\(K\)</span> the eigenvalues, the numbers <span class="math inline">\(\lambda\)</span> with <span class="math inline">\(Kv=\lambda v\)</span> for some <span class="math inline">\(v\neq0\)</span>, are real and positive). The valley is long and narrow exactly when <span class="math inline">\(\kappa\)</span> is large, and then the factor is close to 1: for <span class="math inline">\(\kappa=10^4\)</span> steepest descent needs about <span class="math inline">\(\tfrac{\kappa}{2}\ln(1/\epsilon)\)</span>, some <span class="math inline">\(70\,000\)</span> steps, to reduce the error by <span class="math inline">\(\epsilon=10^{-6}\)</span>.</p>
+<div id="fig-cg-geometry" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-cg-geometry-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/fea-solvers/conjugate_gradient_geometry.png" class="img-fluid figure-img">
 </div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Note</span>Lemma: the two orthogonality facts used above
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-cg-geometry-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3.4: Steepest descent versus conjugate gradient on a <span class="math inline">\(2\times2\)</span> SPD system with <span class="math inline">\(\kappa=30\)</span> (computed). Left: steepest descent with exact line search zigzags along the long valley (35% of the initial energy-norm error remains after 10 steps), while CG reaches <span class="math inline">\(u^\ast\)</span> in two steps. Right: in the stretched coordinates <span class="math inline">\(y=K^{1/2}(u-u^\ast)\)</span> the contours become circles and the two CG directions, which are <span class="math inline">\(K\)</span>-conjugate in the original coordinates, become ordinary orthogonal directions.
+</figcaption>
+</figure>
 </div>
-<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
-</div>
-<div id="callout-2" class="callout-2-contents callout-collapse collapse">
-<div class="callout-body-container callout-body">
-<p><em>(a) <span class="math inline">\(p_k^{\mathsf T}r_{k+1}=0\)</span>.</em> From <span class="math inline">\(r_{k+1}=r_k-\alpha_kKp_k\)</span>, <span class="math inline">\(p_k^{\mathsf T}r_{k+1}=p_k^{\mathsf T}r_k-\alpha_kp_k^{\mathsf T}Kp_k=0\)</span> by the definition of <span class="math inline">\(\alpha_k\)</span>. This is just the exact line search.</p>
-<p><em>(b) <span class="math inline">\(r_{k+1}^{\mathsf T}r_k=0\)</span>.</em> Write <span class="math inline">\(r_k=p_k-\beta_{k-1}p_{k-1}\)</span>. Then <span class="math inline">\(r_{k+1}^{\mathsf T}r_k=r_{k+1}^{\mathsf T}p_k-\beta_{k-1}r_{k+1}^{\mathsf T}p_{k-1}\)</span>. The first term is zero by (a). For the second, <span class="math inline">\(r_{k+1}^{\mathsf T}p_{k-1}=r_k^{\mathsf T}p_{k-1}-\alpha_kp_k^{\mathsf T}Kp_{k-1}=0-0\)</span>, by (a) one step earlier and by <span class="math inline">\(K\)</span>-orthogonality of consecutive directions. An induction on <span class="math inline">\(k\)</span> extends both facts to <em>all</em> earlier residuals and directions, which is what makes CG a method of mutually <span class="math inline">\(K\)</span>-orthogonal directions rather than only consecutive ones <span class="citation" data-cites="Saad2003">(<a href="references.html#ref-Saad2003" role="doc-biblioref">Saad 2003, sec. 6.7</a>)</span>.</p>
-</div>
-</div>
-</div>
-<p>Collecting the recurrences:</p>
+<div class="topopt-widget" data-widget="cg-kappa"><em>Interactive widget (needs JavaScript in the online book): a slider over the condition number showing steepest descent and CG on the same 2×2 problem.</em></div>
+</section>
+<section id="step-3-conjugate-directions-turn-one-big-minimization-into-many-small-ones" class="level4" data-number="3.1.2.3">
+<h4 data-number="3.1.2.3" class="anchored" data-anchor-id="step-3-conjugate-directions-turn-one-big-minimization-into-many-small-ones"><span class="header-section-number">3.1.2.3</span> Step 3: conjugate directions turn one big minimization into many small ones</h4>
+<p>The cure is to choose the search directions so that a line search never spoils the earlier ones. Suppose the first <span class="math inline">\(k\)</span> directions <span class="math inline">\(p_0,\dots,p_{k-1}\)</span> are given, and ask for the <em>best</em> point in the whole affine subspace they span, <span class="math inline">\(u=u_0+\sum_{j&lt;k}y_jp_j\)</span>. Substituting into <span class="math inline">\(\Pi\)</span> gives</p>
+<p><span class="math display">\[
+\Pi(u)=\Pi(u_0)
++\sum_{j&lt;k}\Bigl(\tfrac12y_j^2\,p_j^{\mathsf T}Kp_j-y_j\,p_j^{\mathsf T}r_0\Bigr)
++\sum_{i&lt;j&lt;k}y_iy_j\,p_i^{\mathsf T}Kp_j .
+\]</span></p>
+<p>The last sum couples the unknowns <span class="math inline">\(y_j\)</span>. It disappears if the directions are <strong><span class="math inline">\(K\)</span>-conjugate</strong> (orthogonal in the energy inner product):</p>
+<p><span class="math display">\[
+p_i^{\mathsf T}Kp_j=0\qquad(i\neq j).
+\]</span></p>
+<p>Then <span class="math inline">\(\Pi\)</span> is a sum of one-dimensional quadratics, one per direction, and each is minimized on its own: <span class="math inline">\(y_j=p_j^{\mathsf T}r_0/(p_j^{\mathsf T}Kp_j)\)</span>. This is exactly the step length <span class="math inline">\(\alpha_j\)</span> that a line search from <span class="math inline">\(u_j\)</span> would choose, because <span class="math inline">\(p_j^{\mathsf T}r_j=p_j^{\mathsf T}r_0\)</span> when <span class="math inline">\(p_j\)</span> is conjugate to the earlier directions. So with conjugate directions, <strong>minimizing along one line at a time gives the minimum over the whole subspace</strong>: no step is ever undone. After <span class="math inline">\(n_{\mathrm{dof}}\)</span> steps the directions span the whole space and <span class="math inline">\(u_{n_{\mathrm{dof}}}=u^\ast\)</span> exactly (in exact arithmetic).</p>
+<p>Geometrically, the energy norm stretches space so that the contours of <span class="math inline">\(\Pi\)</span> become circles; in those stretched coordinates conjugate directions are ordinary perpendicular directions, and minimizing along perpendicular axes of a round bowl one at a time reaches the bottom (<a href="#fig-cg-geometry" class="quarto-xref">Figure&nbsp;<span>3.4</span></a>, right). The eigenvectors of <span class="math inline">\(K\)</span> would be conjugate directions too, but computing them costs far more than solving the system.</p>
+</section>
+<section id="step-4-building-conjugate-directions-cheaply" class="level4" data-number="3.1.2.4">
+<h4 data-number="3.1.2.4" class="anchored" data-anchor-id="step-4-building-conjugate-directions-cheaply"><span class="header-section-number">3.1.2.4</span> Step 4: building conjugate directions cheaply</h4>
+<p>Conjugate directions could be built by Gram–Schmidt orthogonalization (in the <span class="math inline">\(K\)</span> inner product) of any sequence of vectors, but that would need all earlier directions in memory. CG instead orthogonalizes the residuals, and then something remarkable happens: only the <em>previous</em> direction is needed.</p>
+<p>Start with <span class="math inline">\(p_0=r_0\)</span> and set <span class="math inline">\(p_k=r_k+\beta_{k-1}p_{k-1}\)</span>. By Step 3 the iterate <span class="math inline">\(u_k\)</span> minimizes <span class="math inline">\(\Pi\)</span> over <span class="math inline">\(u_0+\operatorname{span}\{p_0,\dots,p_{k-1}\}\)</span>, so its gradient <span class="math inline">\(-r_k\)</span> is orthogonal to all of <span class="math inline">\(p_0,\dots,p_{k-1}\)</span>. By induction these directions span the <strong>Krylov subspace</strong></p>
+<p><span class="math display">\[
+\mathcal K_k=\operatorname{span}\{r_0,Kr_0,\dots,K^{k-1}r_0\},
+\]</span></p>
+<p>and <span class="math inline">\(Kp_i\in\mathcal K_{i+2}\)</span>. For <span class="math inline">\(i\le k-2\)</span>, <span class="math inline">\(Kp_i\)</span> therefore lies in <span class="math inline">\(\mathcal K_k\)</span>, to which <span class="math inline">\(r_k\)</span> is orthogonal, so <span class="math inline">\(r_k^{\mathsf T}Kp_i=0\)</span>: the new residual is <em>already</em> conjugate to all directions except the last one. Only <span class="math inline">\(p_{k-1}\)</span> has to be removed, and requiring <span class="math inline">\(p_k^{\mathsf T}Kp_{k-1}=0\)</span> fixes <span class="math inline">\(\beta_{k-1}\)</span>. Two facts simplify the formulas: <span class="math inline">\(p_k^{\mathsf T}r_k=r_k^{\mathsf T}r_k\)</span> (because <span class="math inline">\(r_k\perp p_{k-1}\)</span>), and successive residuals are orthogonal, <span class="math inline">\(r_{k+1}^{\mathsf T}r_k=0\)</span> (both lie in nested Krylov spaces to which the later one is orthogonal). They give the standard recurrences:</p>
 <p><span class="math display">\[
 \begin{aligned}
 r_0 &amp;= f-Ku_0,\qquad p_0=r_0,\\
@@ -765,41 +801,103 @@ r_{k+1} &amp;= r_k-\alpha_kKp_k,\\
 p_{k+1} &amp;= r_{k+1}+\beta_kp_k .
 \end{aligned}
 \]</span></p>
-<p>In exact arithmetic (with no rounding errors), CG minimizes <span class="math inline">\(\Pi\)</span> over the <strong>Krylov subspace</strong> <span class="math inline">\(\operatorname{span}\{r_0,Kr_0,\dots,K^kr_0\}\)</span>. Picture it this way: <span class="math inline">\(r_0\)</span> points downhill from <span class="math inline">\(u_0\)</span>; <span class="math inline">\(Kr_0\)</span> is how the structure “responds” to that direction; <span class="math inline">\(K^2r_0\)</span> is the response to the response; and so on. After <span class="math inline">\(k\)</span> steps, CG has found the best point reachable by combining these <span class="math inline">\(k+1\)</span> directions. Since <span class="math inline">\(\Pi\)</span> is the potential energy of the discretized structure (the same <span class="math inline">\(\Pi\)</span> as in <a href="./fea.html">the FEA chapter</a>), CG literally lowers the energy as much as possible at every step , and it terminates in at most <span class="math inline">\(n_{\mathrm{dof}}\)</span> iterations; in floating point, the orthogonality is gradually lost and the useful iteration count depends on the eigenvalues of <span class="math inline">\(K\)</span> (its spectrum). Each iteration costs one matrix-vector product and a few vector operations, so the memory is <span class="math inline">\(O(n_{\mathrm{dof}})\)</span> for the vectors plus the matrix storage. The error in the <span class="math inline">\(K\)</span>-norm satisfies the bound</p>
-<p><span class="math display">\[
-\|u-u_k\|_K
-\le 2\left(\frac{\sqrt{\kappa}-1}{\sqrt{\kappa}+1}\right)^k
-  \|u-u_0\|_K,
-\qquad
-\|e\|_K^2=e^{\mathsf T}Ke,
-\]</span></p>
-<p>where <span class="math inline">\(\kappa=\lambda_{\max}(K)/\lambda_{\min}(K)\)</span> is the condition number, the ratio of the largest to the smallest eigenvalue. Here an eigenvalue <span class="math inline">\(\lambda\)</span> and nonzero eigenvector <span class="math inline">\(v\)</span> of a square matrix <span class="math inline">\(A\)</span> satisfy <span class="math inline">\(Av=\lambda v\)</span>; for symmetric positive-definite <span class="math inline">\(K\)</span> the eigenvalues are real and positive. For a well-conditioned system <span class="math inline">\(\kappa\)</span> is modest and CG converges quickly; for the very ill-conditioned stiffness matrices produced at low densities it can take many iterations, which is why preconditioning (replacing <span class="math inline">\(K\)</span> by an easier equivalent system, explained next) is important. <span class="citation" data-cites="Saad2003">Saad (<a href="references.html#ref-Saad2003" role="doc-biblioref">2003</a>)</span> is the standard reference for Krylov methods and preconditioning.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Lemma: the orthogonality facts, step by step
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-2" class="callout-2-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><em>(a) <span class="math inline">\(p_k^{\mathsf T}r_{k+1}=0\)</span>.</em> From <span class="math inline">\(r_{k+1}=r_k-\alpha_kKp_k\)</span>, <span class="math inline">\(p_k^{\mathsf T}r_{k+1}=p_k^{\mathsf T}r_k-\alpha_kp_k^{\mathsf T}Kp_k=0\)</span> by the definition of <span class="math inline">\(\alpha_k\)</span>. This is just the exact line search.</p>
+<p><em>(b) <span class="math inline">\(r_{k+1}^{\mathsf T}r_k=0\)</span>.</em> Write <span class="math inline">\(r_k=p_k-\beta_{k-1}p_{k-1}\)</span>. Then <span class="math inline">\(r_{k+1}^{\mathsf T}r_k=r_{k+1}^{\mathsf T}p_k-\beta_{k-1}r_{k+1}^{\mathsf T}p_{k-1}\)</span>. The first term is zero by (a). For the second, <span class="math inline">\(r_{k+1}^{\mathsf T}p_{k-1}=r_k^{\mathsf T}p_{k-1}-\alpha_kp_k^{\mathsf T}Kp_{k-1}=0-0\)</span>, by (a) one step earlier and by conjugacy of consecutive directions.</p>
+<p><em>(c) <span class="math inline">\(\beta_k\)</span>.</em> From <span class="math inline">\(0=p_{k+1}^{\mathsf T}Kp_k=r_{k+1}^{\mathsf T}Kp_k+\beta_kp_k^{\mathsf T}Kp_k\)</span>, with <span class="math inline">\(Kp_k=(r_k-r_{k+1})/\alpha_k\)</span>, (b), and <span class="math inline">\(p_k^{\mathsf T}Kp_k=r_k^{\mathsf T}r_k/\alpha_k\)</span>, we get <span class="math inline">\(\beta_k=r_{k+1}^{\mathsf T}r_{k+1}/(r_k^{\mathsf T}r_k)\)</span>.</p>
+<p>An induction on <span class="math inline">\(k\)</span> extends (a) and (b) to <em>all</em> earlier residuals and directions, which is what makes every pair of CG directions conjugate, not only consecutive ones <span class="citation" data-cites="GolubVanLoan1996 Saad2003">(<a href="references.html#ref-GolubVanLoan1996" role="doc-biblioref">Golub and Van Loan 1996, sec. 10.2</a>; <a href="references.html#ref-Saad2003" role="doc-biblioref">Saad 2003, sec. 6.7</a>)</span>.</p>
+</div>
+</div>
+</div>
+<p>Each iteration costs one product <span class="math inline">\(Kp_k\)</span> and a few vector operations, and it stores only four vectors, so the memory is <span class="math inline">\(O(n_{\mathrm{dof}})\)</span> plus the matrix (or nothing more, for a matrix-free product).</p>
 <div id="fig-krylov" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-krylov-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="figures/fea-solvers/krylov_subspace.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-krylov-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;3.4: The Krylov-subspace picture for a <span class="math inline">\(3\times3\)</span> system (computed). CG starts at <span class="math inline">\(u_0=0\)</span>, so <span class="math inline">\(r_0=f\)</span>. The first iterate lies on the line through <span class="math inline">\(r_0\)</span>, the second in the plane spanned by <span class="math inline">\(r_0\)</span> and <span class="math inline">\(Kr_0\)</span>, and the third needs the third direction <span class="math inline">\(K^2r_0\)</span>, which brings it to <span class="math inline">\(u^\ast\)</span>. Each iterate minimizes the energy <span class="math inline">\(\Pi\)</span> over its subspace, so <span class="math inline">\(\Pi\)</span> decreases at every step.
+Figure&nbsp;3.5: The Krylov-subspace picture for a <span class="math inline">\(3\times3\)</span> system (computed). CG starts at <span class="math inline">\(u_0=0\)</span>, so <span class="math inline">\(r_0=f\)</span>. The first iterate lies on the line through <span class="math inline">\(r_0\)</span>, the second in the plane spanned by <span class="math inline">\(r_0\)</span> and <span class="math inline">\(Kr_0\)</span>, and the third needs the third direction <span class="math inline">\(K^2r_0\)</span>, which brings it to <span class="math inline">\(u^\ast\)</span>. Each iterate minimizes the energy <span class="math inline">\(\Pi\)</span> over its subspace, so <span class="math inline">\(\Pi\)</span> decreases at every step.
 </figcaption>
 </figure>
 </div>
-<div id="fig-cg-geometry" class="quarto-float quarto-figure quarto-figure-center anchored">
+</section>
+<section id="sec-cg-convergence" class="level4" data-number="3.1.2.5">
+<h4 data-number="3.1.2.5" class="anchored" data-anchor-id="sec-cg-convergence"><span class="header-section-number">3.1.2.5</span> Step 5: the convergence guarantee</h4>
+<p>Steps 3 and 4 say that <span class="math inline">\(u_k\)</span> is the point of <span class="math inline">\(u_0+\mathcal K_k\)</span> with the smallest energy-norm error (<a href="#fig-krylov" class="quarto-xref">Figure&nbsp;<span>3.5</span></a>). Picture the Krylov directions this way: <span class="math inline">\(r_0\)</span> points downhill; <span class="math inline">\(Kr_0\)</span> is how the structure “responds” to that direction; <span class="math inline">\(K^2r_0\)</span> is the response to the response; and so on. Writing an element of <span class="math inline">\(u_0+\mathcal K_k\)</span> through a polynomial in <span class="math inline">\(K\)</span> and using <span class="math inline">\(r_0=Ke_0\)</span> shows that the error <span class="math inline">\(e_k=u^\ast-u_k\)</span> is</p>
+<p><span class="math display">\[
+e_k=q_k(K)\,e_0,\qquad q_k \text{ a polynomial of degree } \le k,\quad q_k(0)=1,
+\]</span></p>
+<p>and that CG picks the best such polynomial. Expanding <span class="math inline">\(e_0\)</span> in the eigenvectors of <span class="math inline">\(K\)</span>, each eigencomponent is multiplied by <span class="math inline">\(q_k(\lambda_i)\)</span>, so</p>
+<p><span class="math display">\[
+\|e_k\|_K=\min_{q_k(0)=1}\|q_k(K)e_0\|_K
+\le\Bigl(\min_{q_k(0)=1}\;\max_{i}|q_k(\lambda_i)|\Bigr)\,\|e_0\|_K .
+\]</span></p>
+<p>CG converges fast when a low-degree polynomial that equals 1 at zero can be small at all the eigenvalues at once. Two guarantees follow.</p>
+<ul>
+<li><strong>Finite termination.</strong> If <span class="math inline">\(K\)</span> has only <span class="math inline">\(m\)</span> distinct eigenvalues, the polynomial with a root at each of them gives <span class="math inline">\(e_m=0\)</span>: CG finishes in at most <span class="math inline">\(m\le n_{\mathrm{dof}}\)</span> steps. Clustered eigenvalues behave almost the same way.</li>
+<li><strong>The condition-number bound.</strong> Replacing the eigenvalues by the whole interval <span class="math inline">\([\lambda_{\min},\lambda_{\max}]\)</span> and choosing a scaled Chebyshev polynomial (proof below, <a href="#fig-chebyshev" class="quarto-xref">Figure&nbsp;<span>3.6</span></a>) gives</li>
+</ul>
+<p><span class="math display">\[
+\|u^\ast-u_k\|_K
+\le 2\left(\frac{\sqrt{\kappa}-1}{\sqrt{\kappa}+1}\right)^k
+  \|u^\ast-u_0\|_K .
+\]</span></p>
+<p>Compare this with steepest descent: the factor <span class="math inline">\((\kappa-1)/(\kappa+1)\)</span> has become <span class="math inline">\((\sqrt\kappa-1)/(\sqrt\kappa+1)\)</span>. Reducing the error by <span class="math inline">\(\epsilon\)</span> takes about <span class="math inline">\(\tfrac12\sqrt{\kappa}\ln(2/\epsilon)\)</span> iterations instead of <span class="math inline">\(\tfrac12\kappa\ln(1/\epsilon)\)</span>. For <span class="math inline">\(\kappa=10^4\)</span> and <span class="math inline">\(\epsilon=10^{-6}\)</span> that is about 730 iterations instead of 70 000. Stiffness matrices with void elements can still have <span class="math inline">\(\kappa\)</span> of <span class="math inline">\(10^{8}\)</span> or more, which is why the preconditioning of the next section matters.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Proof of the bound via Chebyshev polynomials
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Let <span class="math inline">\(\alpha=\lambda_{\min}(K)\)</span> and <span class="math inline">\(\beta=\lambda_{\max}(K)\)</span>. The bound needs a polynomial with <span class="math inline">\(q_k(0)=1\)</span> that is small on all of <span class="math inline">\([\alpha,\beta]\)</span>. The minimax problem (minimize the largest value over the interval) is solved by a shifted and scaled Chebyshev polynomial <span class="math inline">\(T_k\)</span>, defined by <span class="math inline">\(T_k(\cos\theta)=\cos(k\theta)\)</span>, or equivalently <span class="math inline">\(T_0(x)=1\)</span>, <span class="math inline">\(T_1(x)=x\)</span>, <span class="math inline">\(T_{k+1}(x)=2xT_k(x)-T_{k-1}(x)\)</span>, with <span class="math inline">\(|T_k(x)|\le1\)</span> for <span class="math inline">\(x\in[-1,1]\)</span>: let</p>
+<p><span class="math display">\[
+x(\lambda)=\frac{2\lambda-(\alpha+\beta)}{\beta-\alpha}
+\in[-1,1],
+\qquad
+q_k(\lambda)=\frac{T_k(x(\lambda))}
+{T_k\!\left(-\frac{\alpha+\beta}{\beta-\alpha}\right)}.
+\]</span></p>
+<p>Then <span class="math inline">\(q_k(0)=1\)</span> and <span class="math inline">\(|q_k(\lambda)|\le |T_k((\beta+\alpha)/(\beta-\alpha))|^{-1}\)</span> on <span class="math inline">\([\alpha,\beta]\)</span>. With <span class="math inline">\(\kappa=\beta/\alpha\)</span>, set <span class="math inline">\(z=(\kappa+1)/(\kappa-1)\)</span> and let <span class="math inline">\(\gamma=(\sqrt{\kappa}-1)/(\sqrt{\kappa}+1)\)</span> denote the convergence factor, so that <span class="math inline">\(z+\sqrt{z^2-1}=\gamma^{-1}\)</span>. The representation <span class="math inline">\(T_k(z)=\frac12[(z+\sqrt{z^2-1})^k+(z-\sqrt{z^2-1})^k]\)</span> gives <span class="math inline">\(T_k(z)\ge\frac12\gamma^{-k}\)</span>, hence <span class="math inline">\(\max_{\lambda\in[\alpha,\beta]}|q_k(\lambda)|\le\frac{1}{T_k(z)}\le2\gamma^k\)</span>, which is the bound.</p>
+</div>
+</div>
+</div>
+<div id="fig-chebyshev" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
-<div aria-describedby="fig-cg-geometry-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/fea-solvers/conjugate_gradient_geometry.png" class="img-fluid figure-img">
+<div aria-describedby="fig-chebyshev-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/fea-solvers/chebyshev_polynomials.png" class="img-fluid figure-img">
 </div>
-<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-cg-geometry-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;3.5: Steepest descent versus conjugate gradient on a <span class="math inline">\(2\times2\)</span> SPD system with <span class="math inline">\(\kappa=30\)</span> (computed). Left: steepest descent with exact line search zigzags along the long valley (35% of the initial energy-norm error remains after 10 steps), while CG reaches <span class="math inline">\(u^\ast\)</span> in two steps. Right: in the stretched coordinates <span class="math inline">\(y=K^{1/2}(u-u^\ast)\)</span> the contours become circles and the two CG directions, which are <span class="math inline">\(K\)</span>-conjugate in the original coordinates, become ordinary orthogonal directions.
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-chebyshev-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3.6: The error polynomials behind the CG bound (computed). For <span class="math inline">\(\kappa=10\)</span> the scaled Chebyshev polynomial <span class="math inline">\(q_k\)</span> equals 1 at <span class="math inline">\(\lambda=0\)</span> and has the smallest possible maximum on the eigenvalue band <span class="math inline">\([1,10]\)</span> (shaded). That maximum shrinks with each step: 0.818, 0.503, 0.275, 0.145, 0.076 for <span class="math inline">\(k=1,\dots,5\)</span>. CG does at least this well, and better when the eigenvalues cluster, because it only needs <span class="math inline">\(q_k\)</span> to be small <em>at the eigenvalues</em>.
 </figcaption>
 </figure>
 </div>
-<div class="topopt-widget" data-widget="cg-kappa"><em>Interactive widget (needs JavaScript in the online book): a slider over the condition number showing steepest descent and CG on the same 2×2 problem.</em></div>
+<p>In floating point the conjugacy of the directions is gradually lost, so finite termination is not observed in practice; the bound above, which depends only on <span class="math inline">\(\kappa\)</span>, is the useful guide. <span class="citation" data-cites="Saad2003">Saad (<a href="references.html#ref-Saad2003" role="doc-biblioref">2003</a>)</span> is the standard reference for Krylov methods and preconditioning.</p>
+</section>
+<section id="cg-in-topopt.jl" class="level4" data-number="3.1.2.6">
+<h4 data-number="3.1.2.6" class="anchored" data-anchor-id="cg-in-topopt.jl"><span class="header-section-number">3.1.2.6</span> CG in TopOpt.jl</h4>
 <p>TopOpt.jl provides two iterative backends:</p>
 <ul>
 <li><code>CGAssemblySolver</code> assembles the global sparse matrix and runs CG with an optional preconditioner;</li>
 <li><code>CGMatrixFreeSolver</code> applies the scaled element matrices directly, avoiding global assembly for the default identity and diagonal preconditioners. It supports both homogeneous and inhomogeneous (nonzero prescribed displacement) Dirichlet conditions by applying the same mean-diagonal boundary treatment to the matrix-free operator and its diagonal as to the assembled matrix.</li>
 </ul>
+</section>
 </section>
 <section id="preconditioners-accelerating-iterative-solvers" class="level3" data-number="3.1.3">
 <h3 data-number="3.1.3" class="anchored" data-anchor-id="preconditioners-accelerating-iterative-solvers"><span class="header-section-number">3.1.3</span> Preconditioners: accelerating iterative solvers</h3>
@@ -826,63 +924,14 @@ p_{k+1} &amp;= z_{k+1}+\beta_kp_k .
 </section>
 <section id="why-preconditioning-reduces-the-iteration-count" class="level4" data-number="3.1.3.2">
 <h4 data-number="3.1.3.2" class="anchored" data-anchor-id="why-preconditioning-reduces-the-iteration-count"><span class="header-section-number">3.1.3.2</span> Why preconditioning reduces the iteration count</h4>
-<p><strong>The result first.</strong> CG needs roughly <span class="math inline">\(\tfrac12\sqrt{\kappa_P}\ln(2/\epsilon_{\mathrm{tol}})\)</span> iterations, where <span class="math inline">\(\kappa_P\)</span> is the condition number of the preconditioned matrix. The proof below explains where the square root comes from; skip it on a first reading.</p>
-<div class="callout callout-style-default callout-note callout-titled">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Note</span>Proof via Chebyshev polynomials
-</div>
-<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
-</div>
-<div id="callout-3" class="callout-3-contents callout-collapse collapse">
-<div class="callout-body-container callout-body">
-<p>The CG convergence bound in the previous subsection follows from a polynomial approximation argument, which also shows exactly where the preconditioner enters. Let <span class="math inline">\(e_k=u-u_k\)</span>. Because the CG iterates lie in <span class="math inline">\(u_0+\operatorname{span}\{r_0,Kr_0,\dots,K^{k-1}r_0\}\)</span> and <span class="math inline">\(r_0=Ke_0\)</span>, the error can be written as <span class="math inline">\(e_k=q_k(K)e_0\)</span> for a polynomial <span class="math inline">\(q_k\)</span> of degree at most <span class="math inline">\(k\)</span> satisfying <span class="math inline">\(q_k(0)=1\)</span>. CG minimizes <span class="math inline">\(\Pi\)</span>, which is equivalent to minimizing the <span class="math inline">\(K\)</span>-norm of the error, so it chooses the best such polynomial:</p>
-<p><span class="math display">\[
-\|e_k\|_K
-=\min_{q_k(0)=1}\|q_k(K)e_0\|_K
-\le
-\min_{q_k(0)=1}\max_{\lambda\in[\alpha,\beta]}|q_k(\lambda)|\,
-\|e_0\|_K,
-\]</span></p>
-<p>where <span class="math inline">\(\alpha=\lambda_{\min}(K)\)</span> and <span class="math inline">\(\beta=\lambda_{\max}(K)\)</span>. The minimax problem—choosing the polynomial that minimizes the largest error over the interval—on <span class="math inline">\([\alpha,\beta]\)</span> is solved by a shifted and scaled Chebyshev polynomial <span class="math inline">\(T_k\)</span> (defined by <span class="math inline">\(T_k(\cos\theta)=\cos(k\theta)\)</span>, or equivalently <span class="math inline">\(T_0(x)=1\)</span>, <span class="math inline">\(T_1(x)=x\)</span>, and <span class="math inline">\(T_{k+1}(x)=2xT_k(x)-T_{k-1}(x)\)</span>, with <span class="math inline">\(|T_k(x)|\le1\)</span> for <span class="math inline">\(x\in[-1,1]\)</span>): let</p>
-<p><span class="math display">\[
-x(\lambda)=\frac{2\lambda-(\alpha+\beta)}{\beta-\alpha}
-\in[-1,1],
-\qquad
-q_k(\lambda)=\frac{T_k(x(\lambda))}
-{T_k\!\left(-\frac{\alpha+\beta}{\beta-\alpha}\right)}.
-\]</span></p>
-<p>Then <span class="math inline">\(q_k(0)=1\)</span> and <span class="math inline">\(|q_k(\lambda)|\le |T_k((\beta+\alpha)/(\beta-\alpha))|^{-1}\)</span> on <span class="math inline">\([\alpha,\beta]\)</span>. With <span class="math inline">\(\kappa=\beta/\alpha\)</span>, set <span class="math inline">\(z=(\kappa+1)/(\kappa-1)\)</span> and let <span class="math inline">\(\gamma=(\sqrt{\kappa}-1)/(\sqrt{\kappa}+1)\)</span> denote the convergence factor, so that <span class="math inline">\(z+\sqrt{z^2-1}=\gamma^{-1}\)</span>. The Chebyshev representation <span class="math inline">\(T_k(z)=\frac12[(z+\sqrt{z^2-1})^k+(z-\sqrt{z^2-1})^k]\)</span> gives <span class="math inline">\(T_k(z)\ge\frac12\gamma^{-k}\)</span>, hence <span class="math inline">\(\max_{\lambda\in[\alpha,\beta]}|q_k(\lambda)|\le\frac{1}{T_k(z)}\le2\gamma^k\)</span>. Therefore</p>
-<p><span class="math display">\[
-\|e_k\|_K
-\le 2\left(\frac{\sqrt{\kappa}-1}{\sqrt{\kappa}+1}\right)^k\|e_0\|_K,
-\qquad
-\kappa=\frac{\lambda_{\max}(K)}{\lambda_{\min}(K)}.
-\]</span></p>
-<p>For PCG, the same derivation applies to <span class="math inline">\(\tilde K\)</span>, whose eigenvalues are those of <span class="math inline">\(P^{-1}K\)</span>:</p>
+<p>CG with a preconditioner is CG on the transformed matrix <span class="math inline">\(\tilde K\)</span>, so the bound of <a href="#sec-cg-convergence" class="quarto-xref"><span>Section 3.1.2.5</span></a> applies unchanged to the preconditioned matrix <span class="math inline">\(\tilde K\)</span>, whose eigenvalues are those of <span class="math inline">\(P^{-1}K\)</span>:</p>
 <p><span class="math display">\[
 \|e_k\|_K
 \le 2\left(\frac{\sqrt{\kappa_P}-1}{\sqrt{\kappa_P}+1}\right)^k\|e_0\|_K,
 \qquad
 \kappa_P=\frac{\lambda_{\max}(P^{-1}K)}{\lambda_{\min}(P^{-1}K)}.
 \]</span></p>
-</div>
-</div>
-</div>
-<p>The polynomial picture is the key intuition. After <span class="math inline">\(k\)</span> steps the error is <span class="math inline">\(q_k(K)e_0\)</span> for some degree-<span class="math inline">\(k\)</span> polynomial with <span class="math inline">\(q_k(0)=1\)</span>, so each eigencomponent of the error is multiplied by <span class="math inline">\(q_k(\lambda_i)\)</span>. CG picks the polynomial that is small at all the eigenvalues at once. If the eigenvalues are spread over <span class="math inline">\([10^{-6},1]\)</span>, no low-degree polynomial that equals 1 at zero can be small on the whole interval; if they are clustered near 1, a polynomial with a root there does the job in a few steps. If <span class="math inline">\(K\)</span> has only <span class="math inline">\(m\)</span> distinct eigenvalues, CG finishes in <span class="math inline">\(m\)</span> steps, whatever <span class="math inline">\(\kappa\)</span> is. Thus the condition number that controls convergence is <span class="math inline">\(\kappa_P\)</span>, not <span class="math inline">\(\kappa(K)\)</span>. If <span class="math inline">\(P\)</span> and <span class="math inline">\(K\)</span> are spectrally equivalent, written <span class="math inline">\(\alpha P\preceq K\preceq\beta P\)</span> (meaning <span class="math inline">\(v^{\mathsf T}(K-\alpha P)v\ge0\)</span> and <span class="math inline">\(v^{\mathsf T}(\beta P-K)v\ge0\)</span> for every vector <span class="math inline">\(v\)</span>), then the transformed eigenvalues lie in <span class="math inline">\([\alpha,\beta]\)</span>, so <span class="math inline">\(\kappa_P\le\beta/\alpha\)</span>. A good preconditioner makes <span class="math inline">\(P^{-1}K\)</span> close to the identity: its eigenvalues are clustered near one instead of spread over many orders of magnitude.</p>
-<div id="fig-chebyshev" class="quarto-float quarto-figure quarto-figure-center anchored">
-<figure class="quarto-float quarto-float-fig figure">
-<div aria-describedby="fig-chebyshev-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/fea-solvers/chebyshev_polynomials.png" class="img-fluid figure-img">
-</div>
-<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-chebyshev-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;3.6: The error polynomials behind the CG bound (computed). For <span class="math inline">\(\kappa=10\)</span> the scaled Chebyshev polynomial <span class="math inline">\(q_k\)</span> equals 1 at <span class="math inline">\(\lambda=0\)</span> and has the smallest possible maximum on the eigenvalue band <span class="math inline">\([1,10]\)</span> (shaded). That maximum shrinks with each step: 0.818, 0.503, 0.275, 0.145, 0.076 for <span class="math inline">\(k=1,\dots,5\)</span>. CG does at least this well, and better when the eigenvalues cluster, because it only needs <span class="math inline">\(q_k\)</span> to be small <em>at the eigenvalues</em>.
-</figcaption>
-</figure>
-</div>
+<p>In the polynomial picture of <a href="#sec-cg-convergence" class="quarto-xref"><span>Section 3.1.2.5</span></a>: if the eigenvalues are spread over <span class="math inline">\([10^{-6},1]\)</span>, no low-degree polynomial that equals 1 at zero can be small at all of them; if a preconditioner clusters them near 1, a polynomial with a root there does the job in a few steps. Thus the condition number that controls convergence is <span class="math inline">\(\kappa_P\)</span>, not <span class="math inline">\(\kappa(K)\)</span>. If <span class="math inline">\(P\)</span> and <span class="math inline">\(K\)</span> are spectrally equivalent, written <span class="math inline">\(\alpha P\preceq K\preceq\beta P\)</span> (meaning <span class="math inline">\(v^{\mathsf T}(K-\alpha P)v\ge0\)</span> and <span class="math inline">\(v^{\mathsf T}(\beta P-K)v\ge0\)</span> for every vector <span class="math inline">\(v\)</span>), then the transformed eigenvalues lie in <span class="math inline">\([\alpha,\beta]\)</span>, so <span class="math inline">\(\kappa_P\le\beta/\alpha\)</span>. A good preconditioner makes <span class="math inline">\(P^{-1}K\)</span> close to the identity: its eigenvalues are clustered near one instead of spread over many orders of magnitude.</p>
 <p>For a target relative error reduction <span class="math inline">\(\epsilon_{\mathrm{tol}}\)</span>, the bound requires</p>
 <p><span class="math display">\[
 k\ge\frac{\ln(2/\epsilon_{\mathrm{tol}})}{\ln(1/\gamma_P)}
@@ -1386,6 +1435,9 @@ Chen, Yanqing, Timothy A. Davis, William W. Hager, and Sivasankaran Rajamanickam
 </div>
 <div id="ref-Davis2006" class="csl-entry" role="listitem">
 Davis, Timothy A. 2006. <em>Direct Methods for Sparse Linear Systems</em>. SIAM. <a href="https://doi.org/10.1137/1.9780898718291">https://doi.org/10.1137/1.9780898718291</a>.
+</div>
+<div id="ref-GolubVanLoan1996" class="csl-entry" role="listitem">
+Golub, Gene H., and Charles F. Van Loan. 1996. <em>Matrix Computations</em>. 3rd ed. Johns Hopkins University Press.
 </div>
 <div id="ref-Saad2003" class="csl-entry" role="listitem">
 Saad, Yousef. 2003. <em>Iterative Methods for Sparse Linear Systems</em>. 2nd ed. SIAM. <a href="https://doi.org/10.1137/1.9780898718003">https://doi.org/10.1137/1.9780898718003</a>.

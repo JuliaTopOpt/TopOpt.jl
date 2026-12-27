@@ -120,67 +120,148 @@ the same matrix, used to compute objective and constraint derivatives) and for
 multi-load problems (several load cases sharing one stiffness matrix), such as
 the methods of [Stochastic and Reliability-Based Design](13-stochastic.qmd).
 
-### Iterative solvers: conjugate gradient
+### Iterative solvers: conjugate gradient {#sec-cg}
 
-When a factorization is too large, an iterative Krylov method solves the
-system using only matrix-vector products $v\mapsto Kv$; the name refers to the
-Krylov subspace of successive products built below. The conjugate-gradient
-(CG) method is the standard Krylov method for symmetric positive-definite
-systems. It comes from minimizing the quadratic $\Pi(u)=\frac12u^{\mathsf T}Ku-f^{\mathsf T}u$, whose gradient is $\nabla\Pi(u)=Ku-f=-r$, with residual
-$r=f-Ku$. A steepest-descent step (a simpler iterative method that always
-moves along the negative gradient) would search along the current residual;
-CG instead searches along directions that are mutually $K$-orthogonal
-($p_i^{\mathsf T}Kp_j=0$ for $i\neq j$), which lets it accumulate information
-from previous directions instead of undoing it.
+When a factorization is too large, an iterative method solves $Ku=f$ using
+only matrix-vector products $v\mapsto Kv$. For symmetric positive-definite
+(SPD) systems the standard choice is the conjugate-gradient (CG) method. The
+derivation below follows the classical presentation of @GolubVanLoan1996
+[§10.2] in five steps: recast the linear system as a minimization,
+see why the obvious minimization method is slow, introduce conjugate
+directions, construct them cheaply, and bound the error.
 
-To derive the step length, minimize $\Pi$ along a search direction $p_k$ from
-the current iterate $u_k$:
+#### Step 1: solving $Ku=f$ is minimizing a quadratic
+
+Define the quadratic
+
+$$
+\Pi(u)=\tfrac12u^{\mathsf T}Ku-f^{\mathsf T}u,
+\qquad
+\nabla\Pi(u)=Ku-f=-r(u),
+$$
+
+where $r=f-Ku$ is the residual. Because $K$ is SPD, $\Pi$ is a bowl with a
+single lowest point, and the gradient vanishes exactly where $Ku=f$. So the
+solution $u^\ast=K^{-1}f$ is the unique minimizer of $\Pi$. Expanding
+$\tfrac12(u-u^\ast)^{\mathsf T}K(u-u^\ast)$ and using $Ku^\ast=f$ makes the
+connection exact:
+
+$$
+\Pi(u)=\tfrac12\|u-u^\ast\|_K^2-\tfrac12f^{\mathsf T}K^{-1}f,
+\qquad
+\|e\|_K^2=e^{\mathsf T}Ke .
+$$
+
+The last term is a constant, so **lowering $\Pi$ is the same as lowering the
+error measured in the energy norm $\|\cdot\|_K$**, even though the error itself
+is unknown. In structural terms, $\Pi$ is the potential energy of the
+discretized structure (the same $\Pi$ as in [the FEA chapter](fea.qmd)), and
+the equilibrium displacement is the one of least energy. Every method below
+is a way of walking downhill on this energy bowl, and every convergence
+statement is about $\|u-u_k\|_K$.
+
+#### Step 2: steepest descent, and why it zigzags
+
+The obvious method moves from $u_k$ along the downhill direction
+$-\nabla\Pi(u_k)=r_k$ and stops at the lowest point on that line. For any
+search direction $p_k$, the lowest point of $\Pi(u_k+\alpha p_k)$ follows from
 
 $$
 \frac{d}{d\alpha}\Pi(u_k+\alpha p_k)
-=p_k^{\mathsf T}(Ku_k-f)+\alpha p_k^{\mathsf T}Kp_k
-=-p_k^{\mathsf T}r_k+\alpha p_k^{\mathsf T}Kp_k=0,
+=-p_k^{\mathsf T}r_k+\alpha\,p_k^{\mathsf T}Kp_k=0
+\quad\Longrightarrow\quad
+\alpha_k=\frac{p_k^{\mathsf T}r_k}{p_k^{\mathsf T}Kp_k},
 $$
 
-so the exact line-search step is
-$\alpha_k=p_k^{\mathsf T}r_k/(p_k^{\mathsf T}Kp_k)$. If the search directions
-are constructed as $p_0=r_0$ and $p_k=r_k+\beta_{k-1}p_{k-1}$, then the
-previous direction satisfies $p_{k-1}^{\mathsf T}r_k=0$ (because $\alpha_{k-1}$
-was an exact line search: the new gradient is orthogonal to the direction
-just searched; see the lemma below), so
-$p_k^{\mathsf T}r_k=r_k^{\mathsf T}r_k$ and
-$\alpha_k=r_k^{\mathsf T}r_k/(p_k^{\mathsf T}Kp_k)$. The new residual follows
-from the residual definition: $u_{k+1}=u_k+\alpha_kp_k, \qquad r_{k+1}=r_k-\alpha_kKp_k$. Requiring the new search direction to be $K$-orthogonal to the previous one,
-$p_{k+1}^{\mathsf T}Kp_k=0$ with
-$p_{k+1}=r_{k+1}+\beta_kp_k$, gives
+and the residual updates as $r_{k+1}=r_k-\alpha_kKp_k$. At the new point the
+new residual is orthogonal to the direction just searched,
+$p_k^{\mathsf T}r_{k+1}=0$: the line search stops exactly where the line is
+tangent to a contour of $\Pi$. With $p_k=r_k$ (steepest descent) this means
+that consecutive steps are at right angles. In a long, narrow valley
+(@fig-cg-geometry, left) right-angle steps bounce from wall to wall, and each
+step partly undoes the progress of the previous ones. The error shrinks by a
+fixed factor per step,
 
 $$
-0=r_{k+1}^{\mathsf T}Kp_k+\beta_kp_k^{\mathsf T}Kp_k
-=\frac{1}{\alpha_k}r_{k+1}^{\mathsf T}(r_k-r_{k+1})
-  +\beta_kp_k^{\mathsf T}Kp_k .
+\|u^\ast-u_{k+1}\|_K\le\frac{\kappa-1}{\kappa+1}\,\|u^\ast-u_k\|_K,
+\qquad
+\kappa=\frac{\lambda_{\max}(K)}{\lambda_{\min}(K)},
 $$
 
-Using $r_{k+1}^{\mathsf T}r_k=0$ (successive residuals are orthogonal) and
-$p_k^{\mathsf T}Kp_k=r_k^{\mathsf T}r_k/\alpha_k$, this simplifies to $\beta_k=\frac{r_{k+1}^{\mathsf T}r_{k+1}}{r_k^{\mathsf T}r_k}$.
+where $\kappa$ is the condition number, the ratio of the largest to the
+smallest eigenvalue (for SPD $K$ the eigenvalues, the numbers $\lambda$ with
+$Kv=\lambda v$ for some $v\neq0$, are real and positive). The valley is long
+and narrow exactly when $\kappa$ is large, and then the factor is close to 1:
+for $\kappa=10^4$ steepest descent needs about $\tfrac{\kappa}{2}\ln(1/\epsilon)$,
+some $70\,000$ steps, to reduce the error by $\epsilon=10^{-6}$.
 
-::: {.callout-note collapse="true"}
-## Lemma: the two orthogonality facts used above
+![Steepest descent versus conjugate gradient on a $2\times2$ SPD system with $\kappa=30$ (computed). Left: steepest descent with exact line search zigzags along the long valley (35% of the initial energy-norm error remains after 10 steps), while CG reaches $u^\ast$ in two steps. Right: in the stretched coordinates $y=K^{1/2}(u-u^\ast)$ the contours become circles and the two CG directions, which are $K$-conjugate in the original coordinates, become ordinary orthogonal directions.](figures/fea-solvers/conjugate_gradient_geometry.png){#fig-cg-geometry}
 
-*(a) $p_k^{\mathsf T}r_{k+1}=0$.* From $r_{k+1}=r_k-\alpha_kKp_k$,
-$p_k^{\mathsf T}r_{k+1}=p_k^{\mathsf T}r_k-\alpha_kp_k^{\mathsf T}Kp_k=0$ by the
-definition of $\alpha_k$. This is just the exact line search.
+```{=html}
+<div class="topopt-widget" data-widget="cg-kappa"><em>Interactive widget (needs JavaScript in the online book): a slider over the condition number showing steepest descent and CG on the same 2×2 problem.</em></div>
+```
 
-*(b) $r_{k+1}^{\mathsf T}r_k=0$.* Write $r_k=p_k-\beta_{k-1}p_{k-1}$. Then
-$r_{k+1}^{\mathsf T}r_k=r_{k+1}^{\mathsf T}p_k-\beta_{k-1}r_{k+1}^{\mathsf T}p_{k-1}$.
-The first term is zero by (a). For the second,
-$r_{k+1}^{\mathsf T}p_{k-1}=r_k^{\mathsf T}p_{k-1}-\alpha_kp_k^{\mathsf T}Kp_{k-1}=0-0$,
-by (a) one step earlier and by $K$-orthogonality of consecutive directions.
-An induction on $k$ extends both facts to *all* earlier residuals and
-directions, which is what makes CG a method of mutually $K$-orthogonal
-directions rather than only consecutive ones [@Saad2003, §6.7].
-:::
+#### Step 3: conjugate directions turn one big minimization into many small ones
 
-Collecting the recurrences:
+The cure is to choose the search directions so that a line search never
+spoils the earlier ones. Suppose the first $k$ directions $p_0,\dots,p_{k-1}$
+are given, and ask for the *best* point in the whole affine subspace they
+span, $u=u_0+\sum_{j<k}y_jp_j$. Substituting into $\Pi$ gives
+
+$$
+\Pi(u)=\Pi(u_0)
++\sum_{j<k}\Bigl(\tfrac12y_j^2\,p_j^{\mathsf T}Kp_j-y_j\,p_j^{\mathsf T}r_0\Bigr)
++\sum_{i<j<k}y_iy_j\,p_i^{\mathsf T}Kp_j .
+$$
+
+The last sum couples the unknowns $y_j$. It disappears if the directions are
+**$K$-conjugate** (orthogonal in the energy inner product):
+
+$$
+p_i^{\mathsf T}Kp_j=0\qquad(i\neq j).
+$$
+
+Then $\Pi$ is a sum of one-dimensional quadratics, one per direction, and each
+is minimized on its own: $y_j=p_j^{\mathsf T}r_0/(p_j^{\mathsf T}Kp_j)$. This is
+exactly the step length $\alpha_j$ that a line search from $u_j$ would choose,
+because $p_j^{\mathsf T}r_j=p_j^{\mathsf T}r_0$ when $p_j$ is conjugate to the
+earlier directions. So with conjugate directions, **minimizing along one line
+at a time gives the minimum over the whole subspace**: no step is ever undone.
+After $n_{\mathrm{dof}}$ steps the directions span the whole space and
+$u_{n_{\mathrm{dof}}}=u^\ast$ exactly (in exact arithmetic).
+
+Geometrically, the energy norm stretches space so that the contours of
+$\Pi$ become circles; in those stretched coordinates conjugate directions are
+ordinary perpendicular directions, and minimizing along perpendicular axes of
+a round bowl one at a time reaches the bottom (@fig-cg-geometry, right). The
+eigenvectors of $K$ would be conjugate directions too, but computing them
+costs far more than solving the system.
+
+#### Step 4: building conjugate directions cheaply
+
+Conjugate directions could be built by Gram–Schmidt orthogonalization (in
+the $K$ inner product) of any sequence of vectors, but that would need all
+earlier directions in memory. CG instead orthogonalizes the residuals, and
+then something remarkable happens: only the *previous* direction is needed.
+
+Start with $p_0=r_0$ and set $p_k=r_k+\beta_{k-1}p_{k-1}$. By Step 3 the
+iterate $u_k$ minimizes $\Pi$ over $u_0+\operatorname{span}\{p_0,\dots,p_{k-1}\}$,
+so its gradient $-r_k$ is orthogonal to all of $p_0,\dots,p_{k-1}$. By
+induction these directions span the **Krylov subspace**
+
+$$
+\mathcal K_k=\operatorname{span}\{r_0,Kr_0,\dots,K^{k-1}r_0\},
+$$
+
+and $Kp_i\in\mathcal K_{i+2}$. For $i\le k-2$, $Kp_i$ therefore lies in
+$\mathcal K_k$, to which $r_k$ is orthogonal, so $r_k^{\mathsf T}Kp_i=0$:
+the new residual is *already* conjugate to all directions except the last
+one. Only $p_{k-1}$ has to be removed, and requiring
+$p_k^{\mathsf T}Kp_{k-1}=0$ fixes $\beta_{k-1}$. Two facts simplify the
+formulas: $p_k^{\mathsf T}r_k=r_k^{\mathsf T}r_k$ (because $r_k\perp p_{k-1}$),
+and successive residuals are orthogonal, $r_{k+1}^{\mathsf T}r_k=0$ (both lie
+in nested Krylov spaces to which the later one is orthogonal). They give the
+standard recurrences:
 
 $$
 \begin{aligned}
@@ -193,47 +274,118 @@ p_{k+1} &= r_{k+1}+\beta_kp_k .
 \end{aligned}
 $$
 
-In exact arithmetic (with no rounding errors), CG minimizes $\Pi$ over the
-**Krylov subspace** $\operatorname{span}\{r_0,Kr_0,\dots,K^kr_0\}$. Picture
-it this way: $r_0$ points downhill from $u_0$; $Kr_0$ is how the structure
-"responds" to that direction; $K^2r_0$ is the response to the response; and
-so on. After $k$ steps, CG has found the best point reachable by combining
-these $k+1$ directions. Since $\Pi$ is the potential energy of the
-discretized structure (the same $\Pi$ as in [the FEA chapter](fea.qmd)),
-CG literally lowers the energy as much as possible at every step , and it
-terminates in at most $n_{\mathrm{dof}}$ iterations; in floating point, the orthogonality is
-gradually lost and the useful iteration count depends on the eigenvalues of
-$K$ (its spectrum). Each
-iteration costs one matrix-vector product and a few vector operations, so the
-memory is $O(n_{\mathrm{dof}})$ for the vectors plus the matrix storage. The
-error in the $K$-norm satisfies the bound
+::: {.callout-note collapse="true"}
+## Lemma: the orthogonality facts, step by step
 
-$$
-\|u-u_k\|_K
-\le 2\left(\frac{\sqrt{\kappa}-1}{\sqrt{\kappa}+1}\right)^k
-  \|u-u_0\|_K,
-\qquad
-\|e\|_K^2=e^{\mathsf T}Ke,
-$$
+*(a) $p_k^{\mathsf T}r_{k+1}=0$.* From $r_{k+1}=r_k-\alpha_kKp_k$,
+$p_k^{\mathsf T}r_{k+1}=p_k^{\mathsf T}r_k-\alpha_kp_k^{\mathsf T}Kp_k=0$ by the
+definition of $\alpha_k$. This is just the exact line search.
 
-where $\kappa=\lambda_{\max}(K)/\lambda_{\min}(K)$ is the condition number,
-the ratio of the largest to the smallest eigenvalue. Here an eigenvalue
-$\lambda$ and nonzero eigenvector $v$ of a square matrix $A$ satisfy
-$Av=\lambda v$; for symmetric positive-definite $K$ the eigenvalues are real
-and positive. For a well-conditioned
-system $\kappa$ is modest and CG converges quickly; for the very ill-conditioned
-stiffness matrices produced at low densities it can take many iterations,
-which is why preconditioning (replacing $K$ by an easier equivalent system,
-explained next) is important. @Saad2003 is the standard reference
-for Krylov methods and preconditioning.
+*(b) $r_{k+1}^{\mathsf T}r_k=0$.* Write $r_k=p_k-\beta_{k-1}p_{k-1}$. Then
+$r_{k+1}^{\mathsf T}r_k=r_{k+1}^{\mathsf T}p_k-\beta_{k-1}r_{k+1}^{\mathsf T}p_{k-1}$.
+The first term is zero by (a). For the second,
+$r_{k+1}^{\mathsf T}p_{k-1}=r_k^{\mathsf T}p_{k-1}-\alpha_kp_k^{\mathsf T}Kp_{k-1}=0-0$,
+by (a) one step earlier and by conjugacy of consecutive directions.
+
+*(c) $\beta_k$.* From $0=p_{k+1}^{\mathsf T}Kp_k=r_{k+1}^{\mathsf T}Kp_k+\beta_kp_k^{\mathsf T}Kp_k$,
+with $Kp_k=(r_k-r_{k+1})/\alpha_k$, (b), and $p_k^{\mathsf T}Kp_k=r_k^{\mathsf T}r_k/\alpha_k$,
+we get $\beta_k=r_{k+1}^{\mathsf T}r_{k+1}/(r_k^{\mathsf T}r_k)$.
+
+An induction on $k$ extends (a) and (b) to *all* earlier residuals and
+directions, which is what makes every pair of CG directions conjugate, not
+only consecutive ones [@GolubVanLoan1996, §10.2; @Saad2003, §6.7].
+:::
+
+Each iteration costs one product $Kp_k$ and a few vector operations, and it
+stores only four vectors, so the memory is $O(n_{\mathrm{dof}})$ plus the
+matrix (or nothing more, for a matrix-free product).
 
 ![The Krylov-subspace picture for a $3\times3$ system (computed). CG starts at $u_0=0$, so $r_0=f$. The first iterate lies on the line through $r_0$, the second in the plane spanned by $r_0$ and $Kr_0$, and the third needs the third direction $K^2r_0$, which brings it to $u^\ast$. Each iterate minimizes the energy $\Pi$ over its subspace, so $\Pi$ decreases at every step.](figures/fea-solvers/krylov_subspace.png){#fig-krylov}
 
-![Steepest descent versus conjugate gradient on a $2\times2$ SPD system with $\kappa=30$ (computed). Left: steepest descent with exact line search zigzags along the long valley (35% of the initial energy-norm error remains after 10 steps), while CG reaches $u^\ast$ in two steps. Right: in the stretched coordinates $y=K^{1/2}(u-u^\ast)$ the contours become circles and the two CG directions, which are $K$-conjugate in the original coordinates, become ordinary orthogonal directions.](figures/fea-solvers/conjugate_gradient_geometry.png){#fig-cg-geometry}
+#### Step 5: the convergence guarantee {#sec-cg-convergence}
 
-```{=html}
-<div class="topopt-widget" data-widget="cg-kappa"><em>Interactive widget (needs JavaScript in the online book): a slider over the condition number showing steepest descent and CG on the same 2×2 problem.</em></div>
-```
+Steps 3 and 4 say that $u_k$ is the point of $u_0+\mathcal K_k$ with the
+smallest energy-norm error (@fig-krylov). Picture the Krylov directions this
+way: $r_0$ points downhill; $Kr_0$ is how the structure "responds" to that
+direction; $K^2r_0$ is the response to the response; and so on. Writing an
+element of $u_0+\mathcal K_k$ through a polynomial in $K$ and using
+$r_0=Ke_0$ shows that the error $e_k=u^\ast-u_k$ is
+
+$$
+e_k=q_k(K)\,e_0,\qquad q_k \text{ a polynomial of degree } \le k,\quad q_k(0)=1,
+$$
+
+and that CG picks the best such polynomial. Expanding $e_0$ in the
+eigenvectors of $K$, each eigencomponent is multiplied by $q_k(\lambda_i)$,
+so
+
+$$
+\|e_k\|_K=\min_{q_k(0)=1}\|q_k(K)e_0\|_K
+\le\Bigl(\min_{q_k(0)=1}\;\max_{i}|q_k(\lambda_i)|\Bigr)\,\|e_0\|_K .
+$$
+
+CG converges fast when a low-degree polynomial that equals 1 at zero can be
+small at all the eigenvalues at once. Two guarantees follow.
+
+- **Finite termination.** If $K$ has only $m$ distinct eigenvalues, the
+  polynomial with a root at each of them gives $e_m=0$: CG finishes in at most
+  $m\le n_{\mathrm{dof}}$ steps. Clustered eigenvalues behave almost the
+  same way.
+- **The condition-number bound.** Replacing the eigenvalues by the whole
+  interval $[\lambda_{\min},\lambda_{\max}]$ and choosing a scaled Chebyshev
+  polynomial (proof below, @fig-chebyshev) gives
+
+$$
+\|u^\ast-u_k\|_K
+\le 2\left(\frac{\sqrt{\kappa}-1}{\sqrt{\kappa}+1}\right)^k
+  \|u^\ast-u_0\|_K .
+$$
+
+Compare this with steepest descent: the factor $(\kappa-1)/(\kappa+1)$ has
+become $(\sqrt\kappa-1)/(\sqrt\kappa+1)$. Reducing the error by $\epsilon$
+takes about $\tfrac12\sqrt{\kappa}\ln(2/\epsilon)$ iterations instead of
+$\tfrac12\kappa\ln(1/\epsilon)$. For $\kappa=10^4$ and $\epsilon=10^{-6}$ that
+is about 730 iterations instead of 70 000. Stiffness matrices with void
+elements can still have $\kappa$ of $10^{8}$ or more, which is why the
+preconditioning of the next section matters.
+
+::: {.callout-note collapse="true"}
+## Proof of the bound via Chebyshev polynomials
+
+Let $\alpha=\lambda_{\min}(K)$ and $\beta=\lambda_{\max}(K)$. The bound needs a
+polynomial with $q_k(0)=1$ that is small on all of $[\alpha,\beta]$. The
+minimax problem (minimize the largest value over the interval) is solved by a
+shifted and scaled Chebyshev polynomial $T_k$, defined by
+$T_k(\cos\theta)=\cos(k\theta)$, or equivalently $T_0(x)=1$, $T_1(x)=x$,
+$T_{k+1}(x)=2xT_k(x)-T_{k-1}(x)$, with $|T_k(x)|\le1$ for $x\in[-1,1]$: let
+
+$$
+x(\lambda)=\frac{2\lambda-(\alpha+\beta)}{\beta-\alpha}
+\in[-1,1],
+\qquad
+q_k(\lambda)=\frac{T_k(x(\lambda))}
+{T_k\!\left(-\frac{\alpha+\beta}{\beta-\alpha}\right)}.
+$$
+
+Then $q_k(0)=1$ and $|q_k(\lambda)|\le |T_k((\beta+\alpha)/(\beta-\alpha))|^{-1}$
+on $[\alpha,\beta]$. With $\kappa=\beta/\alpha$, set
+$z=(\kappa+1)/(\kappa-1)$ and let
+$\gamma=(\sqrt{\kappa}-1)/(\sqrt{\kappa}+1)$ denote the convergence factor, so that
+$z+\sqrt{z^2-1}=\gamma^{-1}$. The representation
+$T_k(z)=\frac12[(z+\sqrt{z^2-1})^k+(z-\sqrt{z^2-1})^k]$ gives
+$T_k(z)\ge\frac12\gamma^{-k}$, hence
+$\max_{\lambda\in[\alpha,\beta]}|q_k(\lambda)|\le\frac{1}{T_k(z)}\le2\gamma^k$,
+which is the bound.
+:::
+
+![The error polynomials behind the CG bound (computed). For $\kappa=10$ the scaled Chebyshev polynomial $q_k$ equals 1 at $\lambda=0$ and has the smallest possible maximum on the eigenvalue band $[1,10]$ (shaded). That maximum shrinks with each step: 0.818, 0.503, 0.275, 0.145, 0.076 for $k=1,\dots,5$. CG does at least this well, and better when the eigenvalues cluster, because it only needs $q_k$ to be small *at the eigenvalues*.](figures/fea-solvers/chebyshev_polynomials.png){#fig-chebyshev}
+
+In floating point the conjugacy of the directions is gradually lost, so
+finite termination is not observed in practice; the bound above, which
+depends only on $\kappa$, is the useful guide. @Saad2003 is the standard
+reference for Krylov methods and preconditioning.
+
+#### CG in TopOpt.jl
 
 TopOpt.jl provides two iterative backends:
 
@@ -305,64 +457,8 @@ symmetric reformulation.
 
 #### Why preconditioning reduces the iteration count
 
-**The result first.** CG needs roughly $\tfrac12\sqrt{\kappa_P}\ln(2/\epsilon_{\mathrm{tol}})$
-iterations, where $\kappa_P$ is the condition number of the preconditioned
-matrix. The proof below explains where the square root comes from; skip it on
-a first reading.
-
-::: {.callout-note collapse="true"}
-## Proof via Chebyshev polynomials
-
-The CG convergence bound in the previous subsection follows from a polynomial
-approximation argument, which also shows exactly where the preconditioner
-enters. Let $e_k=u-u_k$. Because the CG iterates lie in
-$u_0+\operatorname{span}\{r_0,Kr_0,\dots,K^{k-1}r_0\}$ and
-$r_0=Ke_0$, the error can be written as $e_k=q_k(K)e_0$ for a polynomial $q_k$ of degree at most $k$ satisfying $q_k(0)=1$. CG
-minimizes $\Pi$, which is equivalent to minimizing the $K$-norm of the error,
-so it chooses the best such polynomial:
-
-$$
-\|e_k\|_K
-=\min_{q_k(0)=1}\|q_k(K)e_0\|_K
-\le
-\min_{q_k(0)=1}\max_{\lambda\in[\alpha,\beta]}|q_k(\lambda)|\,
-\|e_0\|_K,
-$$
-
-where $\alpha=\lambda_{\min}(K)$ and $\beta=\lambda_{\max}(K)$. The minimax
-problem—choosing the polynomial that minimizes the largest error over the
-interval—on $[\alpha,\beta]$ is solved by a shifted and scaled Chebyshev
-polynomial $T_k$ (defined by $T_k(\cos\theta)=\cos(k\theta)$, or equivalently
-$T_0(x)=1$, $T_1(x)=x$, and $T_{k+1}(x)=2xT_k(x)-T_{k-1}(x)$, with
-$|T_k(x)|\le1$ for $x\in[-1,1]$): let
-
-$$
-x(\lambda)=\frac{2\lambda-(\alpha+\beta)}{\beta-\alpha}
-\in[-1,1],
-\qquad
-q_k(\lambda)=\frac{T_k(x(\lambda))}
-{T_k\!\left(-\frac{\alpha+\beta}{\beta-\alpha}\right)}.
-$$
-
-Then $q_k(0)=1$ and $|q_k(\lambda)|\le |T_k((\beta+\alpha)/(\beta-\alpha))|^{-1}$
-on $[\alpha,\beta]$. With $\kappa=\beta/\alpha$, set
-$z=(\kappa+1)/(\kappa-1)$ and let
-$\gamma=(\sqrt{\kappa}-1)/(\sqrt{\kappa}+1)$ denote the convergence factor, so that
-$z+\sqrt{z^2-1}=\gamma^{-1}$. The Chebyshev representation
-$T_k(z)=\frac12[(z+\sqrt{z^2-1})^k+(z-\sqrt{z^2-1})^k]$ gives
-$T_k(z)\ge\frac12\gamma^{-k}$, hence
-$\max_{\lambda\in[\alpha,\beta]}|q_k(\lambda)|\le\frac{1}{T_k(z)}\le2\gamma^k$.
-Therefore
-
-$$
-\|e_k\|_K
-\le 2\left(\frac{\sqrt{\kappa}-1}{\sqrt{\kappa}+1}\right)^k\|e_0\|_K,
-\qquad
-\kappa=\frac{\lambda_{\max}(K)}{\lambda_{\min}(K)}.
-$$
-
-For PCG, the same derivation applies to $\tilde K$, whose eigenvalues are those
-of $P^{-1}K$:
+CG with a preconditioner is CG on the transformed matrix $\tilde K$, so the bound of @sec-cg-convergence applies unchanged to the preconditioned
+matrix $\tilde K$, whose eigenvalues are those of $P^{-1}K$:
 
 $$
 \|e_k\|_K
@@ -370,17 +466,11 @@ $$
 \qquad
 \kappa_P=\frac{\lambda_{\max}(P^{-1}K)}{\lambda_{\min}(P^{-1}K)}.
 $$
-:::
 
-The polynomial picture is the key intuition. After $k$ steps the error is
-$q_k(K)e_0$ for some degree-$k$ polynomial with $q_k(0)=1$, so each
-eigencomponent of the error is multiplied by $q_k(\lambda_i)$. CG picks the
-polynomial that is small at all the eigenvalues at once. If the eigenvalues
-are spread over $[10^{-6},1]$, no low-degree polynomial that equals 1 at
-zero can be small on the whole interval; if they are clustered near 1, a
-polynomial with a root there does the job in a few steps. If $K$ has only
-$m$ distinct eigenvalues, CG finishes in $m$ steps, whatever $\kappa$ is.
-Thus the condition number that controls convergence is $\kappa_P$, not
+In the polynomial picture of @sec-cg-convergence: if the eigenvalues are
+spread over $[10^{-6},1]$, no low-degree polynomial that equals 1 at zero can
+be small at all of them; if a preconditioner clusters them near 1, a
+polynomial with a root there does the job in a few steps. Thus the condition number that controls convergence is $\kappa_P$, not
 $\kappa(K)$. If $P$ and $K$ are spectrally equivalent, written
 $\alpha P\preceq K\preceq\beta P$ (meaning
 $v^{\mathsf T}(K-\alpha P)v\ge0$ and
@@ -389,8 +479,6 @@ eigenvalues lie in $[\alpha,\beta]$, so
 $\kappa_P\le\beta/\alpha$. A good preconditioner makes $P^{-1}K$ close to the
 identity: its eigenvalues are clustered near one instead of spread over many
 orders of magnitude.
-
-![The error polynomials behind the CG bound (computed). For $\kappa=10$ the scaled Chebyshev polynomial $q_k$ equals 1 at $\lambda=0$ and has the smallest possible maximum on the eigenvalue band $[1,10]$ (shaded). That maximum shrinks with each step: 0.818, 0.503, 0.275, 0.145, 0.076 for $k=1,\dots,5$. CG does at least this well, and better when the eigenvalues cluster, because it only needs $q_k$ to be small *at the eigenvalues*.](figures/fea-solvers/chebyshev_polynomials.png){#fig-chebyshev}
 
 For a target relative error reduction $\epsilon_{\mathrm{tol}}$, the bound requires
 
