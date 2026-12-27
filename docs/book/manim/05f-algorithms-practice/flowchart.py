@@ -62,24 +62,34 @@ def link(a, b, label, side):
 class OptimizerFlowchart(Scene):
     def construct(self):
         self.camera.background_color = BG
-        qw, sw = 5.9, 4.2
+        qw, sw = 5.7, 4.6
         qx = -8.3 + qw / 2
         sx = qx + qw / 2 + 0.95 + sw / 2
         ax = sx + sw / 2 + 1.05
-        ys = [3.3, 1.45, -0.25, -1.95]
+        ys = [3.45, 2.05, 0.65, -0.75, -2.15]
         q1 = node("Must the design be exactly binary?", qx, ys[0], "q", qw)
-        q2 = node("Equality constraints, or SAND?", qx, ys[1], "q", qw)
-        q3 = node("Matrix S(x) must stay positive semidefinite?", qx, ys[2], "q", qw)
-        q4 = node("Many local constraints (one per element)?", qx, ys[3], "q", qw)
+        q2 = node("SAND (displacements are variables)?", qx, ys[1], "q", qw)
+        q3 = node("A few equality constraints?", qx, ys[2], "q", qw)
+        q4 = node("Matrix S(x) must stay positive semidefinite?", qx, ys[3], "q", qw)
+        q5 = node("Many local constraints (one per element)?", qx, ys[4], "q", qw)
         a_mma = node("MMA87  (MMA02 if it oscillates)", qx, -3.65, "a", qw)
 
         sub = node("Only compliance + volume?", sx, ys[0], "q", sw)
         aw = 8.3 - ax
-        a_beso = node("BESO, GESO or TOBS", ax + aw / 2, ys[0] + 0.55, "a", aw)
-        a_tobs = node("TOBS; Juniper for small trusses", ax + aw / 2, ys[0] - 0.55, "a", aw)
-        a2 = node("IpoptAlg or AugLagAlg", sx, ys[1], "a", sw)
-        a3 = node("SDPBarrierAlg with IpoptAlg", sx, ys[2], "a", sw)
-        a4 = node("AugLagAlg or IpoptAlg", sx, ys[3], "a", sw)
+        a_beso = node("BESO, GESO or TOBS", ax + aw / 2, ys[0] + 0.5, "a", aw)
+        a_tobs = node("TOBS; Juniper for small trusses", ax + aw / 2, ys[0] - 0.5, "a", aw)
+        a2 = node("AugLagAlg", sx, ys[1], "a", sw)
+        a3 = node("IpoptAlg, IPMAlg, AugLagAlg", sx, ys[2], "a", sw)
+        a4 = node("SDPBarrierAlg with IpoptAlg", sx, ys[3], "a", sw)
+        a5 = node("AugLagAlg, IPMAlg (unslacked)", sx, ys[4], "a", sw)
+        notes = VGroup(
+            VGroup(M("one equality per degree of freedom:", 16, MUTED),
+                   M("too many Jacobian rows for Ipopt", 16, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.08),
+            VGroup(M("all inequalities in one barrier:", 16, MUTED),
+                   M("no per-constraint Jacobian", 16, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.08),
+        )
+        notes[0].next_to(a2.box, RIGHT, buff=0.3)
+        notes[1].next_to(a5.box, RIGHT, buff=0.3)
 
         links = VGroup(
             link(q1, sub, "yes", "r"),
@@ -91,9 +101,11 @@ class OptimizerFlowchart(Scene):
             link(q3, a3, "yes", "r"),
             link(q3, q4, "no", "d"),
             link(q4, a4, "yes", "r"),
-            link(q4, a_mma, "no", "d"),
+            link(q4, q5, "no", "d"),
+            link(q5, a5, "yes", "r"),
+            link(q5, a_mma, "no", "d"),
         )
         legend = VGroup(
             node("question", 0, 0, "q"), node("first choice", 0, 0, "a"),
         ).arrange(RIGHT, buff=0.3).scale(0.85).move_to([5.6, -3.65, 0])
-        self.add(links, q1, q2, q3, q4, a_mma, sub, a_beso, a_tobs, a2, a3, a4, legend)
+        self.add(links, q1, q2, q3, q4, q5, a_mma, sub, a_beso, a_tobs, a2, a3, a4, a5, notes, legend)
