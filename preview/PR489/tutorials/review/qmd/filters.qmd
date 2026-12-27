@@ -1,0 +1,149 @@
+---
+title: "Choosing a Filter: Density, Sensitivity and Morphology Filters"
+toc: true
+---
+
+> **Theory:** [Filters and Projections](../book/03-filters.html). Prerequisites: [SIMP](simp.html) and [Projected Density Filter](projected_filter.html).
+
+## Description
+
+TopOpt.jl implements the filters of the literature behind one switch per family:
+
+- `DensityFilterFun(solver; rmin, kernel)` with `kernel = :two_stage` (the default, the BESO filter of Huang & Xie 2010), `:cone` (the classic filter of Bruns & Tortorelli 2001 and Bourdin 2001, used by the 88-line code), `:gaussian`, `:constant` and `:helmholtz` (the PDE filter of Lazarov & Sigmund 2011);
+- `SensFilterFun(solver; rmin, kernel, scheme)` with `scheme = :plain`, `:sigmund` (the original sensitivity filter), `:sigmund_volume`, `:borrvall` and `:bilateral`;
+- the nonlinear filters `MorphologyFilterFun` (dilate, erode, open, close, close-open, open-close; Sigmund 2007) and `BilateralDensityFilterFun` (Wang & Wang 2005), and the `ModifiedHeavisideProjectionFun`.
+
+This tutorial shows what each weighting does to one element, runs the density filters on the same problem, compares morphology filters, and uses the sensitivity schemes with BESO. The full table of options and sources is on the [`CheqFilters` reference page](https://juliatopopt.github.io/TopOpt.jl/dev/reference/CheqFilters/).
+
+[← Back to tutorials](index.html)
+
+## Setup
+
+```{julia}
+#| output: false
+include("_tutorial_helpers.jl")
+tutorial_setup()
+```
+
+```{julia}
+#| output: false
+E, ν, force = 1.0, 0.3, 1.0
+problem = HalfMBB((60, 20), (1.0, 1.0), E, ν, force)
+solver = FEASolver(DirectSolver, problem; xmin=0.001, penalty=PowerPenaltyFun(3.0))
+comp = ComplianceFun(solver)
+vol = VolumeFun(solver)
+V = 0.5
+rmin = 2.5
+N = getncells(problem)
+x0 = fill(V, N)
+
+# `phys` maps design variables to the physical density used by the analysis.
+function solve_with(phys; maxiter=150, x0=x0)
+    obj = x -> comp(phys(x))
+    model = Model(obj)
+    addvar!(model, zeros(N), ones(N))
+    add_ineq_constraint!(model, x -> vol(phys(x)) - V)
+    r = optimize(model, MMA87(), x0; options=MMAOptions(; verbose=false, maxiter=maxiter, tol=Tolerance(; kkt=1e-4, f=1e-4)))
+    return r.minimizer, obj(r.minimizer)
+end
+```
+
+## What one element sees
+
+A linear density filter is a matrix P: the filtered density is ρ̃ = P ρ. Column e of P shows how far a single solid element spreads, and row e which neighbours element e averages. The kernels differ in shape and in reach for the same `rmin`:
+
+```{julia}
+#| label: fig-footprints
+#| fig-cap: "The filtered field of a single solid element in the middle of the beam (column of P), for each kernel at rmin = 2.5. The two-stage filter reaches furthest; the Gaussian (σ = rmin/3) is concentrated; the Helmholtz filter has no hard cut-off but decays exponentially, with a spread matched to the cone filter."
+kernels = [:two_stage, :cone, :gaussian, :constant, :helmholtz]
+filters = Dict(k => DensityFilterFun(solver; rmin=rmin, kernel=k) for k in kernels)
+centroid(c) = sum(problem.ch.dh.grid.nodes[n].x for n in c.nodes) / length(c.nodes)
+e0 = argmin([norm(centroid(c) - [30.5, 10.5]) for c in problem.ch.dh.grid.cells])
+spike = zeros(N); spike[e0] = 1.0
+cols = [filters[k].jacobian * spike for k in kernels]
+design_strip(problem, [c ./ maximum(c) for c in cols], string.(kernels); ncols=3, width=900)
+```
+
+```{julia}
+for k in kernels
+    c = cols[findfirst(==(k), kernels)]
+    println(rpad(k, 11), "elements reached: ", rpad(count(>(1e-6 * maximum(c)), c), 5), "peak weight: ", round(maximum(c); digits=3))
+end
+```
+
+## The density filters on one problem
+
+```{julia}
+results = Dict{Symbol,Any}()
+println(rpad("kernel", 12), rpad("compliance", 12), "gray")
+for k in kernels
+    f = filters[k]
+    phys = x -> f(PseudoDensities(x))
+    x, c = solve_with(phys)
+    results[k] = phys(x).x
+    println(rpad(k, 12), rpad(round(c; digits=2), 12), round(grayness(results[k]).gray; digits=3))
+end
+design_strip(problem, [results[k] for k in kernels], string.(kernels); ncols=3, width=900)
+```
+
+All five give checkerboard-free designs. What changes is the effective length scale: the wider the kernel, the thicker the members and the wider the gray band at each edge. To compare designs across kernels, match the spread, not the number `rmin`: for instance `kernel=:cone` with a larger radius gives designs close to the two-stage filter.
+
+## Morphology filters
+
+The dilate and erode filters of Sigmund (2007) replace the weighted average with a smooth maximum or minimum over the neighbourhood, controlled by β. Dilation sets a minimum size on solid members, erosion on holes; the close and open filters combine the two and keep the volume. β is a mutable field, so continuation updates it in place between solves:
+
+```{julia}
+morph = Dict{Symbol,Any}()
+for op in (:dilate, :erode, :close, :open)
+    f = MorphologyFilterFun(solver; rmin=rmin, operation=op, β=0.2)
+    phys = x -> f(PseudoDensities(x))
+    x = copy(x0)
+    for β in (0.2, 2.0, 10.0, 30.0)
+        f.β = β
+        x, _ = solve_with(phys; maxiter=50, x0=x)
+    end
+    morph[op] = phys(x).x
+    println(rpad(op, 8), "compliance ", round(comp(phys(x)); digits=2), ", gray ", round(grayness(morph[op]).gray; digits=3))
+end
+design_strip(problem, [morph[op] for op in (:dilate, :erode, :close, :open)], ["dilate", "erode", "close", "open"]; ncols=2, width=900)
+```
+
+The morphology filters give much crisper designs than the plain density filter at the same radius, without a separate projection. They are also slower and more nonlinear; Sigmund (2007) runs β from 0.2 to 200. Plot ρ̃ (what the analysis sees), never the design variables: with dilation the design variables are much thinner than the physical structure.
+
+## Sensitivity filters with BESO
+
+A sensitivity filter leaves the design alone and smooths the gradient. It is a heuristic, so it suits update schemes such as BESO and optimality criteria. With BESO the kernel and the scheme are passed to `SensFilterFun`:
+
+```{julia}
+beso_runs = [
+    "two-stage, plain (default)" => SensFilterFun(solver; rmin=rmin),
+    "cone, plain" => SensFilterFun(solver; rmin=rmin, kernel=:cone),
+    "constant, plain (mean filter)" => SensFilterFun(solver; rmin=rmin, kernel=:constant),
+    "Gaussian, bilateral" => SensFilterFun(solver; rmin=rmin, kernel=GaussianKernel(0.5), scheme=:bilateral),
+]
+beso_designs = Vector{Vector{Float64}}()
+for (name, filt) in beso_runs
+    r = BESO(comp, vol, V, filt; maxiter=200, tol=1e-3)(ones(N))
+    push!(beso_designs, r.topology)
+    println(rpad(name, 32), "compliance ", round(r.objval; digits=2), ", ", r.fevals, " evaluations")
+end
+design_strip(problem, beso_designs, first.(beso_runs); ncols=2, width=900)
+```
+
+The density-weighted schemes `:sigmund`, `:sigmund_volume` and `:borrvall` (Sigmund 1997; Borrvall 2001) are for continuous designs updated by optimality criteria, as in the 99- and 88-line codes. They divide by `max(ρ_e, ε)` or by the local density (Sigmund 2007, eqs. 16 and 30), so on a binary BESO design every void element's sensitivity is multiplied by up to `1/ε = 1000` and the add/remove ranking breaks down. `BESO` and `GESO` therefore reject them:
+
+```{julia}
+try
+    BESO(comp, vol, V, SensFilterFun(solver; rmin=rmin, kernel=:cone, scheme=:sigmund))
+catch err
+    println(sprint(showerror, err))
+end
+```
+
+With these schemes, call `TopOpt.CheqFilters.gradient!(out, filter, dfdρ, ρ)` inside your own OC loop; the design and the raw sensitivity are both arguments because the filter depends on the design.
+
+## Try this
+
+- **Match the spread.** Find the `rmin` for `kernel=:cone` that gives roughly the design of the two-stage filter at `rmin = 2.5`.
+- **Bilateral density filter.** Replace a kernel above by `BilateralDensityFilterFun(solver; rmin=rmin, σr=0.5)` and compare the edges.
+- **Modified Heaviside.** Use `ProjectedDensityFilterFun(solver; rmin=rmin, kernel=:cone, projection=ModifiedHeavisideProjectionFun(8.0))` and see the minimum hole size it enforces.
