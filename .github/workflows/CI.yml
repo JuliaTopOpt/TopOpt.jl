@@ -758,6 +758,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: read
     concurrency:
       group: gh-pages-deploy
       cancel-in-progress: false
@@ -771,6 +772,20 @@ jobs:
           fetch-depth: 1
       - name: Regenerate robots.txt and sitemap.xml
         run: python3 docs/generate_seo.py .gh-pages-seo
+      # Safety net for previews that outlived their pull request: the Pages
+      # site has a size limit, and over it every Pages build fails, so dev and
+      # stable stop updating.
+      - name: Remove previews of closed pull requests
+        working-directory: .gh-pages-seo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open=$(gh pr list --repo "${{ github.repository }}" --state open --limit 1000 \
+            --json number --jq '.[] | "PR\(.number)"')
+          for d in $(ls preview 2>/dev/null | grep -vxF -f <(printf '%s\n' $open __none__) || true); do
+            git rm -r -q "preview/$d"
+            echo "Removed preview/$d"
+          done
       - name: Commit and push SEO files
         working-directory: .gh-pages-seo
         run: |
@@ -778,10 +793,10 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add robots.txt sitemap.xml index.html
           if git diff --cached --quiet; then
-            echo "SEO files unchanged"
+            echo "SEO files and previews unchanged"
             exit 0
           fi
-          git commit -m "Update root SEO files"
+          git commit -m "Update root SEO files; remove previews of closed pull requests"
           git push origin HEAD:gh-pages
 
   # Deploy PR preview docs to GitHub Pages (same-repository pull requests only)
@@ -807,7 +822,20 @@ jobs:
         with:
           name: final-site
           path: docs/build/
+      # A pull request merged while this run was building has already had its
+      # preview removed by preview-cleanup.yml; deploying now would leave a
+      # stale copy on gh-pages. The check runs inside the gh-pages-deploy lock,
+      # so it cannot race the cleanup job.
+      - name: Check the pull request is still open
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}" --jq .state)
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          [ "$state" = open ] || echo "Pull request is $state: preview not deployed."
       - name: Deploy to GitHub Pages (preview)
+        if: steps.pr.outputs.state == 'open'
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -815,6 +843,7 @@ jobs:
           destination_dir: preview/PR${{ github.event.pull_request.number }}
           keep_files: true
       - name: Post preview URL comment
+        if: steps.pr.outputs.state == 'open'
         uses: thollander/actions-comment-pull-request@v3
         with:
           message: |
