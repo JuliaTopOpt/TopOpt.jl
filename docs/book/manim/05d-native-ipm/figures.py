@@ -215,9 +215,10 @@ class TraceLogDet(Scene):
         )
         self.play(FadeIn(head), run_time=0.6)
 
+        # Each act is a narrow column, so the three fit side by side in the static storyboard.
         # Act 1: matrix oracle.
         act1 = VGroup()
-        act1.add(T("1 · SPD matrix oracle", 30, BLUE, BOLD).move_to([0, 2.05, 0]))
+        act1.add(T("1 · X is only an operator", 24, BLUE, BOLD).move_to([0, 2.05, 0]))
         field = np.array(
             [
                 [1.0, 0.55, 0.30, 0.18, 0.10],
@@ -227,38 +228,35 @@ class TraceLogDet(Scene):
                 [0.10, 0.18, 0.30, 0.55, 1.0],
             ]
         )
-        grid = cell_squares(
-            field,
-            [-3.3, 0.10],
-            cell_size=0.48,
-            spacing=0.54,
-            color_func=soft_blue_color,
-            stroke_width=1.0,
-        )
-        xlabel = M("X = X<sup>T</sup> ≻ 0", 26, BLUE, BOLD).move_to([-3.3, -1.55, 0])
-        act1.add(grid, xlabel)
-        act1.add(M("matvec  v ↦ Xv", 27, INK).move_to([2.55, 0.65, 0]))
-        act1.add(M("shifted solve  (X + tI)<sup>−1</sup>v", 27, INK).move_to([2.55, -0.20, 0]))
-        act1.add(T("no dense factorization", 23, MUTED).move_to([2.55, -1.05, 0]))
+        grid = cell_squares(field, [0, 0.75], cell_size=0.36, spacing=0.40, color_func=soft_blue_color, stroke_width=1.0)
+        act1.add(grid, M("X = X<sup>T</sup> ≻ 0 (SPD)", 20, BLUE, BOLD).move_to([0, -0.58, 0]))
+        act1.add(M("used only through  v ↦ Xv", 20, INK).move_to([0, -1.15, 0]))
+        act1.add(M("and  v ↦ (X + tI)<sup>−1</sup>v", 20, INK).move_to([0, -1.65, 0]))
+        act1.add(T("never factorized densely", 18, MUTED).move_to([0, -2.2, 0]))
         self.play(FadeIn(act1, shift=UP * 0.05), run_time=0.8)
         self.wait(4.0)
 
         # Act 2: randomized estimator.
         act2 = VGroup()
-        act2.add(T("2 · Estimate tr log X from probes", 30, BLUE, BOLD).move_to([0, 2.05, 0]))
-        act2.add(M("E[z<sup>T</sup> log(X) z] = tr log X = log det X", 34, INK, BOLD).move_to([0, 0.80, 0]))
-        act2.add(T("Hutchinson  ·  SLQ  ·  Hutch++", 26, BLUE, BOLD).move_to([0, -0.20, 0]))
-        act2.add(T("all use matrix-vector products or shifted solves", 22, MUTED).move_to([0, -1.15, 0]))
+        act2.add(T("2 · Probes estimate tr log X", 24, BLUE, BOLD).move_to([0, 2.05, 0]))
+        act2.add(M("E[z<sup>T</sup> log(X) z]", 26, INK, BOLD).move_to([0, 1.1, 0]))
+        act2.add(M("= tr log X = log det X", 26, INK, BOLD).move_to([0, 0.5, 0]))
+        act2.add(T("z: a random ±1 vector", 18, MUTED).move_to([0, -0.1, 0]))
+        act2.add(T("Hutchinson · SLQ · Hutch++", 20, BLUE, BOLD).move_to([0, -0.9, 0]))
+        act2.add(T("each needs only the two", 18, MUTED).move_to([0, -1.5, 0]))
+        act2.add(T("operations of panel 1", 18, MUTED).move_to([0, -1.9, 0]))
         self.play(FadeOut(act1), run_time=0.5)
         self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.6)
         self.wait(5.5)
 
         # Act 3: barrier terms in the KKT loop.
         act3 = VGroup()
-        act3.add(T("3 · Trace-barrier terms in the KKT loop", 30, BLUE, BOLD).move_to([0, 2.05, 0]))
-        act3.add(M("−μ log det X ≈ −μ t̂", 40, BLUE, BOLD).move_to([0, 0.80, 0]))
-        act3.add(T("value, gradient, Hessian-vector products", 26, INK).move_to([0, -0.20, 0]))
-        act3.add(T("approximate barrier inside the same Newton solver", 22, MUTED).move_to([0, -1.15, 0]))
+        act3.add(T("3 · Inside the Newton solver", 24, BLUE, BOLD).move_to([0, 2.05, 0]))
+        act3.add(M("−μ log det X ≈ −μ t̂", 28, BLUE, BOLD).move_to([0, 1.0, 0]))
+        act3.add(M("t̂: the probe estimate of panel 2", 18, MUTED).move_to([0, 0.4, 0]))
+        act3.add(T("gives the barrier's value,", 20, INK).move_to([0, -0.4, 0]))
+        act3.add(T("gradient and Hessian-vector", 20, INK).move_to([0, -0.9, 0]))
+        act3.add(T("products for the KKT system", 20, INK).move_to([0, -1.4, 0]))
         self.play(FadeOut(act2), run_time=0.5)
         self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.6)
         # Hold the final frame before the looping animation restarts.
@@ -441,4 +439,3 @@ class BarrierFamilyPaths(Scene):
 
 class TraceLogDetStatic(Storyboard, TraceLogDet):
     story_cols = 3
-    story_font_floor = 24

@@ -582,7 +582,7 @@ class LevelSetShift(Scene):
             T("flat (|φ′| = 0.5): crossing moves 0.4", 13.5, ORANGE, BOLD),
             T("signed distance (|φ′| = 1): moves exactly δ", 13.5, INK),
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to(c2p(1.12, 1.82))
-        note_l = T("solid ← φ > 0 | φ < 0 → void      dashed: φ + δ", 16, MUTED).move_to([-3.52, -2.72, 0])
+        note_l = T("solid where φ > 0, void where φ < 0;   dashed: φ + δ", 16, MUTED).move_to([-3.52, -2.72, 0])
 
         rtitle = T("Volume change of an outward move", 19, INK, BOLD).move_to([3.52, 1.55, 0])
         cx, cy = 3.2, -0.6

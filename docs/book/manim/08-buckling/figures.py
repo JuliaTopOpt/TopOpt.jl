@@ -224,7 +224,7 @@ class SDPvsEigenvalueAggregation(Scene):
 
 def _block_matrix(cx, cy, label, accent, diag, top, big=True):
     g = VGroup()
-    size = 0.60 if big else 0.50
+    size = 0.80 if big else 0.50
     g.add(
         Rectangle(width=size, height=size, fill_color=top, fill_opacity=1, stroke_color=INK, stroke_width=1.4).move_to(
             [cx - size / 2, cy + size / 2, 0]
@@ -282,6 +282,9 @@ class SpuriousEigenmodes(Scene):
         a1.add(
             Arc(radius=0.72, start_angle=0.25, angle=1.45, color=ORANGE, stroke_width=3.2).move_arc_center_to(c1)
         )
+        a1.add(T("translation", 14, BLUE).move_to(c1 + np.array([-0.55, 0.95, 0])),
+               T("rotation", 14, ORANGE).move_to(c1 + np.array([1.45, 0.8, 0])),
+               T("no supports", 14, MUTED).move_to(c1 + np.array([0, -0.5, 0])))
         a1.add(
             side_text(
                 [
@@ -309,6 +312,7 @@ class SpuriousEigenmodes(Scene):
             [-1.55, yw - 0.05, 0]
         )
         a2.add(island)
+        a2.add(T("clamped", 14, MUTED).move_to([xw + 0.5, yw - 0.78, 0]), T("island", 14, AMBER).move_to([-1.55, yw + 0.82, 0]))
         a2.add(Circle(radius=0.56, color=AMBER, stroke_width=2.0, fill_opacity=0).move_to(island.get_center()))
         a2.add(
             side_text(
@@ -342,6 +346,7 @@ class SpuriousEigenmodes(Scene):
                 )
         a3.add(grid)
         a3.add(M("x<sub>min</sub>", 16, AMBER, BOLD).move_to([-2.25, -0.98, 0]))
+        a3.add(T("solid", 14, MUTED).move_to([-3.05, 0.62, 0]), T("solid", 14, MUTED).move_to([-1.45, 0.62, 0]))
         a3.add(
             side_text(
                 [
@@ -358,12 +363,14 @@ class SpuriousEigenmodes(Scene):
         a4 = VGroup()
         a4.add(T("4 · Mismatched boundary conditions", 27, BLUE, BOLD).move_to([0, 2.02, 0]))
         a4.add(_block_matrix(-3.25, -0.10, "K", BLUE, "m<sub>K</sub>", "#CBD5E1"))
-        a4.add(_block_matrix(-1.55, -0.10, "K<sub>σ</sub>", AXIS, "0", "#E2E8F0"))
+        a4.add(_block_matrix(-1.35, -0.10, "K<sub>σ</sub>", AXIS, "0", "#E2E8F0"))
+        a4.add(M("free", 13, MUTED).move_to([-4.62, 0.30, 0]), M("fixed", 13, MUTED).move_to([-4.62, -0.50, 0]))
         a4.add(
             side_text(
                 [
-                    T("Same free DOFs: mean-diagonal on K,", 18, INK),
-                    M("zero-diagonal on K<sub>σ</sub>.", 18, INK),
+                    M("Fixed DOFs: diagonal m<sub>K</sub> on K, 0 on K<sub>σ</sub>,", 18, INK),
+                    M("so they can never buckle. Give K<sub>σ</sub> a nonzero", 18, INK),
+                    T("diagonal there and a fake eigenvalue appears.", 18, INK),
                 ],
                 x=0.25,
             )
@@ -380,7 +387,7 @@ class SpuriousEigenmodes(Scene):
                 T("Visualize the first eigenpairs.", 26, INK),
                 M("Check mesh, filter, and x<sub>min</sub> dependence.", 26, INK),
                 T("Verify supports, connectivity, and boundary conditions.", 26, INK),
-            ).arrange(DOWN, buff=0.28).move_to([0, -0.25, 0])
+            ).arrange(DOWN, buff=0.28).move_to([0, 0.55, 0])
         )
         self.play(FadeOut(a4), run_time=0.5)
         self.play(FadeIn(a5, shift=UP * 0.05), run_time=0.8)
@@ -554,7 +561,7 @@ class EigenvalueCrossing(Scene):
             f = lambda x, g=gam: -np.log(np.exp(-g * (1 + x)) + np.exp(-g * (1 - x))) / g
             self.add(plot_curve(c2p, f, (-1, 1), col, stroke_width=3.5))
         self.add(M("λ<sub>1</sub> = 1 + x", 14, BLUE).move_to(c2p(0.8, 1.42)))
-        self.add(M("λ<sub>2</sub> = 1 − x", 14, PURPLE).move_to(c2p(-0.8, 1.42)))
+        self.add(M("λ<sub>2</sub> = 1 − x", 14, PURPLE).move_to(c2p(-0.68, 1.22)))
         self.add(M("λ<sub>min</sub> = 1 − |x|:\nslope jumps −1 ↔ +1", 14, INK, BOLD).move_to(c2p(0.0, 1.72)))
         self.add(legend_block([legend_row(M("KS, γ = 5", 14, INK), ORANGE), legend_row(M("KS, γ = 20", 14, INK), TEAL)],
                               c2p(0.0, 0.3)))

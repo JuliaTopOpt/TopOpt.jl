@@ -129,7 +129,7 @@ class HeatTheta(Scene):
                       TL(rf"Forward Euler needs $\Delta t\le2/\lambda_{{\max}}={h['dt_cr']:.2e}$; Crank--Nicolson is stable but rings on modes it cannot resolve".replace("e-04", r"\cdot10^{-4}"), 20, MUTED))
         left = rounded_panel([-3.25, -0.6], 7.4, 5.5)
         tmax = 0.06
-        c2p, ax = make_plot_axes((-6.15, -2.85), 5.8, 3.75, (0, tmax), (-0.5, 1.0), [0, 0.02, 0.04, 0.06], [-0.5, 0, 0.5, 1.0],
+        c2p, ax = make_plot_axes((-5.95, -2.85), 5.6, 3.75, (0, tmax), (-0.5, 1.0), [0, 0.02, 0.04, 0.06], [-0.5, 0, 0.5, 1.0],
                                  x_label=r"time $t$", y_label=r"$T$ next to the wall")
         g = VGroup()
 
@@ -297,7 +297,7 @@ class SnapThrough(Scene):
             t = trk[key]
             r = tr["runs"][key]
             ts, vs = np.array(r["t"]), np.array(r["v"])
-            panel = rounded_panel([cx, -0.55], 6.8, 5.6)
+            panel = rounded_panel([cx, -0.68], 6.8, 5.86)
             base = np.array([cx, 0.1, 0])
 
             def P(x, y, base=base):
@@ -320,7 +320,8 @@ class SnapThrough(Scene):
 
             # trace of v(t)
             c2p, ax = make_plot_axes((cx - 2.8, -3.0), 5.6, 1.25, (0, ts[-1]), (0, 3 * h), [0, 20, 40], [0, h, 2 * h, 3 * h],
-                                     ytick_labels=["0", "h", "2h", "3h"], tick_font=12, x_label=None, y_label=None)
+                                     ytick_labels=["0", "h", "2h", "3h"], tick_font=12, x_label="time t", y_label=None,
+                                     label_font=14, x_label_buff=0.42)
 
             def trace(ts=ts, vs=vs, c2p=c2p, col=col, t=t):
                 m = ts <= t.get_value() + 1e-9
