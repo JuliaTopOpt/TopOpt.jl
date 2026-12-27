@@ -1002,7 +1002,7 @@ class GaussQuadrature(Scene):
         approx = f(-g) + f(g)
         self.add(header("Two Gauss points integrate a cubic exactly",
                         "f(ξ) = 1 + ξ − 0.8ξ² + 1.5ξ³ on [−1, 1]"))
-        c2p, ax = make_plot_axes((-6.0, -2.4), 7.4, 4.6, (-1, 1), (-2, 3), [-1, -g, 0, g, 1], [-2, -1, 0, 1, 2, 3],
+        c2p, ax = make_plot_axes((-6.0, -2.4), 7.4, 4.6, (-1, 1), (-2.5, 3), [-1, -g, 0, g, 1], [-2, -1, 0, 1, 2, 3],
                                  ["−1", "−1/√3", "0", "1/√3", "1"], x_label="ξ", y_label="f(ξ)")
         self.add(ax)
         xs = np.linspace(-1, 1, 200)
