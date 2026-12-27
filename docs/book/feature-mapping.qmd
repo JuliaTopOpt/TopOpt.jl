@@ -309,6 +309,11 @@ All TopOpt.jl design representations map their own variable vector to a
 | `CapsuleDensityMap` | capsule endpoints, radii, optional $a_f$ | explicit capsules | analytic shape derivatives in an `rrule` |
 | `MorphableComponentDensityMap` | component centers, lengths, end widths, angles | explicit bars or holes ([next chapter](feature-mapping-mmc.qmd)) | `rrule` over the transition band |
 
+Isogeometric analysis is not in this list: it replaces the Lagrange
+finite elements of the analysis by spline basis functions rather than adding
+another map to densities, and it is out of scope for this book for now
+([The Standard Problem](01-problem.qmd) outlines how it differs).
+
 Because the representation returns `PseudoDensities`, the same
 `ComplianceFun`, `VolumeFun`, stress functions, filters and optimizers apply
 unchanged. A filter or projection can also be inserted after the map, as in a

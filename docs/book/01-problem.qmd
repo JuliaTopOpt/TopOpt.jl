@@ -97,7 +97,9 @@ the material distribution is represented**. TopOpt.jl supports two
 fundamental representations, element densities and level sets, and the rest
 of the book treats them as peers. A third family, feature mapping, describes
 the design by a few geometric primitives and is introduced at the end of this
-section.
+section. Isogeometric analysis, which changes the analysis rather than the
+design description, is outlined after it but is out of scope for this book
+for now.
 
 ### Density representation
 
@@ -250,6 +252,39 @@ constr(x) = vol(rep(x)) - 0.4
 
 The [Feature Mapping](feature-mapping.qmd) part develops these maps and
 compares all three families on one problem.
+
+### Isogeometric analysis (out of scope for now)
+
+Isogeometric analysis (IGA) [@HughesCottrellBazilevs2005] builds the analysis
+from the same B-spline or NURBS functions that a CAD system uses to describe
+the geometry. The displacement is expanded in those spline basis functions,
+and the unknowns sit on the spline's control points instead of on the
+nodes of a finite-element mesh. In isogeometric topology optimization the
+design field, a density or a level-set function, is usually also stored on
+the control points and interpolated with the same splines
+[@HassaniKhanzadiTavakkoli2012; @SeoKimYoun2010].
+
+IGA differs from everything else in this section in what it changes. The
+density, level-set and feature-mapping representations change only how the
+*design* is described, and all of them end as element densities on a fixed
+grid of Lagrange finite elements (the elements of
+[Finite-Element Analysis](fea.qmd)). IGA changes the *analysis* itself:
+
+- the geometry is represented exactly by the CAD model, with no separate
+  meshing step that approximates it;
+- the basis functions of degree $p$ are $C^{p-1}$-continuous across element
+  boundaries, while Lagrange elements are only $C^0$, so displacements,
+  strains and the design field are smoother, and the accuracy per unknown
+  is often higher;
+- each basis function spans several elements, so the stiffness matrix has
+  wider rows and refinement works by knot insertion and degree elevation
+  rather than by remeshing.
+
+TopOpt.jl's solvers are built on Ferrite's Lagrange elements, and this book
+does not cover IGA for now. The ideas of the later chapters (penalization,
+filtering, sensitivities through the adjoint, optimizers) carry over, but
+the element routines, the assembly and the mapping from design to stiffness
+would all change.
 
 ### Comparing the representations
 

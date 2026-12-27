@@ -331,6 +331,11 @@ entry where the term is defined.
   `narrow_band_cells` only changes the cost and robustness of the level-set
   update ([Boundary Evolution](12b-boundary-evolution.qmd), [Nodal
   Map](12c-nodal-map.qmd)).
+- **Isogeometric analysis (IGA)**: finite-element analysis whose basis
+  functions are the B-splines or NURBS that describe the CAD geometry, so the
+  geometry is exact and the basis is smoother than Lagrange elements. It
+  changes the analysis, not just the design description, and is out of scope
+  for this book for now ([The Standard Problem](01-problem.qmd)).
 - **Isoparametric element**: an element whose geometry is mapped from a
   reference element with the same shape functions used for the unknowns;
   integrals are evaluated on the reference element using the Jacobian
