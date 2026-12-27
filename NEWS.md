@@ -1,5 +1,21 @@
 # Release notes
 
+## 0.18.5
+
+Documentation-only release: no changes to the package code.
+
+### Documentation
+
+- New landing page at <https://topopt.dev/>: a short overview, a version
+  selector, and links to the documentation, tutorials and theory book of the
+  chosen version. The docs home page intro is trimmed to point there.
+- The documentation version menu lists the current releases again (it had
+  stopped at v0.11).
+- Released book and tutorial pages have a **Feedback** button (next to
+  **Cite** in the book). It explains how to report a problem or suggest an
+  edit with the **Review** button on the development version, and opens the
+  same page there.
+
 ## 0.18.4
 
 Documentation-only release: no changes to the package code.
