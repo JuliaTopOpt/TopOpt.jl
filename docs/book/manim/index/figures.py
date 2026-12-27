@@ -108,14 +108,12 @@ class TwoLanguage(Scene):
         c = box((3.6, 1.1), 5.6, 1.4, "Generic Julia function", ["element loop written once,", "reads like the math"],
                 fill=GREEN_BG, stroke=GREEN_STROKE)
         self.add(c)
-        for k, (lab, col) in enumerate([("Float64 → native code", BLUE), ("Dual → value + derivative", ORANGE),
-                                        ("Float32 / GPU arrays", TEAL)]):
-            x = 3.6 + (k - 1) * 1.95
-            self.add(arrow([3.6, 0.38, 0], [x, -0.75, 0], MUTED, 3, 0.12))
-            self.add(rounded_panel((x, -1.2), 1.85, 0.8, fill=PANEL, stroke=col))
-            words = VGroup(*[M(t, 13, col) for t in lab.replace(" → ", "\n→ ").split("\n")]).arrange(DOWN, buff=0.05)
-            words.scale_to_fit_width(min(words.width, 1.6))  # keep a margin inside the 1.85-wide box
-            self.add(words.move_to([x, -1.2, 0]))
+        for k, (name, what, col) in enumerate([("Float64", "native code", BLUE), ("Dual", "value + derivative", ORANGE),
+                                               ("Float32", "GPU arrays", TEAL)]):
+            x = 3.6 + (k - 1) * 2.2
+            self.add(arrow([3.6, 0.38, 0], [x, -0.62, 0], MUTED, 3, 0.12))
+            self.add(rounded_panel((x, -1.2), 2.1, 1.0, fill=PANEL, stroke=col))
+            self.add(VGroup(T(name, 17, col, BOLD), M(what, 15, col)).arrange(DOWN, buff=0.08).move_to([x, -1.2, 0]))
         self.add(M("The compiler specializes the same source for each number type.", 16, INK).move_to([3.6, -2.55, 0]))
         self.add(M("Trade-off: Julia pays a one-time compilation delay the first time each function runs.", 15, MUTED)
                  .move_to([0, -3.4, 0]))

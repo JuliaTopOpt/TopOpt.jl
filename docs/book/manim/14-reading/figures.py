@@ -243,10 +243,12 @@ class VerificationDashboardComputed(Scene):
         out.add(Line(base, base + np.array([1.9, 0, 0]), color=AXIS, stroke_width=1.2))
         out.add(T("0", 13, MUTED).next_to(base, DOWN, buff=0.05), T("1", 13, MUTED).next_to(base + np.array([1.9, 0, 0]), DOWN, buff=0.05),
                 T("density", 13, MUTED).next_to(base + np.array([0.95, 0, 0]), DOWN, buff=0.05))
-        out.add(T(f"gray (0.1–0.9): {100 * _gray(good):.0f}%", 13, INK).move_to([cx + 1.1, cy - 0.52, 0]))
-        out.add(TL(rf"$M_{{nd}}$ = {100 * _mnd(good):.0f}\%", 13, INK).move_to([cx + 1.1, cy - 0.78, 0]))
-        out.add(TL(r"(mean of $4\rho(1-\rho)$)", 13, MUTED).move_to([cx + 1.1, cy - 1.02, 0]))
-        out.add(T("caused by the filter", 13, MUTED).move_to([cx + 1.1, cy - 1.26, 0]))
+        col1 = VGroup(T(f"gray (0.1–0.9): {100 * _gray(good):.0f}%", 13, INK),
+                      TL(rf"$M_{{nd}}$ = {100 * _mnd(good):.0f}\%", 13, INK),
+                      TL(r"(mean of $4\rho(1-\rho)$)", 13, MUTED),
+                      T("caused by the filter", 13, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.07)
+        col1.scale_to_fit_width(min(col1.width, 1.95))  # keep it clear of the histogram and inside the panel
+        out.add(col1.move_to([cx + 1.1, cy - 0.88, 0]))
         # 2 mesh dependence (radius fixed in length)
         cx, cy = P[1][:2]
         out.add(_panel_title("2  Mesh refinement, r fixed in length", [cx, cy + 1.35, 0], GREEN))
@@ -304,11 +306,11 @@ class VerificationDashboardComputed(Scene):
             out.add(VMobject(color=col, stroke_width=3).set_points_as_corners([c2p(a, b) for a, b in zip(lh, v)]))
         i = int(np.argmin(gc["central"]))
         out.add(Dot(c2p(lh[i], np.log10(gc["central"][i])), radius=0.05, color=BLUE))
-        out.add(VGroup(legend_row("central", BLUE, font_size=12), legend_row("forward", ORANGE, font_size=12)).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([cx + 2.1, cy + 0.55, 0]))
-        out.add(T(f"best central error", 12, INK).move_to([cx + 2.1, cy - 0.05, 0]))
-        out.add(T(f"{gc['central'][i]:.0e} at h = {gc['h'][i]:.0e}", 12, INK).move_to([cx + 2.1, cy - 0.3, 0]))
-        out.add(T("relative error, random", 11, MUTED).move_to([cx + 2.1, cy - 0.62, 0]))
-        out.add(T("unit direction", 11, MUTED).move_to([cx + 2.1, cy - 0.82, 0]))
+        col5 = VGroup(legend_row("central", BLUE, font_size=12), legend_row("forward", ORANGE, font_size=12),
+                      T("best central error", 12, INK), T(f"{gc['central'][i]:.0e} at h = {gc['h'][i]:.0e}", 12, INK),
+                      T("y: relative error along", 11, MUTED), T("a random unit direction", 11, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.07)
+        col5.scale_to_fit_width(min(col5.width, 1.8))  # right of the plot, inside the panel
+        out.add(col5.move_to([cx + 1.32, cy - 0.15, 0], aligned_edge=LEFT))
         self.add(head, out)
 
 

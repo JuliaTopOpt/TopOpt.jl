@@ -88,9 +88,8 @@ class GlossaryVisualIndex(Scene):
         for p in dfm:
             self.add(Dot(p, radius=0.05, color=ROSE))
         self.add(Dot(c, radius=0.07, color=BLUE))
-        self.add(T("1 Gauss point:", 11, BLUE).move_to(c + np.array([0, -0.22, 0])))
-        self.add(T("zero strain", 11, BLUE).move_to(c + np.array([0, -0.4, 0])))
-        self.cap(c, "u_x = a ξη: zero-energy mode")
+        self.add(M("ε = 0 here", 11, BLUE).move_to(c + np.array([0, -0.3, 0])))
+        self.cap(c, "u_x = aξη; dot: the Gauss point")
 
     # (c) signed distance to a circle, positive inside
     def signed(self, c):
@@ -162,9 +161,9 @@ class GlossaryVisualIndex(Scene):
         self.add(Arrow(Q(xs), Q(xs + 0.6 * np.array([1, 1])), buff=0, color=ORANGE, stroke_width=4, max_tip_length_to_length_ratio=0.3))
         self.add(Arrow(Q(xs), Q(xs + 0.6 * np.array([-1, -1])), buff=0, color=BLUE, stroke_width=4, max_tip_length_to_length_ratio=0.3))
         self.add(T("λ∇g", 12, ORANGE, BOLD).move_to(Q(xs + np.array([0.95, 0.35]))))
-        self.add(T("∇f", 12, BLUE, BOLD).move_to(Q(xs + np.array([-0.85, -0.45]))))
+        self.add(T("∇f", 12, BLUE, BOLD).move_to(Q(xs + np.array([-1.0, -0.62]))))
         self.add(T("g ≤ 0", 12, GREEN).move_to(Q([0.35, 1.0])))
-        self.add(T("x*", 12, INK).move_to(Q(xs + np.array([0.12, -0.42]))))  # feasible side, off the constraint line
+        self.add(T("x*", 12, INK).move_to(Q(xs + np.array([0.45, 0.0]))))  # feasible side, off the constraint line
         self.cap(c, "∇f + λ∇g = 0, λ = 1.5 ≥ 0")
 
     # (f) PSD cone: trace-one slice of 2x2 symmetric matrices
