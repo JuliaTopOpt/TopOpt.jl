@@ -341,8 +341,8 @@ class SmoothError(Scene):
         for j, col in modes:
             v = np.sin(j * np.pi * xs)
             self.add(VMobject(color=col, stroke_width=2.5 if j < 40 else 1.6).set_points_as_corners([c2p(a, b) for a, b in zip(xs, v)]))
-        self.add(legend_block([legend_row(f"j = {j}: damping per sweep {abs(1 - w * 2 * np.sin(j * np.pi / (2 * (n + 1))) ** 2):.3f}",
-                                          col, font_size=15) for j, col in modes], (-3.5, -1.3)))
+        self.add(legend_block([legend_row(rf"$\sin(j\pi x)$, $j={j}$: $\times{abs(1 - w * 2 * np.sin(j * np.pi / (2 * (n + 1))) ** 2):.3f}$ per sweep",
+                                          col, font_size=16) for j, col in modes], (-3.5, -1.3)))
         # random error before/after sweeps
         rng = np.random.default_rng(3)
         e0 = 0.5 * np.sin(2 * np.pi * xs) + 0.35 * rng.standard_normal(n)
@@ -533,6 +533,7 @@ class ChebyshevPolynomials(Scene):
         self.add(Rectangle(width=c2p(b, 0)[0] - c2p(a, 0)[0], height=4.5, stroke_width=0, fill_color=BLUE, fill_opacity=0.06)
                  .move_to([(c2p(a, 0)[0] + c2p(b, 0)[0]) / 2, -2.3 + 2.25, 0]))
         self.add(dashed_segment(c2p, 0, 0, 10.5, 0))
+        self.add(TL(r"shaded: the eigenvalues of $A$ lie in $[1,10]$", 16, BLUE).move_to(c2p(5.5, -0.85)))
         cols = [GRID, PURPLE, TEAL, ORANGE, BLUE]
         lam = np.linspace(0, 10.5, 400)
         rows = []
