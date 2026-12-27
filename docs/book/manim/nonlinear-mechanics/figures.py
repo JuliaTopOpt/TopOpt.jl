@@ -763,7 +763,8 @@ class NLWeakForm(Scene):
         wall2 = wall.copy().move_to([cx - 0.08, cy, 0])
         tdef = TL(r"deformed body $\Omega$, $x=X+u(X)$", 17, ORANGE).move_to([cx + 1.2, cy - 2.6 + 0.6, 0])
         mapar = arrow([x0 + Lb + 0.3, y0 - 0.1, 0], [cx - 0.4, y0 - 0.1, 0], color=AXIS, stroke_width=3)
-        mlab = TL(r"$F=I+\nabla_Xu$", 16, MUTED).next_to(mapar, DOWN, buff=0.1)
+        mlab = VGroup(TL(r"$F=I+\nabla_Xu$", 16, MUTED),
+                      TL(r"red dots: $\Gamma_D$", 16, ROSE)).arrange(DOWN, buff=0.08).move_to([(x0 + Lb + 0.3 + cx - 0.4) / 2, y0 - 0.82, 0])
         eq = TX(r"G(u;v)=\int_{\Omega_0}P\bigl(F(u)\bigr):\nabla_X v\,d\Omega_0-\ell_0(v)=0", 22).move_to([-2.6, -2.95, 0])
         # right: two facts
         def card(center, title, lines, color):

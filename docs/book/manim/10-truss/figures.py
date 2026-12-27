@@ -204,7 +204,7 @@ class TrussBarModel(Scene):
             dash_length=0.08,
             dashed_ratio=0.55,
         )
-        s_lab = M("s<sub>e,1</sub>", 19, PURPLE, BOLD).next_to(s_arrow, RIGHT, buff=0.10)
+        s_lab = M("t<sub>e,1</sub>", 19, PURPLE, BOLD).next_to(s_arrow, RIGHT, buff=0.10)
         L_line = Line([p1[0], -1.00, 0], [p2[0], -1.00, 0], color=MUTED, stroke_width=2.0)
         L_ticks = VGroup(
             Line([p1[0], -1.10, 0], [p1[0], -0.90, 0], color=MUTED, stroke_width=2.0),
@@ -232,7 +232,7 @@ class TrussBarModel(Scene):
                 matrix.add(T(entries[rr][cc], 22, INK, BOLD).move_to(sq.get_center()))
         mat_prefix = M("k<sub>local</sub> = (EA/L) ·", 20, INK, BOLD).next_to(matrix, LEFT, buff=0.18)
         rank_formula = M(
-            "K<sub>e</sub><sup>0</sup> = (E<sub>e</sub>A<sub>e</sub><sup>0</sup>/L<sub>e</sub>) γ<sub>e</sub>γ<sub>e</sub><sup>T</sup>",
+            "K<sub>e</sub><sup>0</sup> = (E<sub>e</sub>A<sub>e</sub><sup>0</sup>/L<sub>e</sub>) a<sub>e</sub>a<sub>e</sub><sup>T</sup>",
             22,
             BLUE,
             BOLD,
@@ -264,6 +264,9 @@ class TrussBarModel(Scene):
             matrix,
             mat_prefix,
             rank_formula,
+            VGroup(TL(r"$a_e=(-r_e;\,r_e)$: axial element vector", 16, MUTED),
+                   TL(r"$r_e$ axial, $t_{e,1}$ transverse unit vectors", 16, MUTED),
+                   TL("dashed: undeformed bar; solid blue: deformed", 16, MUTED)).arrange(DOWN, buff=0.1).move_to([3.28, -1.6, 0]),
         )
 
 
