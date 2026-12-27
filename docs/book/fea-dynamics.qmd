@@ -84,6 +84,10 @@ plane), and a time-stepping scheme computes it at $t_0,t_0+\Delta t,\dots$
 Explicit schemes need $M$ to be diagonal. The **lumped** mass matrix replaces
 each row of $M$ by its row sum on the diagonal; it keeps the total mass and
 the rigid-body motion, and it lowers the higher frequencies slightly. The
+total mass is kept because the shape functions sum to one at every point
+($\sum_jN_j=1$, which is what lets them reproduce a rigid translation), so the
+row sums are $\sum_jM_{ij}=\int_\Omega\rho_mN_i\,dx$ and their total is
+$\int_\Omega\rho_m\,dx$. The
 figures below use the lumped mass for every scheme, so that they compare
 schemes on the same semi-discrete system.
 
@@ -95,11 +99,18 @@ schemes on the same semi-discrete system.
 
 ## Stability, one mode at a time
 
-Write the solution in the $M$-orthonormal eigenvectors of
-$K\phi_i=\omega_i^2M\phi_i$, $u(t)=\sum_iq_i(t)\,\phi_i$. Since
-$\phi_i^{\mathsf T}M\phi_j=\delta_{ij}$ and
-$\phi_i^{\mathsf T}K\phi_j=\omega_i^2\delta_{ij}$, the system splits into
-independent single-degree-of-freedom equations,
+Write the solution in the eigenvectors of $K\phi_i=\omega_i^2M\phi_i$,
+$u(t)=\sum_iq_i(t)\,\phi_i$. These eigenvectors are $M$-orthogonal: multiply
+the equation for $\phi_i$ by $\phi_j^{\mathsf T}$ and the one for $\phi_j$ by
+$\phi_i^{\mathsf T}$, and subtract. Because $K$ and $M$ are symmetric, the
+left sides cancel and
+$(\omega_i^2-\omega_j^2)\,\phi_j^{\mathsf T}M\phi_i=0$, so
+$\phi_j^{\mathsf T}M\phi_i=0$ whenever $\omega_i\ne\omega_j$ (repeated
+frequencies can be orthogonalized). Scaling each mode so that
+$\phi_i^{\mathsf T}M\phi_i=1$ gives $\phi_i^{\mathsf T}M\phi_j=\delta_{ij}$ and
+$\phi_i^{\mathsf T}K\phi_j=\omega_i^2\delta_{ij}$. Substituting the expansion
+into $M\ddot u+Ku=f$ and multiplying by $\phi_i^{\mathsf T}$, the system splits
+into independent single-degree-of-freedom equations,
 
 $$
 \ddot q_i+\omega_i^2\,q_i=\phi_i^{\mathsf T}f(t),\qquad i=1,\dots,n .
@@ -119,9 +130,16 @@ of $K\psi=\lambda C\psi$, and a scalar amplification factor $G(\lambda_i\Delta t
 
 This is why the mesh matters. The fastest mode of a mesh is an element-scale
 oscillation, a pattern that alternates from node to node, and its frequency
-grows as the elements shrink. For elasticity $\omega_{\max}\approx2c/h$, where
-$c=\sqrt{E/(\rho_m(1-\nu^2))}$ is the plane-stress wave speed and $h$ the
-element size; for conduction $\lambda_{\max}\propto k/(\rho c\,h^2)$. Halving
+grows as the elements shrink. A 1D bar shows where the number comes from.
+With linear elements of length $h$, stiffness $EA/h$ and lumped nodal mass
+$\rho_mAh$, row $j$ of $Ku=\omega^2Mu$ reads
+$\frac{EA}{h}(-u_{j-1}+2u_j-u_{j+1})=\omega^2\rho_mAh\,u_j$. The alternating
+pattern $u_j=(-1)^j$ makes the bracket $4u_j$, so
+$\omega^2=4E/(\rho_mh^2)$ and $\omega_{\max}=2c/h$ with the wave speed
+$c=\sqrt{E/\rho_m}$. In 2D elasticity the same holds approximately,
+$\omega_{\max}\approx2c/h$ with the plane-stress wave speed
+$c=\sqrt{E/(\rho_m(1-\nu^2))}$. For conduction the same pattern gives
+$\lambda_{\max}=4k/(\rho c\,h^2)$ in 1D, i.e. $\lambda_{\max}\propto k/(\rho c\,h^2)$. Halving
 the elements halves the largest stable explicit step in dynamics and
 quarters it in heat conduction.
 
@@ -139,6 +157,17 @@ and on mode $i$ multiplies the modal temperature by
 $$
 G(\lambda_i\Delta t)=\frac{1-(1-\theta)\,\lambda_i\Delta t}{1+\theta\,\lambda_i\Delta t}.
 $$
+
+To see this, put $T^n=q^n\psi_i$ (no source) into the scheme and use
+$K\psi_i=\lambda_iC\psi_i$: every term becomes a multiple of $C\psi_i$, and
+$(1+\theta\lambda_i\Delta t)\,q^{n+1}=(1-(1-\theta)\lambda_i\Delta t)\,q^n$.
+The table follows from this formula. With $z=\lambda_i\Delta t>0$,
+$G\le1$ always holds, and $G\ge-1$ is equivalent to $(1-2\theta)z\le2$: true
+for every $z$ when $\theta\ge\tfrac12$, and $z\le2/(1-2\theta)$ otherwise
+($z\le2$ for forward Euler). For accuracy, compare with the exact factor
+$e^{-z}=1-z+\tfrac12z^2-\dots$. Expanding $G=1-z+\theta z^2+O(z^3)$, the
+second-order terms agree only for $\theta=\tfrac12$, so Crank–Nicolson is
+second-order accurate and the other members first order.
 
 | θ | name | $\lvert G\rvert\le1$ when | as $\lambda\Delta t\to\infty$ | accuracy |
 |---|---|---|---|---|
@@ -174,8 +203,20 @@ v^{n+1}=v^n+\Delta t\Bigl[(1-\gamma)\,a^n+\gamma\,a^{n+1}\Bigr],
 $$
 
 and enforces $Ma^{n+1}+Ku^{n+1}=f^{n+1}$. Solving the first relation for
-$a^{n+1}$ and substituting gives one linear system per step with the
-*effective stiffness* $K+M/(\beta\Delta t^2)$. The two parameters choose the
+$a^{n+1}$ (for $\beta>0$),
+
+$$
+a^{n+1}=\frac{u^{n+1}-u^n-\Delta t\,v^n}{\beta\Delta t^2}-\Bigl(\frac1{2\beta}-1\Bigr)a^n ,
+$$
+
+and substituting into the equation of motion gives one linear system per step,
+
+$$
+\Bigl(K+\frac{M}{\beta\Delta t^2}\Bigr)u^{n+1}
+=f^{n+1}+M\Bigl[\frac{u^n+\Delta t\,v^n}{\beta\Delta t^2}+\Bigl(\frac1{2\beta}-1\Bigr)a^n\Bigr],
+$$
+
+whose matrix is the *effective stiffness* $K+M/(\beta\Delta t^2)$. The two parameters choose the
 member:
 
 | $(\beta,\gamma)$ | name | type | stable when | on unresolved modes |
@@ -189,7 +230,26 @@ member:
 
 The scheme is unconditionally stable when $2\beta\ge\gamma\ge\tfrac12$;
 otherwise it is stable up to $\Omega_{\mathrm{cr}}=1/\sqrt{\gamma/2-\beta}$
-[@Hughes2000, Ch. 9]. With $\gamma=\tfrac12$ no energy is lost and the
+[@Hughes2000, Ch. 9]. Two members can be checked by hand on
+$\ddot q+\omega^2q=0$ with $\Omega=\omega\Delta t$.
+
+- *Central difference* ($\beta=0$, $\gamma=\tfrac12$). Eliminating $v$ and
+  $a$ leaves $q^{n+1}-2q^n+q^{n-1}=-\Omega^2q^n$. Trying $q^n=z^n$ gives
+  $z^2-(2-\Omega^2)z+1=0$. The two roots have product 1, so both have
+  $|z|=1$ exactly when they are complex conjugates, i.e. when
+  $|2-\Omega^2|\le2$, which is $\Omega\le2$. For $\Omega>2$ one root is real
+  with $|z|>1$ and the solution grows by that factor every step.
+- *Average acceleration* ($\beta=\tfrac14$, $\gamma=\tfrac12$). Here
+  $q^{n+1}-2q^n+q^{n-1}=-\tfrac{\Omega^2}{4}(q^{n+1}+2q^n+q^{n-1})$, so
+  $(1+\tfrac{\Omega^2}{4})z^2-2(1-\tfrac{\Omega^2}{4})z+(1+\tfrac{\Omega^2}{4})=0$.
+  Its roots are
+  $z=\bigl(1-\tfrac{\Omega^2}{4}\pm i\Omega\bigr)/\bigl(1+\tfrac{\Omega^2}{4}\bigr)$,
+  and $|1-\tfrac{\Omega^2}{4}\pm i\Omega|^2=(1+\tfrac{\Omega^2}{4})^2$, so
+  $|z|=1$ for every $\Omega$: stable and free of numerical damping. The
+  argument of $z$ is smaller than $\Omega$, which is the period lengthening
+  in @fig-newmark-schemes.
+
+With $\gamma=\tfrac12$ no energy is lost and the
 scheme is second-order accurate; $\gamma>\tfrac12$ damps the high modes but
 drops to first order. The HHT-α method [@HilberHughesTaylor1977] damps the
 high modes while staying second order. @fig-newmark-schemes shows the
@@ -234,7 +294,7 @@ using LinearAlgebra
 ωmax = sqrt(maximum(eigvals(Matrix(K), Matrix(Diagonal(m)))))
 Δt = 0.9 * 2 / ωmax                        # 90% of the critical step
 uprev = zeros(length(f))
-u = 0.5Δt^2 .* f ./ m                      # start from rest: u¹ = Δt² a⁰ / 2
+u = 0.5Δt^2 .* f ./ m                      # start from rest: u¹ = u⁰ + Δt v⁰ + Δt² a⁰/2 = Δt² a⁰/2
 for n in 1:nsteps
     unext = 2u .- uprev .+ Δt^2 .* (f .- K * u) ./ m
     uprev, u = u, unext
@@ -282,8 +342,17 @@ used in that setting [@Belytschko2014Nonlinear].
 a suddenly applied tip load oscillates about its nonlinear equilibrium, not
 about the linear one. And a shallow two-bar truss snaps through under a
 suddenly applied load of 77% of its static limit load (@fig-snap-through). The energy argument
-explains the number: starting from rest, the apex reaches the deflection
-where the work of the constant load, $\lambda f\,v$, equals the strain energy
+explains the number. Without damping, multiplying the equation of motion
+$m\ddot v+f_{\mathrm{int}}(v)=\lambda f$ by $\dot v$ and integrating in time
+from rest gives the conserved energy
+
+$$
+\tfrac12m\dot v^2+U(v)-\lambda f\,v=0,\qquad U(v)=\int_0^vf_{\mathrm{int}}\,dv' .
+$$
+
+The kinetic energy is never negative, so the apex can only reach deflections
+where $\lambda f\,v\ge U(v)$. It turns back at the first $v>0$ where the
+work of the constant load, $\lambda f\,v$, equals the strain energy
 $U(v)$ stored so far. Snap-through happens once that work exceeds the energy
 barrier, that is, when the rectangle $\lambda\,v$ under the load level is
 larger than the area under the static path $\lambda_{\mathrm{static}}(v)$
