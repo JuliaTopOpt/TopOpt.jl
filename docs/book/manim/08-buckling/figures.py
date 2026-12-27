@@ -428,7 +428,8 @@ class BucklingEnergyLandscape(ThreeDScene):
         K, Ks = t["K"], t["Ks"]
         sc = 1.0 / np.linalg.eigvalsh(K).max()
         self.set_camera_orientation(phi=62 * DEGREES, theta=-50 * DEGREES, zoom=0.78)
-        ct = ValueTracker(0.0)   # c / lambda_cr
+        ct = ValueTracker(0.0)   # c / lambda_cr, drives the surface (right)
+        cs = ValueTracker(0.0)   # the same load factor for the side panel (left), updated after the surface stops
 
         # Plot over a rectangle aligned with the critical mode phi and its normal psi;
         # the psi extent is shortened so both directions rise equally at c = 0
@@ -460,7 +461,7 @@ class BucklingEnergyLandscape(ThreeDScene):
         self.add_fixed_in_frame_mobjects(title)
 
         def side():
-            c = ct.get_value()
+            c = cs.get_value()
             w = np.linalg.eigvalsh((K + c * lam * Ks) * sc)
             state = "bowl: positive definite, stable" if w[0] > 1e-3 else (
                 "flat valley: singular, critical" if w[0] > -1e-3 else "saddle: indefinite, unstable")
@@ -478,9 +479,12 @@ class BucklingEnergyLandscape(ThreeDScene):
         self.add_fixed_in_frame_mobjects(sd_)
         self.add(self.ax, s, crit)
         self.wait(3.0)
-        self.play(ct.animate.set_value(1.0), run_time=6, rate_func=linear)
+        # one region at a time: the surface changes, then the panel and truss on the left catch up
+        self.play(ct.animate.set_value(1.0), run_time=5, rate_func=linear)
+        self.play(cs.animate.set_value(1.0), run_time=1.5)
         self.wait(3.0)
-        self.play(ct.animate.set_value(1.6), run_time=3.5, rate_func=linear)
+        self.play(ct.animate.set_value(1.6), run_time=3.0, rate_func=linear)
+        self.play(cs.animate.set_value(1.6), run_time=1.0)
         self.wait(1.5)
         self.begin_ambient_camera_rotation(rate=-0.14)  # turn away from the truss drawing
         self.wait(3)

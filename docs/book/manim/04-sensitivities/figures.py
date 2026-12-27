@@ -409,7 +409,9 @@ class HutchinsonProbes(Scene):
                 newimg = field_image(-maps[nv], w, (3.9, -0.48), log=True, vmin=np.log10(vmax) - 3, vmax=np.log10(vmax))
                 newlab = M(f"probe estimate, n<sub>v</sub> = {nv}", 16, INK).move_to(lab)
                 # cross-fade: the panel is never empty
+                cnt.suspend_updating()  # the counter is static while the right panel changes
                 self.play(FadeOut(img), FadeOut(lab), FadeIn(newimg), FadeIn(newlab), run_time=0.8)
+                cnt.resume_updating()
                 img, lab = newimg, newlab
             self.wait(1.5)
         fin = M(f"{N} probes: {run_r[-1]:.0f} (±1), {run_g[-1]:.0f} (Gaussian); exact {tr:.0f}", 16, INK).move_to([-2.9, -3.55, 0])

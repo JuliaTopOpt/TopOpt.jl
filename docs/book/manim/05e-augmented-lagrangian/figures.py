@@ -607,10 +607,12 @@ class AugLagAnimation(Scene):
         for k in range(1, K + 1):
             ncp = curve(panels[0], pen_fn(pen[k][0]), ORANGE); nca = curve(panels[1], al_fn(al[k][0]), BLUE)
             nro = readout(k)
-            self.play(Transform(cp, ncp), Transform(ca, nca), dp.animate.move_to(panels[0](pen[k][1], 0)), da.animate.move_to(panels[1](al[k][1], 0)),
-                      Transform(ro, nro), Create(Line(lv(k - 1, pen[k - 1][1]), lv(k, pen[k][1]), color=ORANGE, stroke_width=2.6)),
-                      Create(Line(lv(k - 1, al[k - 1][1]), lv(k, al[k][1]), color=BLUE, stroke_width=2.6)), run_time=1.2)
+            # one panel at a time: penalty, then AL, then the violation plot
+            self.play(Transform(cp, ncp), dp.animate.move_to(panels[0](pen[k][1], 0)), Transform(ro[0], nro[0]), run_time=0.8)
+            self.play(Transform(ca, nca), da.animate.move_to(panels[1](al[k][1], 0)), Transform(ro[1], nro[1]), run_time=0.8)
+            self.play(Create(Line(lv(k - 1, pen[k - 1][1]), lv(k, pen[k][1]), color=ORANGE, stroke_width=2.6)),
+                      Create(Line(lv(k - 1, al[k - 1][1]), lv(k, al[k][1]), color=BLUE, stroke_width=2.6)), run_time=0.6)
             self.add(Dot(lv(k, pen[k][1]), radius=0.05, color=ORANGE), Dot(lv(k, al[k][1]), radius=0.05, color=BLUE))
-            self.wait(1.6)  # read the two readouts before they update
+            self.wait(1.2)
         self.play(FadeIn(M(f"after {K} steps: penalty |h| = {pen[K][1] - 1:.1e} with curvature {1 + pen[K][0]:g};  AL |h| = {al[K][1] - 1:.1e} with curvature {1 + r_al:g}", 15, INK, BOLD).move_to([0, -3.55, 0])), run_time=0.8)
         self.wait(7.5)

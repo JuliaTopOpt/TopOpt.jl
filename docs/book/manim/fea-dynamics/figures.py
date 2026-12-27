@@ -291,9 +291,10 @@ class SnapThrough(Scene):
         runs = [("below", BLUE, -3.55, r"$\lambda=0.95\,\lambda_{\mathrm{dyn}}$: bounces back"),
                 ("above", ORANGE, 3.55, r"$\lambda=1.05\,\lambda_{\mathrm{dyn}}$: snaps through")]
         s = 2.4
-        t = ValueTracker(0.0)
+        trk = {key: ValueTracker(0.0) for key, *_ in runs}  # one clock per panel: they play one after the other
         self.add(head)
         for key, col, cx, label in runs:
+            t = trk[key]
             r = tr["runs"][key]
             ts, vs = np.array(r["t"]), np.array(r["v"])
             panel = rounded_panel([cx, -0.55], 6.8, 5.6)
@@ -308,7 +309,7 @@ class SnapThrough(Scene):
                            DashedLine(P(a, 0), P(0, h), color=GRID, stroke_width=2))
             flat = DashedLine(P(-a - 0.1, 0), P(a + 0.1, 0), color=GRID, stroke_width=1.2, dash_length=0.06)
 
-            def bars(ts=ts, vs=vs, P=P, col=col):
+            def bars(ts=ts, vs=vs, P=P, col=col, t=t):
                 v = float(np.interp(t.get_value(), ts, vs))
                 apex = P(0, h - v)
                 g = VGroup(Line(P(-a, 0), apex, color=col, stroke_width=7), Line(P(a, 0), apex, color=col, stroke_width=7),
@@ -321,7 +322,7 @@ class SnapThrough(Scene):
             c2p, ax = make_plot_axes((cx - 2.8, -3.0), 5.6, 1.25, (0, ts[-1]), (0, 3 * h), [0, 20, 40], [0, h, 2 * h, 3 * h],
                                      ytick_labels=["0", "h", "2h", "3h"], tick_font=12, x_label=None, y_label=None)
 
-            def trace(ts=ts, vs=vs, c2p=c2p, col=col):
+            def trace(ts=ts, vs=vs, c2p=c2p, col=col, t=t):
                 m = ts <= t.get_value() + 1e-9
                 pts = [c2p(a_, b_) for a_, b_ in zip(ts[m], vs[m])]
                 if len(pts) < 2:
@@ -334,5 +335,7 @@ class SnapThrough(Scene):
             self.add(panel, supports, ghost, flat, ax, hline, lab, vl, always_redraw(bars), always_redraw(trace))
         tend = min(tr["runs"]["below"]["t"][-1], tr["runs"]["above"]["t"][-1])
         self.wait(0.6)
-        self.play(t.animate.set_value(tend), run_time=12, rate_func=linear)
+        for key, *_ in runs:
+            self.play(trk[key].animate.set_value(tend), run_time=8, rate_func=linear)
+            self.wait(1.0)
         self.wait(1.5, frozen_frame=False)
