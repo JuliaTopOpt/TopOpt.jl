@@ -130,6 +130,8 @@ class LocalPerturbation(Scene):
             VGroup(Dot(radius=0.07, color=BLUE), T("boundary point j", 14, BLUE)).arrange(RIGHT, buff=0.1),
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.08).next_to(c2p(0, 0), DOWN, buff=0.12, aligned_edge=UL)
         self.add(key)
+        self.add(VGroup(T("dot size: hat value", 16, ORANGE), T("circle: r = 1.5", 16, ORANGE))
+                 .arrange(DOWN, aligned_edge=LEFT, buff=0.05).next_to(c2p(0, NY), DR, buff=0.08))
 
         # panel 2: q_ej on the cells (boundary drawn first, numbers on top)
         c2p, g = grid_panel(-2.35, -2.9)
@@ -142,7 +144,7 @@ class LocalPerturbation(Scene):
                     fill = interpolate_color(ManimColor("#EFF6FF"), ManimColor(BLUE), t)
                     sq = Square(side_length=s, stroke_width=0, fill_opacity=1, fill_color=fill)
                     self.add(sq.move_to(c2p(i + 0.5, j + 0.5)))
-                    lab = T(f"{Q[j, i]:.2f}".replace("-", "−"), 12, BG if t > 0.55 else INK)
+                    lab = T(f"{abs(Q[j, i]):.2f}".replace("0.", "."), 14, BG if t > 0.55 else INK)
                     lab.move_to(c2p(i + 0.5, j + 0.5))
                     bg = Rectangle(width=lab.width + 0.06, height=lab.height + 0.06, stroke_width=0,
                                    fill_color=fill, fill_opacity=1).move_to(lab)
@@ -151,8 +153,9 @@ class LocalPerturbation(Scene):
         for a, b in boundary_segments(PHI0):
             self.add(Line(c2p(*a), c2p(*b), color=INK, stroke_width=2.4))
         self.add(*labels)
-        self.add(T("2  q_ej on the cut cells", 18, INK, BOLD).next_to(c2p(NX / 2, NY), UP, buff=0.32))
-        self.add(M(f"Σ<sub>e</sub> q<sub>ej</sub> = {Q.sum():.2f}".replace("-", "−") + "   (clamped to −1.5 for s<sub>V,j</sub>)", 15, INK)
+        self.add(M("<b>2  q<sub>ej</sub>: cell area change per unit δ</b>", 18, INK).next_to(c2p(NX / 2, NY), UP, buff=0.32))
+        self.add(VGroup(M(f"Σ<sub>e</sub> q<sub>ej</sub> = {Q.sum():.2f}".replace("-", "−") + "  (all q<sub>ej</sub> &lt; 0; cells show |q<sub>ej</sub>|)", 16, INK),
+                        M("the volume sensitivity s<sub>V,j</sub> clamps it to [−1.5, −0.5]", 16, MUTED)).arrange(DOWN, buff=0.08)
                  .next_to(c2p(NX / 2, 0), DOWN, buff=0.18))
 
         # panel 3: error against delta

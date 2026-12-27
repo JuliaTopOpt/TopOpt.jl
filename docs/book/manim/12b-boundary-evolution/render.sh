@@ -14,10 +14,10 @@ RESOLUTION="1600,900"
 mkdir -p "$OUT" "$MEDIA"
 
 render_static() {
-    local name="$1" scene="$2"
+    local name="$1" scene="$2" src="${3:-figures.py}"
     local media="$MEDIA/static-$scene"
     "$MANIM_BIN" -qm -r "$RESOLUTION" -s --media_dir "$media" \
-        -o "$scene" "$HERE/figures.py" "$scene"
+        -o "$scene" "$HERE/$src" "$scene"
     local png
     png="$(find "$media/images" -name "$scene.png" -print -quit)"
     cp "$png" "$OUT/$name.png"
@@ -43,6 +43,7 @@ RESOLUTION=3200,2224 render_static weno_upwind_stencil WenoUpwindStencilStatic
 render_static marching_squares_cases MarchingSquaresCases
 render_static initial_signed_distance InitialSignedDistance
 render_static newton_iterates NewtonIterates
+render_static local_perturbation LocalPerturbation local_perturbation.py
 render_anim fast_marching_sets FastMarchingSets
 render_static velocity_extension VelocityExtension
 render_static topological_indicator TopologicalIndicator

@@ -929,7 +929,7 @@ class NewtonIterates(Scene):
             out.add(rounded_panel([cx, -0.45, 0], 6.6, 5.4))
             out.add(T(ttl, 19, INK, BOLD).move_to([cx, 1.95, 0]))
             c2p, axes = make_plot_axes(origin=(cx - 2.7, -2.1), width=5.5, height=3.4, xlim=(-0.5, 8), ylim=(5, 36),
-                                       xticks=[0, 2, 4, 6, 8], yticks=[10, 20, 30], x_label="λ (λ<sub>f</sub>)",
+                                       xticks=[0, 2, 4, 6, 8], yticks=[10, 20, 30], x_label="λ = λ<sub>f</sub>, weight on the objective sensitivity",
                                        y_label="A(λ)", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.55)
             out.add(axes)
             lam = np.linspace(-0.5, 8, 800)

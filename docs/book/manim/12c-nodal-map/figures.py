@@ -100,7 +100,7 @@ class NodalQuadratureMap(Scene):
             q_dots.add(dot)
         xq_lab = M("x<sub>q</sub>", 18, INK, BOLD).next_to(q_dots[3], UP, buff=0.09)
         q_vals = VGroup(*[
-            M(f"H<sub>b</sub> = {hq:.2f}", 13, INK).next_to(q_dots[k], DOWN if k < 2 else UP, buff=0.07)
+            M(f"{hq:.2f}", 16, INK).next_to(q_dots[k], RIGHT if gpts[k][0] < 0 else LEFT, buff=0.08)
             for k, hq in enumerate(Hq)
         ])
 
@@ -110,8 +110,10 @@ class NodalQuadratureMap(Scene):
             M("4 Gauss points, w<sub>q</sub> = 1/4, b = h/2", 17, MUTED),
             M(f"quadrature α<sub>e</sub> = {alpha_q:.3f}", 20, BLUE, BOLD),
             M(f"geometric (marching squares) α<sub>e</sub> = {alpha_geo:.3f}", 17, ROSE),
+            M("corners: nodal φ<sub>a</sub>;  blue region: φ<sub>h</sub> &gt; 0", 16, MUTED),
+            M("dots: Gauss points labelled with H<sub>b</sub>", 16, MUTED),
         ).arrange(DOWN, buff=0.2)
-        formula.move_to([2.15, -0.20, 0])
+        formula.move_to([2.15, -0.40, 0])
 
         self.add(
             head,
@@ -579,7 +581,9 @@ class OneDNodalMap(Scene):
             for x, h in zip(xq, hq):
                 g.add(Dot(c2q(x, h), radius=0.055, color=ROSE))
         g.add(VMobject().set_points_as_corners([c2q(x, y) for x, y in zip(xx, H_b(ph, b))]).set_stroke(ROSE, 2.5))
-        g.add(VGroup(legend_row("H<sub>b</sub>(φ<sub>h</sub>(x))", ROSE), legend_row("α<sub>e</sub> = mean of the two samples (bars)", "#93C5FD")).arrange(RIGHT, buff=0.6).move_to([0, -0.55, 0]))
+        g.add(VGroup(VGroup(Dot(radius=0.07, color=BLUE), M("φ<sub>a</sub> &gt; 0", 16, INK), Dot(radius=0.07, color=AMBER), M("φ<sub>a</sub> &lt; 0", 16, INK)).arrange(RIGHT, buff=0.12),
+                     legend_row("H<sub>b</sub>(φ<sub>h</sub>(x)), dots: Gauss samples", ROSE, font_size=16),
+                     legend_row("α<sub>e</sub> = mean of the two samples (bars)", "#93C5FD", font_size=16)).arrange(RIGHT, buff=0.6).move_to([0, -0.55, 0]))
         notes = M("Only cells within a few b of a zero crossing have 0 &lt; α<sub>e</sub> &lt; 1, and only their nodes receive a sizeable gradient.", 14, MUTED).move_to([0, -3.85, 0])
         self.add(head, g, notes)
 
