@@ -573,7 +573,8 @@ class AugLagAnimation(Scene):
                      M(title, 15, INK, BOLD).move_to([ox + 2.0, 2.05, 0]))
             panels.append(c2p)
         c2q, axq = make_plot_axes((3.0, -1.6), 3.6, 3.0, (0, K), (-6, 0), [0, 2, 4, 6, 8], [-6, -4, -2, 0],
-                                  ytick_labels=["10⁻⁶", "10⁻⁴", "10⁻²", "1"], x_label="outer iteration k", y_label="|h(xₖ)|", tick_font=12, label_font=14)
+                                  ytick_labels=["10⁻⁶", "10⁻⁴", "10⁻²", "1"], x_label="outer iteration k", y_label="|h(xₖ)|", tick_font=12, label_font=14,
+                                  y_label_buff=0.95)
         self.add(axq, M("violation", 15, INK, BOLD).move_to([4.8, 2.05, 0]))
 
         def pen_fn(r):
@@ -601,7 +602,7 @@ class AugLagAnimation(Scene):
         self.add(cp, ca, dp, da, ro)
         lv = lambda k, x: c2q(k, max(np.log10(abs(x - 1)), -6))
         self.add(Dot(lv(0, pen[0][1]), radius=0.05, color=ORANGE), Dot(lv(0, al[0][1]), radius=0.05, color=BLUE))
-        self.add(legend_block([legend_row("penalty", ORANGE, font_size=14), legend_row("augmented Lagrangian", BLUE, font_size=14)], (0, 0)).move_to(c2q(2.3, -5.0)))
+        self.add(legend_block([legend_row("penalty", ORANGE, font_size=14), legend_row("augmented Lagrangian", BLUE, font_size=14)], (0, 0)).move_to([4.8, -2.85, 0]))
         self.wait(2.5)
         for k in range(1, K + 1):
             ncp = curve(panels[0], pen_fn(pen[k][0]), ORANGE); nca = curve(panels[1], al_fn(al[k][0]), BLUE)

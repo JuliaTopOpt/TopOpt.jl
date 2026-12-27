@@ -978,7 +978,7 @@ class FrontPropagation(Scene):
         statics = VGroup()
         panels = VGroup()
         for (ttl, f, sgn), cx in zip(cases, centers):
-            panels.add(rounded_panel([cx, -0.35, 0], 4.3, 5.4))
+            panels.add(rounded_panel([cx, -0.45, 0], 4.3, 5.6))
             panels.add(T(ttl, 19, INK, BOLD).move_to([cx, 2.05, 0]))
             to_s = lambda p, cx=cx: np.array([cx + p[0] / 4 * S, -0.15 + p[1] / 4 * S, 0])
             segs0 = LG.contour_segments(f, xs, xs)
@@ -995,8 +995,8 @@ class FrontPropagation(Scene):
                 g.add(im)
                 g.add(seg_group(LG.contour_segments(level, xs, xs), to_s, ROSE, 3.5))
                 ncomp = ndimage.label(level > 0)[1]
-                g.add(T(f"components: {ncomp}", 15, MUTED).move_to([cx, -2.6, 0]))
-            g.add(M(f"V<sub>n</sub> t = {t:.2f}", 19, INK, BOLD).move_to([0, -3.35, 0]))
+                g.add(T(f"components: {ncomp}", 15, MUTED).move_to([cx, -2.5, 0]))
+            g.add(M(f"V<sub>n</sub> t = {t:.2f}", 19, INK, BOLD).move_to([0, -3.65, 0]))
             return g
 
         mv = moving()
@@ -1012,7 +1012,7 @@ class FrontPropagation(Scene):
             T("the fronts merge; φ needs no surgery", 15, BLUE),
         )
         for nt, cx in zip(notes, centers):
-            nt.move_to([cx, -2.95, 0])
+            nt.move_to([cx, -2.88, 0])
         self.add(head, panels, mv, statics, notes)
         self.wait(4.0)
         drive(self, t_tr, 0.6, 5.0, rate=linear)
