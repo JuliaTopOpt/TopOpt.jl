@@ -239,11 +239,12 @@ class SizingShapeTopology(Scene):
             )
         )
         for sx, sy, ex, ey in [
-            (xc2 - 1.45, beam_center_y + 0.25, xc2 - 1.63, beam_center_y + 0.29),
-            (xc2, beam_center_y + 0.62, xc2, beam_center_y + 0.79),
-            (xc2 + 1.46, beam_center_y - 0.2, xc2 + 1.64, beam_center_y - 0.23),
+            (xc2 - 1.4, beam_center_y + 0.25, xc2 - 1.78, beam_center_y + 0.33),
+            (xc2, beam_center_y + 0.6, xc2, beam_center_y + 0.95),
+            (xc2 + 1.4, beam_center_y - 0.2, xc2 + 1.78, beam_center_y - 0.27),
         ]:
-            shape.add(arrow([sx, sy, 0], [ex, ey, 0], color=BLUE, stroke_width=3.5, tip_length=0.12))
+            shape.add(arrow([sx, sy, 0], [ex, ey, 0], color=BLUE, stroke_width=4, tip_length=0.16))
+        shape.add(T("boundary moves", 15, BLUE, BOLD).move_to([xc2, beam_center_y + 1.22, 0]))
         self.add(shape)
 
         # Panel 3: topology (new hole nucleates; void regions merge/split).

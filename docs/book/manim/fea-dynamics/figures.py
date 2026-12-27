@@ -291,6 +291,7 @@ class SnapThrough(Scene):
         runs = [("below", BLUE, -3.55, r"$\lambda=0.95\,\lambda_{\mathrm{dyn}}$: bounces back"),
                 ("above", ORANGE, 3.55, r"$\lambda=1.05\,\lambda_{\mathrm{dyn}}$: snaps through")]
         s = 2.4
+        geo = {}
         trk = {key: ValueTracker(0.0) for key, *_ in runs}  # one clock per panel: they play one after the other
         self.add(head)
         for key, col, cx, label in runs:
@@ -334,9 +335,19 @@ class SnapThrough(Scene):
             lab = TL(label, 18, col).move_to([cx, 1.75, 0])
             vl = TL(r"apex deflection $v(t)$; dashed: $v=h$, the flat position", 13, MUTED).move_to([cx, -1.48, 0])
             self.add(panel, supports, ghost, flat, ax, hline, lab, vl, always_redraw(bars), always_redraw(trace))
+            geo[key] = (P, c2p, ts, vs, col)
         tend = min(tr["runs"]["below"]["t"][-1], tr["runs"]["above"]["t"][-1])
         self.wait(0.6)
         for key, *_ in runs:
             self.play(trk[key].animate.set_value(tend), run_time=8, rate_func=linear)
             self.wait(1.0)
+        # mark the deepest point of the snap, so the final frame (the poster) shows the inverted arch
+        P, c2p, ts, vs, col = geo["above"]
+        i = int(np.argmax(vs))
+        apex = P(0, h - vs[i])
+        snap = VGroup(DashedLine(P(-a, 0), apex, color=col, stroke_width=3), DashedLine(P(a, 0), apex, color=col, stroke_width=3),
+                      Dot(apex, radius=0.08, color=col), Dot(c2p(ts[i], vs[i]), radius=0.07, color=col))
+        snap.add(VGroup(T("deepest point:", 15, col), TL(rf"$v={vs[i] / h:.1f}h$ (inverted)", 15, col))
+                 .arrange(DOWN, buff=0.05).move_to(apex + UP * 0.85))
+        self.play(FadeIn(snap), run_time=0.8)
         self.wait(1.5, frozen_frame=False)
