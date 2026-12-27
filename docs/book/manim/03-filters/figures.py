@@ -240,6 +240,7 @@ class DensityFilterKernel(Scene):
             drop,
             drop_label,
             peak,
+            TL(r"dot size = weight of each neighbour in the average for element $i$", 16, MUTED).move_to([-2.65, -2.32, 0]),
         )
 
 

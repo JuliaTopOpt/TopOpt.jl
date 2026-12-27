@@ -124,7 +124,13 @@ class Representations(Scene):
                 lab = "smooth tanh ramp of width ~ b"
             profiles.add(T(lab, 14, MUTED).move_to([xc, -2.38, 0]))
 
-        self.add(head, panel_groups, profiles)
+        xk = centers[2]
+        nkey = VGroup(Dot(radius=0.06, color=BLUE), TL(r"$\varphi_a>0$", 16, BLUE),
+                      Dot(radius=0.06, color=BG).set_stroke(ORANGE, width=2.0), TL(r"$\varphi_a<0$", 16, ORANGE)
+                      ).arrange(RIGHT, buff=0.12)
+        nkey[2].shift(RIGHT * 0.25); nkey[3].shift(RIGHT * 0.25)
+        nkey.move_to([xk, -1.85, 0])
+        self.add(head, panel_groups, profiles, nkey)
 
 
 # ---------------------------------------------------------------------------
@@ -953,7 +959,8 @@ class Enumeration(Scene):
             self.add(Square(side_length=0.14, color=PURPLE, stroke_width=2.5).move_to(c2p(k, np.log10(d[1.0]["c"]))))
         self.add(legend_block([legend_row("best binary design per volume (Pareto front)", ORANGE, font_size=15),
                                legend_row("relaxed SIMP p = 3 (blue dots)", BLUE, font_size=15),
-                               legend_row("relaxed p = 1 (purple squares): a lower bound", PURPLE, font_size=15)],
+                               legend_row("relaxed p = 1 (purple squares): a lower bound", PURPLE, font_size=15),
+                               VGroup(Dot(radius=0.05, color=MUTED, fill_opacity=0.6), M("grey dots: every one of the 4096 designs", 15, INK)).arrange(RIGHT, buff=0.3)],
                               center=[3.9, 2.0, 0], buff=0.1))
         # table for k = 6
         k = 6
