@@ -1480,7 +1480,9 @@ and the assembly loop reuses them for every design update.
 
 ![Isoparametric bilinear quadrilateral (schematic). The same shape functions map the reference square $\xi\in[-1,1]^2$ to a distorted physical element and interpolate $u_h$; red dots are the $2\times2$ Gauss points used to integrate element stiffness.](figures/fea/isoparametric_quadrature.png){#fig-isoparametric-quadrature}
 
-The Gauss points are also the best places to read the stress. In a Q4 element the strain is linear in each reference coordinate, so the stress at the centroid is only an element average. Postprocessors therefore extrapolate the Gauss-point values to the nodes and average them over the elements that share each node. @fig-stress-recovery compares the three readings on a beam.
+### Reading the stress {#sec-stress-reading}
+
+The Gauss points are also the best places to read the stress (@sec-higher-order explains why). In a Q4 element the strain is linear in each reference coordinate, so the stress at the centroid is only an element average. Postprocessors therefore extrapolate the Gauss-point values to the nodes and average them over the elements that share each node. @fig-stress-recovery compares the three readings on a beam.
 
 ![Reading the bending stress of a $40\times8$ Q4 cantilever (88-line element and supports, plane stress, unit tip load; computed). Left: element-centroid values are constant in each element, while Gauss values extrapolated to the nodes and averaged give a continuous field. Right: $\sigma_{xx}$ through the thickness at mid-span, divided by the beam-theory slope $M(x)/I$ at each sample point. The Gauss points lie within 5% of the beam-theory line. The centroid values form a staircase whose top step reads $3.47$ instead of $4$: the peak stress at the surface is underestimated by 13%. Extrapolating and averaging recovers it ($4.02$). Stress constraints that use one value per element see the staircase.](figures/fea/stress_recovery.png){#fig-stress-recovery fig-alt="Left: two color images of a long beam, tension on top and compression at the bottom, one blocky and one smooth. Right: a plot of normalized stress against height, with a dashed diagonal for beam theory, blue Gauss-point dots on it, orange vertical bars forming a staircase for the element centroids, and teal squares at the nodes."}
 
@@ -1593,6 +1595,103 @@ hexahedron. The eight-node *serendipity* quadrilateral (Q8) drops the
 centre node and keeps the edges quadratic; triangles and tetrahedra have
 their own linear (P1) and quadratic (P2) versions.
 
+**Continuous displacement, discontinuous stress.** Neighbouring elements
+share the nodes on their common edge, and along that edge each element's
+field is fixed by those shared nodal values alone, so the displacement is
+continuous: the elements neither overlap nor open gaps. Its *derivatives*
+are not continuous. A hat function rises with slope $1/h$ and falls with
+slope $-1/h$: it has a kink at its node. Every Lagrange element, of every
+degree, joins its neighbours the same way, with continuous values and kinked
+slopes. Such fields are called $C^0$: continuous, with no continuity of the
+first derivative. Strain and stress are first derivatives, so they **jump
+across every element boundary**, for linear and quadratic elements alike.
+
+This is allowed, and it is not an accident of a bad implementation. The
+weak form contains only first derivatives, and a kinked field has a finite
+first derivative on each side of the kink, so every integral in the weak
+form exists. A jump in the displacement itself would be different: its
+derivative would be infinite at the jump (a crack), and the strain energy
+would not exist. The strong form, with its second derivatives, cannot even
+be written for a kinked field; the second derivative of a kink is a spike.
+This is one more reason the method is built on the weak form.
+
+The exact stress, by contrast, has a continuous traction $\sigma n$ across
+every internal surface: a thin slice around the surface would otherwise feel
+a net force. So the jumps are an *error*, and their size is a
+local measure of it. They shrink as the mesh is refined, and adaptive
+programs refine where they are large.
+
+**What the element stress is, exactly (1D).** For the bar, the jumps and
+the accuracy of the stress can be worked out exactly. Galerkin's method
+gives $\int EA\,(u'-u_h')\,v_h'\,dx=0$ for every test function $v_h$ of the
+mesh (@sec-too-stiff), that is, $\int(N-N_h)\,v_h'\,dx=0$. For degree-$p$
+elements, $v_h'$ is a polynomial of degree $p-1$ in each element, and *any*
+such piecewise polynomial, jumps included, is the slope of some $v_h$
+(integrate it from the fixed end). So $N-N_h$ is orthogonal to every
+piecewise polynomial of degree $p-1$: **$N_h$ is the least-squares fit of
+the exact force $N$ by a polynomial of degree $p-1$ in each element.** Three
+facts follow.
+
+- **The element average is exact.** Constants are among the fitting
+  functions, so $\int_e(N-N_h)\,dx=0$ on each element: the average of $N_h$
+  over an element equals the average of the true force. A linear element
+  has one constant $N_h$ per element, and that constant *is* the average:
+  the staircase $2.5,\,1.5,\,0.5$ of @fig-nodal-balance holds the averages
+  of $N=3-x$ over the three elements.
+- **The Gauss points are the best places to read it.** If $N$ is a
+  polynomial of degree $p$ in the element, the error of its best fit by
+  degree $p-1$ is a multiple of the degree-$p$ Legendre polynomial, whose
+  zeros are exactly the $p$ Gauss points. So $N_h=N$ *at the Gauss points*:
+  at the midpoint for linear elements, at $\pm1/\sqrt3$ (mapped) for
+  quadratic ones. When $N$ is not a polynomial these points are still where
+  $N_h$ is most accurate, the *superconvergent* or *Barlow* points
+  [@Barlow1976].
+- **The element ends are the worst places.** A least-squares fit is worst
+  at the ends of its interval, so $N_h$ is least accurate at the nodes, it
+  jumps there, and at a free end it does not reach the prescribed value:
+  the condition $N=0$ there is a *natural* boundary condition that the weak
+  form satisfies only on average.
+
+@fig-stress-jumps shows all three for a bar loaded by $q(x)=x$, whose exact
+force $N=(9-x^2)/2$ is a parabola, on two unequal elements. Quadratic
+elements are far more accurate than linear ones, but they still jump at the
+shared node and still miss $N(3)=0$.
+
+::: {#fig-stress-jumps}
+![](figures/fea/stress_jumps.png){fig-alt="Two plots of axial force against x for a bar with load q equals x on elements [0,1] and [1,3]. The exact force is a dashed downward parabola. Left, linear elements: two horizontal steps at 4.33 and 2.33, a red jump of 2.00 at x equals 1, and shading showing equal areas above and below each step. Right, quadratic elements: two sloped line segments close to the parabola, four green dots where they touch it at the Gauss points, a red jump of 0.25 at x equals 1, and a red bar at x equals 3 where the force is 0.33 instead of 0."}
+
+**Where the finite-element stress is right, and where it jumps** (computed with Ferrite.jl). The bar $-N'=x$, $u(0)=0$, $N(3)=0$, on the elements $[0,1]$ and $[1,3]$; exact force $N=(9-x^2)/2$ (dashed). Left, linear elements: $N_h$ is the average of $N$ over each element, so the shaded areas above and below each step are equal, and it jumps by 2.00 at the shared node. Right, quadratic elements: $N_h$ is the best straight-line fit of $N$ in each element; it equals $N$ exactly at the two Gauss points of each element (green), jumps by 0.25 at $x=1$, and ends at $0.33$ instead of the prescribed $0$. In both cases the nodal displacements and the element averages of $N_h$ are exact.
+:::
+
+**Two and three dimensions.** The same pattern holds approximately: the
+stress of an element is most accurate near its Gauss points, least accurate
+at its nodes and edges, and jumps from element to element [@Barlow1976].
+This matters for stress-based design, because the largest stresses sit on
+free boundaries, exactly where the element stress is least accurate. Two
+ways to turn the jumping field into usable numbers are common.
+
+- **One value per element: the average.** The element-average stress is
+  $\bar\sigma_e=\frac1{|\Omega_e|}\int_{\Omega_e}\sigma_h\,dx$, computed with
+  the element's own Gauss rule as
+  $\sum_q\sigma_h(\xi_q)\,|\det J_e(\xi_q)|\,w_q\,\big/\sum_q|\det J_e(\xi_q)|\,w_q$.
+  TopOpt.jl's `StressTensorFun` returns this tensor for every element, and
+  its stress measures are computed from it. For a rectangular Q4 element
+  the strain is linear in each coordinate, so the average equals the value
+  at the centroid. For higher-order elements the stress varies
+  quadratically or more inside the element, the centroid value is no longer
+  the average, and a single average discards the variation the element
+  worked to compute: the peak stress inside a Q9 element can be well above
+  its average. Taking the largest Gauss-point value instead keeps more of it.
+- **One value per node: recovery.** Evaluate the stress at the Gauss
+  points, where it is accurate, extrapolate it to the nodes with the
+  element's own shape functions, and average the values that the elements
+  sharing a node give. The result is continuous and usually more accurate
+  than any single element's value. Fitting a polynomial to the Gauss-point
+  values of a small patch of elements instead (superconvergent patch
+  recovery) is more accurate still, and the difference between the
+  recovered and the raw stress estimates the error [@ZienkiewiczZhu1992].
+  @sec-stress-reading compares the readings on a beam.
+
 **Why they converge faster.** A degree-$p$ element represents every
 polynomial of degree $p$ exactly, so its error comes from the
 $(p+1)$-th Taylor term of the true solution, of size $h^{p+1}$ for the
@@ -1653,13 +1752,81 @@ geometry and the edge displacement are both fixed by the same edge nodes.
 **Iso-, sub- and superparametric elements.** Squares are the nodes that define the shape, $x(\xi)=\sum_ax_aM^{\text{geo}}_a(\xi)$; dots are the nodes that carry the displacement. The grey lines are the images of the lines $\xi_1,\xi_2\in\{-\tfrac12,0,\tfrac12\}$ of the reference square. Isoparametric: one set of nodes and functions for both; moving the right mid-node outwards curves the edge. Subparametric: the shape comes from the corners only, so the edges are straight, while the displacement is quadratic. Superparametric: curved shape, bilinear displacement. The first two represent every linear displacement field exactly; the third does not in general.
 :::
 
-TopOpt.jl offers linear (Q4 and eight-node hexahedra) and, in 2D, quadratic
-(Q9) elements, chosen with `celltype = :Linear` or `celltype = :Quadratic`;
-both are isoparametric. Ferrite.jl, which supplies the shape functions,
-keeps the two interpolations separate: its `CellValues(qr, ip, ip_geo)`
-takes a quadrature rule, the displacement interpolation and the geometry
-interpolation, and the three cases above differ only in the last two
-arguments.
+Ferrite.jl, which supplies TopOpt.jl's shape functions, keeps the two
+interpolations separate: its `CellValues(qr, ip, ip_geo)` takes a quadrature
+rule, the displacement interpolation and the geometry interpolation, and the
+three cases above differ only in the last two arguments. TopOpt.jl always
+passes the same interpolation twice: all its elements are isoparametric.
+
+### Element types in TopOpt.jl {#sec-element-types}
+
+TopOpt.jl does not implement elements itself. The mesh is a Ferrite.jl grid,
+each cell of the grid has a Ferrite *cell type*, and TopOpt.jl builds the
+displacement field with the shape functions of that cell type. Which cell
+types are available depends on how the problem is created:
+
+- **Built-in problems** (`PointLoadCantilever`, `HalfMBB`, `LBeam`,
+  `TieBeam`, and `ElasticityProblem` on a `RectilinearGrid`) mesh a
+  rectangle or box with identical elements: Q4 in 2D and eight-node bricks
+  in 3D with `celltype = :Linear` (the default), or Q9 with
+  `celltype = :Quadratic` (2D only).
+- **`ElasticityProblem` on a Ferrite grid** accepts any grid of Lagrange
+  cells: triangles, quadrilaterals, tetrahedra and bricks, linear or
+  quadratic.
+- **`InpStiffness`** reads an Abaqus input file (`.inp`), the format most
+  meshing programs export. It maps each Abaqus element name to a Ferrite
+  cell type, including the eight- and twenty-node serendipity elements.
+- **`TrussProblem`** uses two-node bar elements (@sec-bar-1d), one per
+  member.
+
+| Element | Nodes | Ferrite cell type | Created by | Default rule |
+|------------------|---|-----------------------|--------------------|----------|
+| P1 triangle: linear, constant strain | 3 | `Triangle` | `ElasticityProblem`, `.inp` `CPS3` | order 2 |
+| P2 triangle: quadratic | 6 | `QuadraticTriangle` | `ElasticityProblem`, `.inp` `CPS6` | order 2; 3 from `.inp` |
+| Q4: bilinear | 4 | `Quadrilateral` | built-in 2D, `ElasticityProblem`, `.inp` `CPS4` | $2\times2$ |
+| Q9: biquadratic (Lagrange) | 9 | `QuadraticQuadrilateral` | built-in 2D with `:Quadratic`, `ElasticityProblem` | $3\times3$ |
+| Q8: quadratic serendipity, no centre node | 8 | `SerendipityQuadraticQuadrilateral` | `.inp` `CPS8`, `CPS8R` | $3\times3$ |
+| T4 tetrahedron: linear, constant strain | 4 | `Tetrahedron` | `ElasticityProblem`, `.inp` `C3D4` | order 2 |
+| T10 tetrahedron: quadratic | 10 | `QuadraticTetrahedron` | `ElasticityProblem`, `.inp` `C3D10` | order 2; 3 from `.inp` |
+| H8 brick: trilinear | 8 | `Hexahedron` | built-in 3D, `ElasticityProblem`, `.inp` `C3D8`, `C3D8R` | $2\times2\times2$ |
+| H20 brick: quadratic serendipity | 20 | `SerendipityQuadraticHexahedron` | `.inp` `C3D20`, `C3D20R` | $3\times3\times3$ |
+| Two-node bar: linear, axial only | 2 | `Line` | `TrussProblem` | 1 point |
+
+: Element types that TopOpt.jl can use, all isoparametric. On quadrilaterals and bricks the quadrature "order" is the number of Gauss points per direction; on triangles and tetrahedra it is the polynomial degree the rule integrates exactly. {#tbl-element-types}
+
+A few remarks make the table usable.
+
+- **Every rule in the table integrates the element stiffness exactly** on
+  undistorted elements. The strain of a P1 triangle or T4 tetrahedron is
+  constant, so any rule is exact; for P2 and T10 elements the integrand
+  $B^{\mathsf T}CB$ has degree 2, which an order-2 rule integrates
+  exactly; the quadrilateral and brick rules were counted above. Abaqus's
+  `R` variants (`CPS8R`, `C3D8R`, `C3D20R`) request *reduced* integration
+  in Abaqus; TopOpt.jl reads them as the same elements and integrates them
+  fully, so they show none of the hourglass modes of @fig-hourglass.
+- **Constant-strain elements are stiff in bending.** A beam bends with a
+  strain that varies linearly through its depth; a P1 triangle or T4
+  tetrahedron has one strain per element, so it needs many elements through
+  the depth to represent bending, and coarse meshes of them are much too
+  stiff. Prefer quadrilaterals and bricks, or quadratic simplices, when the
+  geometry allows.
+- **Serendipity or Lagrange?** Q8 and H20 drop the interior nodes of Q9 and
+  the 27-node brick. They still represent every complete quadratic, so they
+  converge at the same rate on smooth problems with fewer unknowns, but
+  they are more sensitive to element distortion. Both kinds are $C^0$: their
+  stresses jump between elements as described above.
+- **One design variable per element.** Whatever the element type,
+  TopOpt.jl assigns one density per cell and scales the whole element
+  stiffness with it, $K_e=g(\rho_e)K_e^0$. A higher-order element therefore
+  computes a richer displacement field, but the design stays one value per
+  element.
+
+Each continuum row of @tbl-element-types was checked with TopOpt.jl for
+this chapter: every element matrix has exactly the rigid-body null space (3
+zero eigenvalues in 2D, 6 in 3D) and no spurious zero-energy modes. For the
+Lagrange cell types, on $2\times2$ and $2\times2\times2$ meshes, a linear
+displacement field prescribed on the boundary is also reproduced at the
+interior nodes to round-off: the patch test of the previous section.
 
 ### Degrees of freedom, sparsity, and numbering
 
@@ -2267,6 +2434,8 @@ Symbols that other chapters use differently are listed on the book-wide
 - Element stiffness is $K_e^0=\int_{\Omega_e}B_e^{\mathsf T}C_0B_e\,dx$, evaluated by quadrature through the isoparametric Jacobian.
 - Quadrature replaces each element integral by a weighted sum of samples, $\sum_qw_q\,g(\xi_q)$. Gauss rules choose both the points and the weights, so $n$ points integrate every polynomial of degree $2n-1$ exactly: $2\times2$ points for Q4 and $3\times3$ for Q9 on rectangles.
 - Higher-order elements add nodes and raise the polynomial degree $p$ inside each element; the error then falls like $h^p$ in energy instead of $h$. Isoparametric elements use the same shape functions for the geometry and the displacement; subparametric (lower-degree geometry) elements also pass the patch test, superparametric ones in general do not.
+- Finite-element displacements are continuous but their slopes are not ($C^0$), so strain and stress jump between elements for every element degree. In 1D the element stress is the least-squares fit of the exact stress: its element average is exact, it is most accurate at the Gauss points and least accurate at nodes and free boundaries. TopOpt.jl's `StressTensorFun` returns the element-average stress.
+- TopOpt.jl takes its elements from Ferrite.jl: Q4/Q9 and H8 bricks on built-in grids, Lagrange triangles, quadrilaterals, tetrahedra and bricks through `ElasticityProblem`, serendipity Q8/H20 through Abaqus `.inp` files (@tbl-element-types); all are isoparametric and fully integrated.
 - Dirichlet conditions require consistent elimination or diagonal replacement; `apply_boundary_with_zerodiag!` and `apply_boundary_with_meandiag!` are the two ways TopOpt.jl applies boundary conditions to a matrix.
 - Compliance is twice the strain energy and equals $-2\Pi$ at equilibrium, which makes it a natural objective and links element sensitivities to local strain energy.
 - TopOpt.jl's 2D default is plane strain; pass `planestress=true` to compare with the classic plane-stress literature.

@@ -2455,3 +2455,55 @@ class ParametricKinds(Scene):
             self.add(M(tag, 15, tagc).move_to([cx, -2.25, 0]))
             self.add(VGroup(*[M(line, 15, vc) for line in verdict.split("\n")]).arrange(DOWN, buff=0.05)
                      .move_to([cx, -2.9, 0]))
+
+
+class StressJumps(Scene):
+    """Axial force of the bar with q = x on the mesh {0, 1, 3}: linear vs quadratic (Ferrite.jl)."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        J = _load("higherorder.json")["jumps"]
+        self.add(header("The stress jumps between elements, for every element degree",
+                        "Bar with load q(x) = x, fixed at x = 0, free at x = 3, two elements: [0, 1] and [1, 3].  "
+                        "Exact force N = (9 − x²)/2 (dashed)"))
+        Nex = lambda x: (9 - x * x) / 2
+        for k, (p, title, col) in enumerate((("1", "Linear elements", BLUE), ("2", "Quadratic elements", ORANGE))):
+            ox = -5.95 + 6.75 * k
+            c2p, ax = make_plot_axes((ox, -2.55), 5.3, 3.0, (0, 3), (0, 5), [0, 1, 2, 3], [0, 1, 2, 3, 4, 5],
+                                     x_label="x", y_label="N")
+            self.add(ax, M(f"<b>{title}</b>", 19, col).move_to([ox + 2.65, 2.05, 0]))
+            self.add(plot_curve(c2p, Nex, (0, 3), INK, 2.4, dashed=True, num_dashes=40))
+            for xn in (1.0,):
+                self.add(DashedLine(c2p(xn, 0), c2p(xn, 5), color=GRID, stroke_width=1.6, dash_length=0.06))
+            els = J[p]["elements"]
+            for E in els:
+                self.add(VMobject(color=col, stroke_width=4.2).set_points_as_corners(
+                    [c2p(x, n) for x, n in zip(E["x"], E["N"])]))
+            if p == "1":
+                for E in els:
+                    xl, xr = E["x"][0], E["x"][-1]
+                    self.add(Polygon(*([c2p(xl, E["mean"])] + [c2p(x, Nex(x)) for x in np.linspace(xl, xr, 40)]
+                                       + [c2p(xr, E["mean"])]), stroke_width=0, fill_color=col, fill_opacity=0.12))
+                a, b = els[0]["N"][-1], els[1]["N"][0]
+                self.add(Line(c2p(1, b), c2p(1, a), color=ROSE, stroke_width=5))
+                self.add(on_bg(M(f"jump {a - b:.2f}", 16, ROSE)).next_to(c2p(1, (a + b) / 2), LEFT, buff=0.12))
+                notes = ["N<sub>h</sub> is constant: the average of N", "over the element (equal shaded areas",
+                         "above and below the step)."]
+            else:
+                for E in els:
+                    for x, n in zip(E["gauss_x"], E["gauss_N"]):
+                        self.add(Dot(c2p(x, n), color=GREEN, radius=0.085))
+                a, b = els[0]["N"][-1], els[1]["N"][0]
+                self.add(Line(c2p(1, a), c2p(1, b), color=ROSE, stroke_width=5))
+                self.add(on_bg(M(f"jump {b - a:.2f}", 16, ROSE)).next_to(c2p(1, b), UR, buff=0.1))
+                end = els[1]["N"][-1]
+                self.add(Line(c2p(3, 0), c2p(3, end), color=ROSE, stroke_width=5))
+                lab = M(f"N<sub>h</sub>(3) = {end:.2f}, not 0", 16, ROSE).move_to(c2p(1.75, 0.55))
+                self.add(lab, arrow(lab.get_right() + RIGHT * 0.08, c2p(2.96, end / 2), color=ROSE, stroke_width=3))
+                notes = ["N<sub>h</sub> is linear in each element: much closer,",
+                         "exact at the 2 Gauss points (green), but",
+                         "it still jumps at x = 1 and misses N(3) = 0."]
+            self.add(VGroup(*[M(t, 16, INK) for t in notes]).arrange(DOWN, buff=0.08, aligned_edge=LEFT)
+                     .move_to([ox + 2.65, 1.2, 0]))
+        self.add(M("Both: nodal displacements exact; the average of N<sub>h</sub> over each element is exact "
+                   "(4.33 on [0, 1], 2.33 on [1, 3]).", 16, MUTED).move_to([0, -3.55, 0]))

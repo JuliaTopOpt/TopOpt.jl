@@ -63,6 +63,7 @@ render_static q4_eigenmodes Q4Eigenmodes extra_figures.py
 render_static quadrature_rules QuadratureRules
 render_static higher_order_bar HigherOrderBar
 render_static parametric_kinds ParametricKinds
+render_static stress_jumps StressJumps
 render_static gauss_quadrature GaussQuadrature
 render_static dof_numbering_spy DofNumberingSpy
 render_static bc_spectrum BCSpectrum
