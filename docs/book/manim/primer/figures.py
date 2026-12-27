@@ -152,6 +152,8 @@ class EigenEllipse(Scene):
                  M("Av", 18, PURPLE).move_to(f(Av + np.array([0.35, -0.1]))))
         self.add(M("A general v is turned as well as stretched;\nan eigenvector is only stretched.", 16, MUTED)
                  .move_to([center[0], -3.6, 0]))
+        self.add(M("dashed: unit circle", 16, MUTED).move_to(f(np.array([-1.55, -2.35]))),
+                 M("solid: its image under A", 16, INK).move_to(f(np.array([1.2, -2.35]))))
 
         th = np.linspace(0, np.pi, 300)
         R = np.array([np.array([np.cos(a), np.sin(a)]) @ A @ np.array([np.cos(a), np.sin(a)]) for a in th])
@@ -226,6 +228,10 @@ class NormBalls(Scene):
         self.add(frame_box(center, half, scale))
         self.add(Line(f((-1.35, 0)), f((1.35, 0)), color=GRID, stroke_width=1.5),
                  Line(f((0, -1.35)), f((0, 1.35)), color=GRID, stroke_width=1.5))
+        self.add(M("v<sub>1</sub>", 16, MUTED).next_to(f((1.35, 0)), DOWN, buff=0.08),
+                 M("v<sub>2</sub>", 16, MUTED).next_to(f((0, 1.35)), LEFT, buff=0.08),
+                 T("1", 16, MUTED).move_to(f((1.0, 0)) + np.array([0.12, -0.2, 0])),
+                 T("1", 16, MUTED).move_to(f((0, 1.0)) + np.array([-0.2, 0.12, 0])))
         t = np.linspace(0, 2 * np.pi, 600)
         rows = []
         for p, col in [(1, ROSE), (2, BLUE), (4, TEAL), (np.inf, ORANGE)]:

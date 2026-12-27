@@ -263,7 +263,8 @@ class ImplicitFunction(Scene):
         self.add(polyline(c2p, t, u0 + s * (t - r0), ORANGE, 3.2, dashed=True))
         self.add(Dot(c2p(r0, u0), radius=0.08, color=INK))
         self.add(M("R(ρ, u) = 0", 18, BLUE).move_to(c2p(0.93, 2.4)))
-        self.add(M(f"slope du/dρ = −(∂R/∂u)⁻¹ ∂R/∂ρ = −3u/ρ = {s:.2f}", 16, ORANGE).move_to(c2p(0.77, 10.6)))
+        self.add(VGroup(M("dashed: tangent, slope", 16, ORANGE), M("du/dρ = −(∂R/∂u)⁻¹ ∂R/∂ρ", 16, ORANGE),
+                        M(f"= −3u/ρ = {s:.2f}", 16, ORANGE)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to(c2p(0.85, 9.2)))
         txt = VGroup(
             M("<b>No algorithm in the derivative.</b>", 19, INK),
             M("Along the curve R(ρ, u(ρ)) = 0, so", 17, INK),

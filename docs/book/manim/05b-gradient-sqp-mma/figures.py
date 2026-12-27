@@ -258,6 +258,7 @@ class MMAApproximation(Scene):
                 legend_row(M("true f", 14.5, INK), BLUE, sample_width=0.34),
                 legend_row(M("MMA model", 14.5, INK), ORANGE, sample_width=0.34),
                 legend_row(M("asymptote", 14.5, INK), MUTED, dashed=True, sample_width=0.34),
+                legend_row(M("shaded: move limits", 14.5, INK), "#C7D2FE", sample_width=0.34),
             ],
             center=c2p_l(0.66, 3.20),
             buff=0.10,
@@ -361,9 +362,9 @@ class MMAAsymptotes(Scene):
         right_panel = rounded_panel([3.55, -0.35, 0], 6.60, 4.90)
 
         ltitle = T("Oscillating steps tighten", 21, INK, BOLD).move_to([-3.55, 1.72, 0])
-        lsub = T("alternating step signs", 16, MUTED).move_to([-3.55, 1.34, 0])
+        lsub = T("bars: asymptote window x ± σ", 16, MUTED).move_to([-3.55, 1.34, 0])
         rtitle = T("Same-sign steps relax", 21, INK, BOLD).move_to([3.55, 1.72, 0])
-        rsub = T("consistent progress", 16, MUTED).move_to([3.55, 1.34, 0])
+        rsub = T("bars: asymptote window x ± σ", 16, MUTED).move_to([3.55, 1.34, 0])
 
         def axes_for(origin):
             return make_plot_axes(
@@ -547,7 +548,7 @@ class TrustRegionSteps(Scene):
                 out.add(VGroup(*[Dot(P(q), radius=0.012, color=GRID) for q in pts[::2]]))
             out.add(Circle(radius=s * Delta, color=TEAL, stroke_width=3).move_to(P((0, 0))))
             out.add(T("‖d‖ = Δ", 13, TEAL).move_to(P((Delta * 0.85, -Delta * 0.85))))
-            out.add(Dot(P((0, 0)), color=INK, radius=0.06), T("x", 13, INK).next_to(P((0, 0)), DL, buff=0.05))
+            out.add(Dot(P((0, 0)), color=INK, radius=0.06), T("current x", 14, INK).next_to(P((0, 0)), DOWN, buff=0.08))
             # Newton point
             dN = -np.linalg.solve(B, g)
             if np.all(np.abs(dN) < 1.9):
@@ -572,9 +573,9 @@ class TrustRegionSteps(Scene):
             out.add(Square(side_length=0.16, color=PURPLE, stroke_width=3).move_to(P(de)))
             mc, ms, me = m(dc), m(path[-1]), m(de)
             info = VGroup(
-                T(f"Cauchy point: m = {mc:.2f}", 13, ORANGE, BOLD),
-                T(f"Steihaug–Toint CG ({why}): m = {ms:.2f}", 13, BLUE, BOLD),
-                T(f"exact solution: m = {me:.2f}", 13, PURPLE, BOLD),
+                T(f"● Cauchy point (along the dashed −g): m = {mc:.2f}", 14, ORANGE, BOLD),
+                T(f"● Steihaug–Toint CG ({why}): m = {ms:.2f}", 14, BLUE, BOLD),
+                T(f"□ exact solution: m = {me:.2f}", 14, PURPLE, BOLD),
             ).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to([cx, -2.7, 0])
             out.add(info)
         self.add(head, out)
