@@ -80,7 +80,7 @@ class GESOClasses(Scene):
         # Act 2: progress controls probabilities.
         act2 = VGroup()
         act2.add(T("2 · Progress sets update probabilities", 30, BLUE, BOLD).move_to([0, 2.05, 0]))
-        act2.add(M("P<sub>rg</sub>", 30, BLUE, BOLD).move_to([0, 0.95, 0]))
+        act2.add(M("progress P<sub>rg</sub> ∈ [0, 1]", 30, BLUE, BOLD).move_to([0, 0.95, 0]))
         track = RoundedRectangle(
             width=7.6,
             height=0.42,
@@ -100,7 +100,7 @@ class GESOClasses(Scene):
         ).move_to([-3.8 + 4.9 / 2, 0.20, 0])
         act2.add(track, fill_bar)
         act2.add(T("progress toward the volume target", 23, INK).move_to([0, -0.75, 0]))
-        act2.add(M("P<sub>c</sub> and P<sub>m</sub> vary between configured limits", 21, MUTED).move_to([0, -1.40, 0]))
+        act2.add(M("it sets the crossover probability P<sub>c</sub> and the mutation\nprobability P<sub>m</sub> between their configured limits", 21, MUTED).move_to([0, -1.40, 0]))
         self.play(FadeOut(act1), run_time=0.5)
         self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.6)
         self.wait(5.2)
