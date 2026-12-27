@@ -186,6 +186,10 @@ def main() -> None:
     (gh_pages / "robots.txt").write_text(robots_txt(), encoding="utf-8")
     (gh_pages / "sitemap.xml").write_text(sitemap_xml(urls), encoding="utf-8")
     shutil.copyfile(LANDING_PAGE, gh_pages / "index.html")
+    media = gh_pages / "media"
+    if media.exists():
+        shutil.rmtree(media)
+    shutil.copytree(LANDING_PAGE.parent / "media", media)
     (gh_pages / "versions.json").write_text(
         versions_json(stable, recent), encoding="utf-8"
     )

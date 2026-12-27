@@ -8,6 +8,7 @@
   <link rel="canonical" href="https://topopt.dev/">
   <link rel="icon" href="stable/assets/favicon.ico">
   <meta name="theme-color" content="#075e45">
+  <link rel="preload" href="media/simp_cantilever.webp" as="image" fetchpriority="high">
   <meta property="og:title" content="TopOpt.jl: topology optimization in Julia">
   <meta property="og:description" content="Documentation, tutorials and a theory book for TopOpt.jl.">
   <meta property="og:url" content="https://topopt.dev/">
@@ -68,7 +69,7 @@
     .btn.secondary:hover { border-color:var(--accent); }
 
     .showcase { margin:0; padding:.6rem; border:1px solid var(--line); border-radius:18px; background:var(--card); box-shadow:var(--shadow); }
-    .showcase img { display:block; width:100%; height:auto; border-radius:12px; background:#fff; }
+    .showcase video { display:block; width:100%; height:auto; border-radius:12px; background:#fff; }
     .showcase figcaption { padding:.55rem .35rem .1rem; font-size:.85rem; color:var(--muted); }
 
     /* Explore */
@@ -135,18 +136,11 @@
         <div>
           <h1>Topology optimization <span class="accent">in Julia</span></h1>
           <p class="lead">
-            TopOpt.jl is an open-source Julia package for topology optimization: finding the
-            best distribution of material inside a design domain for given loads, supports
-            and constraints. It covers continuum and truss structures in 2D and 3D, linear
-            and nonlinear mechanics, and heat conduction.
-          </p>
-          <p class="lead">
-            Designs can be described by element densities, level sets, B-splines or
-            geometric features, and optimized with gradient-based methods such as MMA,
-            Ipopt and augmented Lagrangian, or with TOBS, BESO and GESO. Objectives and
-            constraints, from compliance and volume to stress, buckling, compliant
-            mechanisms and load uncertainty, are composable and differentiable through
-            automatic differentiation.
+            TopOpt.jl is an open-source Julia package for topology optimization of continuum
+            and truss structures in 2D and 3D, with linear and nonlinear mechanics and heat
+            conduction. Describe designs by densities, level sets, B-splines or geometric
+            features, build differentiable objectives and constraints, and optimize with MMA,
+            Ipopt, TOBS, BESO, GESO and more.
           </p>
           <div class="actions">
             <a class="btn primary" id="cta-docs" href="stable/">Get started <span aria-hidden="true">→</span></a>
@@ -154,8 +148,12 @@
           </div>
         </div>
         <figure class="showcase">
-          <img src="stable/assets/gifs/simp_cantilever.gif" width="900" height="506"
-               alt="A SIMP run on a 90 by 30 cantilever: the gray initial design sharpens into a black-and-white structure as the compliance falls from 946 to 187 over 91 iterations.">
+          <video autoplay muted loop playsinline preload="auto" width="900" height="506"
+                 poster="media/simp_cantilever.webp"
+                 aria-label="A SIMP run on a 90 by 30 cantilever: the gray initial design sharpens into a black-and-white structure as the compliance falls from 946 to 187 over 91 iterations.">
+            <source src="media/simp_cantilever.webm" type="video/webm">
+            <source src="media/simp_cantilever.mp4" type="video/mp4">
+          </video>
           <figcaption>A cantilever beam optimized with SIMP and MMA in TopOpt.jl.</figcaption>
         </figure>
       </div>
