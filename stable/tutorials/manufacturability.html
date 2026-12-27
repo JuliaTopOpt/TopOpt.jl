@@ -223,6 +223,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && panel.classList.contains("open")) closeAndReturn();
     });
+    // A click (or tap) outside the dialog and its button closes it.
+    document.addEventListener("pointerdown", function (e) {
+      if (panel.classList.contains("open") && !panel.contains(e.target) && !fab.contains(e.target)) setOpen(false);
+    });
 
     document.body.appendChild(fab);
     document.body.appendChild(panel);
@@ -463,7 +467,7 @@ full checkerboard: perimeter 0.951 (normalized), 928.4 (length)</code></pre>
 <pre><code>γ = 0.0:
 iterations recorded: 79
 objective/gradient evaluations (fcalls): 78
-wall time: 15.6 s
+wall time: 15.7 s
 convergence state:
   Δx                    0.0007339166370579076
   Δf                    8.843372540923156e-7
@@ -482,7 +486,7 @@ convergence state:
 γ = 100.0:
 iterations recorded: 233
 objective/gradient evaluations (fcalls): 232
-wall time: 2.1 s
+wall time: 2.0 s
 convergence state:
   Δx                    0.0003508167979918708
   Δf                    7.685636660426098e-8
@@ -501,7 +505,7 @@ convergence state:
 γ = 1000.0:
 iterations recorded: 302
 objective/gradient evaluations (fcalls): 301
-wall time: 3.0 s
+wall time: 2.9 s
 convergence state:
   Δx                    0.04074923891989496
   Δf                    0.0024134915736624407
@@ -610,7 +614,7 @@ random orbit values give a mirror-symmetric field: true</code></pre>
 <div class="cell-output cell-output-stdout">
 <pre><code>iterations recorded: 81
 objective/gradient evaluations (fcalls): 80
-wall time: 6.5 s
+wall time: 6.3 s
 convergence state:
   Δx                    0.0003223550985440027
   Δf                    2.6084991588959383e-7

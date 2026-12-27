@@ -1323,8 +1323,8 @@ Wang, Shengyin, and Michael Yu Wang. 2006. <span>“Radial Basis Functions and L
   var BOOK = "Topology Optimization with TopOpt.jl";
   var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
   var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
-  var VERSION = "0.18.5";
-  var BOOK_ROOT = SITE + "/v0.18.5/book/";
+  var VERSION = "0.18.6";
+  var BOOK_ROOT = SITE + "/v0.18.6/book/";
 
   var fab = document.getElementById("cite-fab");
   var panel = document.getElementById("cite-panel");
@@ -1466,6 +1466,10 @@ Wang, Shengyin, and Michael Yu Wang. 2006. <span>“Radial Basis Functions and L
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && panel.classList.contains("open")) setOpen(false);
   });
+  // A click (or tap) outside the dialog and its button closes it.
+  document.addEventListener("pointerdown", function (e) {
+    if (panel.classList.contains("open") && !panel.contains(e.target) && !fab.contains(e.target)) setOpen(false);
+  });
 })();
 </script>
 <!-- Stable/released book and tutorials only: a "Feedback" button at the
@@ -1556,6 +1560,10 @@ Wang, Shengyin, and Michael Yu Wang. 2006. <span>“Radial Basis Functions and L
     panel.querySelector("#feedback-cancel").addEventListener("click", closeAndReturn);
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && panel.classList.contains("open")) closeAndReturn();
+    });
+    // A click (or tap) outside the dialog and its button closes it.
+    document.addEventListener("pointerdown", function (e) {
+      if (panel.classList.contains("open") && !panel.contains(e.target) && !fab.contains(e.target)) setOpen(false);
     });
 
     document.body.appendChild(fab);

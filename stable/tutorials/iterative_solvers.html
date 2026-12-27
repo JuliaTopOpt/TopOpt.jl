@@ -223,6 +223,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && panel.classList.contains("open")) closeAndReturn();
     });
+    // A click (or tap) outside the dialog and its button closes it.
+    document.addEventListener("pointerdown", function (e) {
+      if (panel.classList.contains("open") && !panel.contains(e.target) && !fab.contains(e.target)) setOpen(false);
+    });
 
     document.body.appendChild(fab);
     document.body.appendChild(panel);
@@ -442,9 +446,9 @@ CGMatrixFree vs Direct, rel. error: 7.305466958358016e-10</code></pre>
 <span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>residual of the direct solution: 3.851308859665747e-14
-none                          153 iterations, 27.6 ms
-Jacobi (diagonal)             129 iterations, 21.1 ms
-AMG (smoothed aggregation)     48 iterations, 76.3 ms</code></pre>
+none                          153 iterations, 58.1 ms
+Jacobi (diagonal)             129 iterations, 46.6 ms
+AMG (smoothed aggregation)     48 iterations, 120.5 ms</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
 <div>
@@ -547,10 +551,10 @@ xmin    none    Jacobi  AMG
 <span id="cb12-41"><a href="#cb12-41" aria-hidden="true" tabindex="-1"></a><span class="fu">axislegend</span>(ax1; position<span class="op">=:</span>lt, framevisible<span class="op">=</span><span class="cn">false</span>)</span>
 <span id="cb12-42"><a href="#cb12-42" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Direct          1029 DOFs: 0.0023 s, 0.193M entries; 3993 DOFs: 0.043 s, 1.42M entries; 10125 DOFs: 0.11 s, 5.82M entries; 20577 DOFs: 0.77 s, 17.5M entries
-CG + Jacobi     1029 DOFs: 0.0029 s, 0.0617M entries; 3993 DOFs: 0.014 s, 0.268M entries; 10125 DOFs: 0.03 s, 0.716M entries; 20577 DOFs: 0.084 s, 1.5M entries
-CG + AMG        1029 DOFs: 0.0051 s, 0.13M entries; 3993 DOFs: 0.045 s, 0.566M entries; 10125 DOFs: 0.11 s, 1.51M entries; 20577 DOFs: 0.31 s, 3.17M entries
-CG matrix-free  1029 DOFs: 0.003 s; 3993 DOFs: 0.023 s; 10125 DOFs: 0.082 s; 20577 DOFs: 0.28 s</code></pre>
+<pre><code>Direct          1029 DOFs: 0.0046 s, 0.193M entries; 3993 DOFs: 0.033 s, 1.42M entries; 10125 DOFs: 0.6 s, 5.82M entries; 20577 DOFs: 0.73 s, 17.5M entries
+CG + Jacobi     1029 DOFs: 0.0024 s, 0.0617M entries; 3993 DOFs: 0.017 s, 0.268M entries; 10125 DOFs: 0.061 s, 0.716M entries; 20577 DOFs: 0.16 s, 1.5M entries
+CG + AMG        1029 DOFs: 0.0087 s, 0.13M entries; 3993 DOFs: 0.052 s, 0.566M entries; 10125 DOFs: 0.17 s, 1.51M entries; 20577 DOFs: 0.44 s, 3.17M entries
+CG matrix-free  1029 DOFs: 0.005 s; 3993 DOFs: 0.043 s; 10125 DOFs: 0.16 s; 20577 DOFs: 0.42 s</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
 <div id="fig-solver-scaling" class="quarto-float quarto-figure quarto-figure-center anchored">
