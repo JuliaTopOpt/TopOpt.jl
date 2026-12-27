@@ -50,6 +50,11 @@ function make_problem(bc, nelx, nely)
         )
     elseif bc == "halfmbb"
         return HalfMBB((nelx, nely), (1.0, 1.0), 1.0, 0.3, 1.0; planestress=true)
+    elseif bc == "halfmbb_q9"
+        # same half-MBB on 9-node (biquadratic Lagrange) elements
+        return HalfMBB(
+            (nelx, nely), (1.0, 1.0), 1.0, 0.3, 1.0; planestress=true, celltype=:Quadratic
+        )
     elseif bc == "cantilever_grid"
         # left edge clamped, unit downward load at the right-edge node nely ÷ 2
         # below the top (the middle for even nely); any nely, unlike

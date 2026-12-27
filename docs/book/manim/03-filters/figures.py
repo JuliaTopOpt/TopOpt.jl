@@ -88,6 +88,53 @@ class Checkerboard(Scene):
         self.add(head, out, g, txt)
 
 
+class ElementOrder(Scene):
+    """Computed half-MBB designs without a filter: bilinear Q4 versus biquadratic Q9 elements."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        import sys as _sys
+        from pathlib import Path as _P
+        _sys.path.insert(0, str(_P(__file__).resolve().parents[1]))
+        from topopt_simp import simp
+
+        def checker(x):   # share of 2x2 blocks with a diagonal solid/void pattern
+            b = x > 0.5
+            a, bb, c, d = b[:-1, :-1], b[:-1, 1:], b[1:, :-1], b[1:, 1:]
+            return float(np.mean((a == d) & (bb == c) & (a != bb)))
+
+        runs = [
+            ("Q4 (4-node bilinear), p = 3", "halfmbb", 3.0, ROSE),
+            ("Q9 (9-node biquadratic), p = 2", "halfmbb_q9", 2.0, ORANGE),
+            ("Q9, p = 3", "halfmbb_q9", 3.0, GREEN),
+            ("Q9, p = 4", "halfmbb_q9", 4.0, GREEN),
+        ]
+        head = header(
+            "Element order and checkerboards (no filter)",
+            "Half MBB beam, 60 × 20 elements, volume fraction 0.5, 88-line OC update, computed with TopOpt.jl",
+        )
+        out = Group()
+        pos = [(-3.45, 1.0), (3.45, 1.0), (-3.45, -2.05), (3.45, -2.05)]
+        lo = np.array([0xF8, 0xFA, 0xFC], dtype=float)
+        hi = np.array([0x1E, 0x29, 0x3B], dtype=float)
+        for (cx, cy), (title, bc, p, col) in zip(pos, runs):
+            snaps, comps = simp(60, 20, volfrac=0.5, penal=p, rmin=1.0, filt="none", bc=bc, maxit=200,
+                                record_every=1000, tol=0.01)
+            x = snaps[-1][1]
+            gray = float(np.mean((x > 0.1) & (x < 0.9)))
+            out.add(rounded_panel([cx, cy, 0], 6.6, 2.9))
+            out.add(T(title, 17, col, BOLD).move_to([cx, cy + 1.15, 0]))
+            sc = max(1, 480 // x.shape[1])
+            rgb = lo[None, None, :] + np.clip(x, 0, 1)[:, :, None] * (hi - lo)[None, None, :]
+            im = ImageMobject(np.kron(rgb, np.ones((sc, sc, 1))).astype(np.uint8))
+            im.set_resampling_algorithm(RESAMPLING_ALGORITHMS["nearest"])
+            im.set_height(1.75).move_to([cx, cy - 0.05, 0])
+            out.add(im, Rectangle(width=im.width, height=im.height, stroke_color=AXIS, stroke_width=1.2).move_to(im))
+            out.add(T(f"checkerboard blocks {100 * checker(x):.1f}%   ·   gray {100 * gray:.0f}%   ·   c = {comps[-1]:.0f}",
+                      14, MUTED).move_to([cx, cy - 1.2, 0]))
+        self.add(head, out)
+
+
 # ---------------------------------------------------------------------------
 # 2. Density filter kernel
 # ---------------------------------------------------------------------------

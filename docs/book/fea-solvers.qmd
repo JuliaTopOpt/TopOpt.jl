@@ -552,7 +552,7 @@ the matrix alone [@Saad2003].
 ::: {#fig-v-cycle}
 ![](figures/fea-solvers/v_cycle.png){fig-alt="Six panels of the error on a 1D grid: the initial error, three pre-smoothing sweeps, restriction and the coarse solve, prolongation and correction, three post-smoothing sweeps, and a summary of the error reduction."}
 
-**A two-grid V-cycle, every step computed** (1D Laplacian, 63 fine and 31 coarse points, full-weighting restriction, linear interpolation, 3 + 3 weighted-Jacobi sweeps). One cycle reduces the energy-norm error to 0.008 of its initial value. With similar work, 26 Jacobi sweeps alone reach only 0.088.
+**A two-grid V-cycle, every step computed** (1D Laplacian, 63 fine and 31 coarse points, full-weighting restriction, linear interpolation, 3 + 3 weighted-Jacobi sweeps). Each panel plots the error $e$ at the grid points (vertical) against position $x\in[0,1]$ along the bar (horizontal); the subtitle gives its energy norm relative to the start. One cycle reduces the energy-norm error to 0.008 of its initial value. With similar work, 26 Jacobi sweeps alone reach only 0.088.
 :::
 
 In topology optimization there are two additional sources of ill-conditioning.

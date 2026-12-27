@@ -48,7 +48,8 @@ There are three common remedies:
 1. **Use higher-order elements.** Quadratic or higher-order displacement
    fields reduce the artificial stiffness of checkerboards, but increase the
    number of degrees of freedom and the cost of every finite-element analysis
-   (FEA) solve.
+   (FEA) solve, and they help only for moderate penalization
+   (@sec-element-order).
 2. **Filter the density field.** Replace the raw design by a weighted
    neighborhood average before the physics. This removes the independent
    degree of freedom at each element and imposes a length scale.
@@ -89,6 +90,51 @@ otherwise silently leave the design unchanged and impose no length scale.
 ![Mesh dependence, computed with TopOpt.jl and the 88-line OC update (half-MBB, volume fraction 0.5, $p=3$). Each column uses the same domain on a finer mesh: $60\times20$, $120\times40$, $240\times80$. Top row, no filter: every refinement adds finer members and new checkerboard patches ($c=203.1$, $202.0$, $204.1$). Bottom row, density filter with the radius fixed in physical units ($r_{\min}=1.5$, 3 and 6 elements, always 1/40 of the beam length): the main members are the same on all three meshes, with $c=219.1$, $223.7$, $223.7$; the two finer meshes also resolve the same thin inner members, which the $60\times20$ mesh is too coarse to carry. The $240\times80$ filtered run stopped at the 300-iteration limit. The takeaway: a filter radius given as a physical length makes the result converge under mesh refinement; a radius given in elements does not.](figures/03-filters/mesh_dependence.png){#fig-mesh-dependence}
 
 ![The filter as a low-pass operator (computed from the actual operators). Left: the fraction of a wave's amplitude that survives one filtering, against its wavenumber times the element size, for the TopOpt.jl two-stage filter with $r_{\min}=1.5$ and 3 and the classic filter with $r_{\min}=1.5$. The curves are for waves along one axis. Smooth waves (left end) pass; the highest frequency (right end, $kh=\pi$, one period every two elements, as in a checkerboard) is removed completely by the two-stage filter, while the classic filter with the same radius still keeps 30% of it. Right: a smooth field plus a checkerboard of amplitude 0.2, before and after $P$ with $r_{\min}=1.5$; away from the edges the output equals the filtered smooth part to rounding error. The takeaway: a density filter cannot represent a checkerboard, so the optimizer cannot exploit one.](figures/03-filters/filter_frequency.png){#fig-filter-frequency}
+
+### Element order and checkerboards {#sec-element-order}
+
+Whether a checkerboard is artificially stiff depends on the displacement
+interpolation, and @DiazSigmund1995 computed this exactly. They homogenized
+an infinite checkerboard of solid and void (or of two densities) discretized
+with one element per square and compared its stiffness with that of a uniform
+gray material of the same volume, under SIMP ($E=\rho^pE_0$):
+
+- **Bilinear elements (Q4).** The Q4 checkerboard is as stiff as uniform gray
+  at $p=1$ and *stiffer* for every $p>1$. Any penalized SIMP run on Q4
+  elements therefore has an incentive to form checkerboards, which is why the
+  pattern appears so readily in @fig-checkerboard.
+- **Biquadratic elements (Q9).** The Q9 checkerboard is much more flexible,
+  closer to the physical one, which is held together only at points. It is
+  *less* stiff than gray for $p<p_1^*=\log_2\!\bigl[22/(6-5\nu)\bigr]$ and
+  stiffer than gray for $p>p_2^*=\log_2\!\bigl[2(6-5\nu)\bigr]$. For
+  $\nu=0.3$ these thresholds are $p_1^*\approx2.29$ and $p_2^*\approx3.17$.
+  Between them, neither pattern dominates for every density.
+
+So higher-order elements remove the incentive only for moderate penalization;
+at $p=3$ Q9 is close to the edge of the safe range, and above $p_2^*$ it is
+not safe at all. They do not remove *gray* checkerboards (alternating
+densities below 1/2), which can be favoured for any $p>1$, and they cost much
+more: a Q9 mesh has about four times as many displacement unknowns as a Q4
+mesh with the same number of design elements, and the element matrices are
+$18\times18$ instead of $8\times8$.
+
+@fig-element-order runs the comparison with TopOpt.jl, which supports
+9-node elements in 2D through `celltype=:Quadratic` (for example
+`HalfMBB(nels, sizes, E, ν, f; celltype=:Quadratic)`). With Q4 elements,
+12% of the $2\times2$ blocks are checkerboards. With Q9 elements there are
+practically none at $p=2$, 3 and 4, but the $p=2$ design keeps gray regions
+because the penalty is too weak to force 0/1. At $p=4$, above $p_2^*$, this
+run from a uniform start did not find a checkerboard, but the analysis says it
+would be rewarded if the optimizer reached one: the element order alone gives
+no guarantee. Nor does it impose a length scale: the Q9 designs still have
+one-element-wide members and would still change with mesh refinement. The
+compliances are not comparable across element types: Q4 overestimates the
+stiffness of the same geometry, so its lower $c$ partly measures that error.
+This is why filtering (or projection with a length scale) is the standard
+remedy, and higher-order elements are used for accuracy rather than as a
+checkerboard cure.
+
+![Element order and checkerboards, computed with TopOpt.jl (half-MBB, $60\times20$ elements, volume fraction 0.5, no filter, 88-line OC update). Top left: bilinear Q4 elements at $p=3$, with 12.4% of the $2\times2$ blocks forming checkerboards. The other panels use 9-node biquadratic Q9 elements (`celltype=:Quadratic`). At $p=2$, below the threshold $p_1^*\approx2.29$ of @DiazSigmund1995, checkerboards are absent but 13% of the elements stay gray. At $p=3$ and $p=4$ the designs are nearly 0/1 and free of checkerboards, but they still contain one-element-wide members, so the element order does not provide a length scale. The compliances differ partly because Q4 overestimates the stiffness of a given layout.](figures/03-filters/element_order.png){#fig-element-order}
 
 ## The density filter
 

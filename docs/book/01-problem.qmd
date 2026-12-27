@@ -848,15 +848,53 @@ shows masks with both density and level-set representations for the L-shaped
 beam stress example (introduced below), and separately runs BESO/GESO on a
 masked density problem.
 
-The distinction between a mask and a fixed-element projector matters. A mask
-excludes cells from the design domain entirely and normalizes the volume over
-the active domain; a fixed white element is still part of the analysis mesh
-and carries the floor stiffness set by $x_{\min}$, while a fixed black element
-contributes stiffness and volume. A load or support that falls on a masked-out
-or void region is a modeling error, not a valid design; the tutorials include
-custom checks that the mesh is connected and that loaded nodes are supported
-(these are tutorial checks, not package-level validation that raises an
-immediate error).
+The three kinds of non-free cells look alike in a picture but are treated
+differently at every stage of the computation. @tbl-fixed-masked compares them
+with free cells and with cells that are absent from the mesh altogether (the
+L-shaped beam built with `mesh = :lshape`, whose missing corner has no
+elements).
+
+| | Free | Fixed solid (black) | Fixed void (white) | Masked out | Not in the mesh |
+|---|---|---|---|---|---|
+| Optimizer variable | yes | no: removed by `FixedElementProjectorFun` | no: removed by `FixedElementProjectorFun` | the entry stays in the design vector, but it is multiplied by 0 and its gradient is zeroed (BESO/GESO treat it as fixed white) | no cell |
+| Density before any filter | $x_e$ | 1 | 0 | 0 | — |
+| Stiffness in $K$ | penalized, $g(x_e)$ | full | floor stiffness from $x_{\min}$ | floor stiffness from $x_{\min}$ | none |
+| Volume counted (numerator) | $x_e v_e$ | $v_e$ | 0 | 0 | — |
+| Part of the reference volume (denominator) | yes | yes | yes | **no** | no |
+| Filters | averaged with neighbours | its 1 is averaged into neighbours, unless re-pinned after filtering | its 0 is averaged into neighbours, unless re-pinned | its 0 is averaged into neighbours (filters are not mask-aware) | no neighbour |
+| Loads and supports | allowed, but the cell may turn void | the intended place for them | modeling error | modeling error | impossible |
+
+: How each kind of cell is treated. $v_e$ is the element volume. {#tbl-fixed-masked}
+
+Three consequences follow from the table.
+
+**The volume target means something different.** A volume fraction is
+measured against the reference volume, and only a mask changes it. On the
+$20\times20$ L-beam grid of @fig-fixed-regions-masks the masked corner holds
+100 of the 400 cells. With the mask, $V=0.5$ allows 150 solid cells, half of
+the 300 usable ones. If the same corner were marked *white* instead, it would
+stay in the reference volume and $V=0.5$ would allow 200 solid cells, two
+thirds of the usable region. Black cells work the other way: they count as
+material, so a solid pad uses up part of the budget before the optimizer
+starts.
+
+**In the analysis, white and masked cells are the same.** Both stay in the
+mesh at density 0 and carry only the floor stiffness of $x_{\min}$, so both
+add a weak, nearly void region to $K$. Only removing the cells from the mesh
+(as `LBeam(...; mesh = :lshape)` does) removes them from the analysis, which
+also makes the system smaller and better conditioned.
+
+**Fixed values are exact only if nothing changes them afterwards.** The
+projector and the mask set the densities before the filter. A density filter
+then averages a black cell's 1 and a white or masked cell's 0 into the
+neighbouring cells, and the neighbours' values into the fixed cells. Reapply
+the projector (or the mask) after filtering if the fixed regions must stay
+exactly 1 or 0 (see [Filters and Projections](03-filters.qmd)).
+
+A load or support that falls on a masked-out or void region is a modeling
+error, not a valid design; the tutorials include custom checks that the mesh
+is connected and that loaded nodes are supported (these are tutorial checks,
+not package-level validation that raises an immediate error).
 
 ![The three kinds of non-free cells on the L-shaped beam, built on a rectangular $20\times20$ grid (schematic). The upper-right quarter is masked out, as `LBeam(...; mesh = :rectangle)` does through its domain mask: those cells are excluded from the design domain and from the volume normalization. The clamp sits on the top edge of the remaining arm and the load at the midpoint of the right edge of the lower arm. A fixed solid pad under the load is pinned to 1 so that the load always acts on material. A fixed void keep-out hole is pinned to 0 but stays in the analysis mesh at the void floor. Only the free cells are design variables.](figures/01-problem/fixed_regions_lbeam.png){#fig-fixed-regions-masks fig-alt="A 20 by 20 grid. The upper-right quarter is crossed out as masked. A round group of cells marked 0 sits in the upper-left arm, and a two-by-four block of cells marked 1 sits at the right edge of the lower arm where a downward load arrow acts. The top edge of the upper-left arm is clamped. A legend explains free, fixed solid, fixed void and masked cells."}
 
