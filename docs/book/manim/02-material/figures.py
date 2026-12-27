@@ -807,5 +807,6 @@ class ProjectedPenaltyTrap(Scene):
             self.add(M(title, 18, INK, BOLD).move_to([cx, 1.25, 0]), T(sub, 16, MUTED).move_to([cx, -0.85, 0]))
         self.add(M(f"compliance {t['c']:.1f} (plain ρ̃<sup>3</sup> with the same filter and volume: {tr['plain']['c']:.1f})",
                    18, INK).move_to([2.3, -1.7, 0]))
+        self.add(TL(r"$\Pi_{\beta}(\tilde\rho)=1-e^{-\beta\tilde\rho}+\tilde\rho\,e^{-\beta}$ (Heaviside projection), here $\beta=10$", 17, MUTED).move_to([2.3, -2.25, 0]))
         self.add(M("gray at ρ̃ = 0.25 costs 0.25 of volume but delivers Π<sub>10</sub>(0.25)<sup>3</sup> = 0.77 of the stiffness",
                    17, ROSE).move_to([0.3, -3.2, 0]))

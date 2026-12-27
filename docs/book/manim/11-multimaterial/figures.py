@@ -129,7 +129,9 @@ class StickBreaking(Scene):
             dash_length=0.08,
             dashed_ratio=0.55,
         )
-        sum_note = M("m<sub>1</sub> + m<sub>2</sub> + m<sub>3</sub> = 1 automatically", 21, INK, BOLD).move_to([0, -1.62, 0])
+        sum_note = VGroup(M("m<sub>1</sub> + m<sub>2</sub> + m<sub>3</sub> = 1 automatically", 21, INK, BOLD),
+                          M("z<sub>j</sub> ∈ (0, 1): fraction of the remaining stick cut off at stage j,", 17, MUTED),
+                          M("the logistic function of an unconstrained variable y<sub>j</sub>", 17, MUTED)).arrange(DOWN, buff=0.12).move_to([0, -1.9, 0])
 
         content = VGroup(row1, cut_line, row2, sum_note).shift(DOWN * 0.55)
         self.add(head, content)
@@ -181,6 +183,7 @@ class MaterialInterpolation(Scene):
             [
                 legend_row(M("penalized p = 3", 16, INK), BLUE, sample_width=0.36),
                 legend_row(M("linear p = 1", 16, INK), ORANGE, dashed=True, sample_width=0.36),
+                legend_row(M("E<sub>soft</sub> = 1", 16, INK), ROSE, dashed=True, sample_width=0.36),
             ],
             center=c2p(0.28, 3.25),
             buff=0.08,
@@ -440,7 +443,8 @@ class SimplexStiffness(Scene):
         bar.set_fill(color=["#1E40AF", "#FFF7ED"], opacity=1).set_stroke(AXIS, 1.2)
         b1 = T("0", 13, MUTED).next_to(bar, UP, buff=0.06)
         b0 = T("1", 13, MUTED).next_to(bar, DOWN, buff=0.06)
-        self.add(head, g, bar, b1, b0)
+        bt = VGroup(T("penalized /", 16, MUTED), T("linear", 16, MUTED)).arrange(DOWN, buff=0.04).next_to(b1, UP, buff=0.1)
+        self.add(head, g, bar, b1, b0, bt)
 
 
 class SimplexFilterProjection(Scene):
@@ -457,35 +461,38 @@ class SimplexFilterProjection(Scene):
         beta, eta = 8.0, 0.5
         proj = lambda x: (np.tanh(beta * eta) + np.tanh(beta * (x - eta))) / (np.tanh(beta * eta) + np.tanh(beta * (1 - eta)))
         mp = proj(m)
-        self.add(rounded_panel([-3.3, -0.45, 0], 6.4, 5.7), rounded_panel([3.3, -0.45, 0], 6.4, 5.7))
-        self.add(T("the simplex m₁ + m₂ + m₃ = 1", 16, INK, BOLD).move_to([-3.3, 1.95, 0]))
-        V = [np.array([-5.6, -2.6, 0]), np.array([-1.0, -2.6, 0]), np.array([-3.3, 1.4, 0])]
+        self.add(rounded_panel([-4.0, -0.45, 0], 5.4, 5.7), rounded_panel([2.85, -0.45, 0], 7.6, 5.7))
+        self.add(TL(r"the simplex $m_1+m_2+m_3=1$", 16, INK, BOLD).move_to([-4.0, 1.95, 0]))
+        V = [np.array([-6.0, -1.75, 0]), np.array([-2.0, -1.75, 0]), np.array([-4.0, 1.3, 0])]
         P = lambda q: q[0] * V[0] + q[1] * V[1] + q[2] * V[2]
         self.add(Polygon(*V, color=INK, stroke_width=2.5, fill_color="#EFF6FF", fill_opacity=1))
         for k, lab in enumerate(["phase 1", "phase 2", "phase 3"]):
-            self.add(M(lab, 13, MUTED).next_to(V[k], [DOWN, DOWN, UP][k], buff=0.1))
+            self.add(M(lab, 16, MUTED).next_to(V[k], [DOWN, DOWN, UP][k], buff=0.1))
         cols = [BLUE, ORANGE, PURPLE]
         for i in range(3):
             self.add(Dot(P(m[i]), radius=0.08, color=cols[i]))
             self.add(Dot(P(mf[i]), radius=0.08, color=cols[i]).set_fill(opacity=0).set_stroke(cols[i], 3))
             self.add(Arrow(P(m[i]), P(mf[i]), buff=0.1, color=cols[i], stroke_width=2.5, tip_length=0.12))
-        self.add(M("filled: original, open: filtered. Filtering takes convex\ncombinations, so the points stay in the triangle.", 11, MUTED).move_to([-3.3, -3.0, 0]))
+        self.add(VGroup(M("colour: element; filled: original, open: filtered", 16, MUTED),
+                        M("filtering averages neighbours, so the", 16, MUTED),
+                        M("points stay inside the triangle", 16, MUTED)).arrange(DOWN, buff=0.05).move_to([-4.0, -2.8, 0]))
         # right: table of sums
-        self.add(T("fraction vectors and their sums", 16, INK, BOLD).move_to([3.3, 1.95, 0]))
-        rows = [M("element", 13, INK, BOLD), M("original", 13, INK, BOLD), M("filtered", 13, INK, BOLD), M("projected", 13, INK, BOLD)]
+        self.add(T("fraction vectors (m₁, m₂, m₃) and their sums", 16, INK, BOLD).move_to([2.85, 1.95, 0]))
+        rows = [M("element", 16, INK, BOLD), M("original", 16, INK, BOLD), M("filtered", 16, INK, BOLD), M("projected", 16, INK, BOLD)]
         fmt = lambda v: "(" + ", ".join(f"{x:.2f}" for x in v) + ")"
         grid = [rows]
         for i in range(3):
-            grid.append([M(str(i + 1), 13, cols[i], BOLD), M(fmt(m[i]), 12, INK), M(fmt(mf[i]), 12, INK), M(fmt(mp[i]), 12, ROSE)])
-            grid.append([M("sum", 11, MUTED), M(f"{m[i].sum():.2f}", 12, INK), M(f"{mf[i].sum():.2f}", 12, GREEN, BOLD),
-                         M(f"{mp[i].sum():.2f}", 12, ROSE, BOLD)])
+            grid.append([M(str(i + 1), 16, cols[i], BOLD), M(fmt(m[i]), 16, INK), M(fmt(mf[i]), 16, INK), M(fmt(mp[i]), 16, ROSE)])
+            grid.append([M("sum", 16, MUTED), M(f"{m[i].sum():.2f}", 16, INK), M(f"{mf[i].sum():.2f}", 16, GREEN, BOLD),
+                         M(f"{mp[i].sum():.2f}", 16, ROSE, BOLD)])
         tbl = VGroup(*[VGroup(*r) for r in grid])
-        xs = [0.75, 2.0, 3.55, 5.15]
+        xs = [-0.3, 1.45, 3.4, 5.35]
         for r, row in enumerate(tbl):
             for c, cell in enumerate(row):
-                cell.move_to([xs[c], 1.25 - 0.5 * r, 0])
+                cell.move_to([xs[c], 1.35 - 0.47 * r + (-0.12 if r else 0), 0])
         self.add(tbl)
-        self.add(M("No projected vector sums to one: the sums are 0.87, 0.27\nand 0.97, so element 2 loses three quarters of its material.", 12, MUTED).move_to([3.3, -2.75, 0]))
+        self.add(VGroup(M("No projected vector sums to one (0.87, 0.27, 0.97):", 16, MUTED),
+                        M("element 2 loses three quarters of its material.", 16, MUTED)).arrange(DOWN, buff=0.05).move_to([2.85, -2.75, 0]))
 
 
 # ---------------------------------------------------------------------------
@@ -516,6 +523,7 @@ class MultiMaterialRun(Scene):
         cases = [("tutorial", "soft density 0.5 (tutorial): soft E/ϱ = 2 &lt; stiff 4", 117),
                  ("lightsoft", "soft density 0.2: soft E/ϱ = 5 &gt; stiff 4", 39)]
         cols = [GRID, ORANGE, INK]
+        self.add(M(f'design colours: white = void, <span foreground="{ORANGE}">orange = soft</span>, dark = stiff', 16, MUTED).move_to([0, 2.45, 0]))
         for r, (name, lab, its) in enumerate(cases):
             cy = 0.85 - 2.95 * r
             m, img, comp = _mm_load(name)

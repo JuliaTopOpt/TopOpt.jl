@@ -169,7 +169,7 @@ class TOBSMoveCaps(Scene):
         add_txt = T("≤ 10 of 100 cells", 21, INK).move_to([xcol, 0.25, 0])
         rem_head = VGroup(minus_icon(), T("Removal cap", 22, ROSE, BOLD)).arrange(RIGHT, buff=0.22).move_to([xcol, -0.65, 0])
         rem_txt = T("≤ 10 of 100 cells", 21, INK).move_to([xcol, -1.25, 0])
-        note = M("β<sub>a</sub> = β<sub>r</sub> = 0.1", 20, MUTED).move_to([xcol, -2.05, 0])
+        note = VGroup(M("β<sub>a</sub> = β<sub>r</sub> = 0.1:", 20, MUTED), M("at most 10% added, 10% removed", 17, MUTED)).arrange(DOWN, buff=0.1).move_to([xcol, -2.15, 0])
 
         self.add(head, panel, grid, markers, gnote, add_head, add_txt, rem_head, rem_txt, note)
 

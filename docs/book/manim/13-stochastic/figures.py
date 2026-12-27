@@ -357,7 +357,7 @@ class ExactSvdCompliance(Scene):
         act5.add(M("X = V<sup>T</sup> diag(w) V", 28, INK, BOLD).move_to([-2.6, 0.85, 0]))
         act5.add(M("Y<sub>e</sub> = Q<sup>T</sup> K<sub>e</sub><sup>0</sup> Q", 28, INK, BOLD).move_to([2.6, 0.85, 0]))
         act5.add(M("d(c<sup>T</sup> w) / dρ<sub>e</sub> = −g′(ρ<sub>e</sub>) tr(X Y<sub>e</sub>)", 36, ORANGE, BOLD).move_to([0, -0.25, 0]))
-        act5.add(M("r solves + O(L r²) recovery; Q, X, and Y<sub>e</sub> are reused.", 20, MUTED).move_to([0, -1.30, 0]))
+        act5.add(M("w: scenario weights. r solves + O(L r²) recovery; Q, X, Y<sub>e</sub> reused.", 20, MUTED).move_to([0, -1.30, 0]))
         self.play(FadeOut(act4), run_time=0.5)
         self.play(FadeIn(act5, shift=UP * 0.05), run_time=0.8)
         # Hold the final frame before the looping video restarts.
@@ -841,6 +841,8 @@ class HLRFSearch(Scene):
         self.add(VMobject(color=INK, stroke_width=3.5).set_points_smoothly([c2p(a, b) for a, b in zip(u1[ok], u2[ok])]))
         self.add(M("G(u) = 0", 13, INK).move_to(c2p(3.55, 0.75)))
         self.add(M("failure: G &lt; 0", 13, ROSE).move_to(c2p(3.3, -2.6)))
+        self.add(VGroup(M(f'circles: <span foreground="{ROSE}">red: radius β of the MPP</span>, <span foreground="{PURPLE}">purple: target β<sub>t</sub> = 3</span>', 16, INK),
+                        M("grey: contours of equal probability density", 16, MUTED)).arrange(DOWN, buff=0.06).move_to([-2.3, 1.95, 0]))
         sx = c2p(1, 0)[0] - c2p(0, 0)[0]
         def in_box(p):
             return -1 <= p[0] <= 4 and -3.2 <= p[1] <= 1.0

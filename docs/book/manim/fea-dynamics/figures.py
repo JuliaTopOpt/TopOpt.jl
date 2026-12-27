@@ -91,8 +91,8 @@ class NewmarkSchemes(Scene):
         head = header("The Newmark family on one mode, ü + ω²u = 0",
                       TL(r"Spectral radius and period error of one step against $\Omega=\omega\,\Delta t$", 20, MUTED))
         cols = {"central": ROSE, "linear": AMBER, "average": BLUE, "damped": TEAL}
-        names = {"central": r"central difference $(0,\tfrac12)$", "linear": r"linear acceleration $(\tfrac16,\tfrac12)$",
-                 "average": r"average acceleration $(\tfrac14,\tfrac12)$", "damped": r"damped $(0.3025,\,0.6)$"}
+        names = {"central": r"central difference, $(\beta,\gamma)=(0,\tfrac12)$", "linear": r"linear acceleration, $(\beta,\gamma)=(\tfrac16,\tfrac12)$",
+                 "average": r"average acceleration, $(\beta,\gamma)=(\tfrac14,\tfrac12)$", "damped": r"damped, $(\beta,\gamma)=(0.3025,\,0.6)$"}
         left = rounded_panel([-3.55, -0.45], 6.8, 5.0)
         c2p, ax = make_plot_axes((-5.75, -2.2), 5.2, 3.55, (-1, 2), (0, 2.0), [-1, 0, 1, 2], [0, 0.5, 1, 1.5, 2],
                                  xtick_labels=["0.1", "1", "10", "100"], x_label=r"$\Omega=\omega\Delta t$",
@@ -193,7 +193,7 @@ class ExplicitImplicit(Scene):
         for t, y in zip(ca["t"], ca["y"]):
             pts.append(c1(t, np.clip(y / s, -2.4, 0.4)))
         g1.add(poly(pts, ROSE, 2.4))
-        t1 = tl_lines([r"central difference", rf"$0.98\,\Delta t_{{\mathrm{{cr}}}}$: on the reference",
+        t1 = tl_lines([r"central difference (black: modal solution)", rf"$0.98\,\Delta t_{{\mathrm{{cr}}}}$: on the black curve",
                        rf"$1.02\,\Delta t_{{\mathrm{{cr}}}}$: $\times1.5$ per step, 700 after 50 steps"], 14).move_to([-4.6, 1.6, 0])
         t1[2].set_color(ROSE)
         t1[1].set_color(GREEN)
@@ -203,7 +203,7 @@ class ExplicitImplicit(Scene):
             r = b[key]
             g2.add(poly([c2(t, y / s) for t, y in zip(r["t"], r["y"])], col, 2.6))
             g2.add(*[Dot(c2(t, y / s), radius=0.035, color=col) for t, y in zip(r["t"], r["y"])][:: 1 if key == "nm_coarse" else 3])
-        t2 = tl_lines([r"average acceleration",
+        t2 = tl_lines([r"average acceleration (black: modal solution)",
                        rf"20 steps per period: $\Delta t={b['nm_coarse']['dt_over_cr']:.0f}\,\Delta t_{{\mathrm{{cr}}}}$",
                        rf"80 steps per period: $\Delta t={b['nm_fine']['dt_over_cr']:.0f}\,\Delta t_{{\mathrm{{cr}}}}$"], 14).move_to([0.0, 1.6, 0])
         t2[1].set_color(ORANGE)

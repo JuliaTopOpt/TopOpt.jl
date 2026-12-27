@@ -636,6 +636,7 @@ class StressCornerConvergence(Scene):
         self.add(Line(c2(0, 1), c2(0.5, 1), color=INK, stroke_width=5))
         self.add(T("clamped", 14, MUTED).next_to(c2(0.5, 1), RIGHT, buff=0.12))
         self.add(arrow(c2(1.08, 0.33), c2(1.08, 0.17), color=ROSE, stroke_width=3.5, tip_length=0.12))
+        self.add(T("load", 14, ROSE).next_to(c2(1.08, 0.17), DOWN, buff=0.08))
         self.add(Circle(radius=0.16, color=INK, stroke_width=2).move_to(c2(0.5, 0.5)))
         self.add(M("re-entrant\ncorner", 14, INK).move_to(c2(0.78, 0.72)))
         self.add(colorbar(HEAT, [-3.55, -2.75, 0], 3.2, 0.16,
@@ -794,7 +795,7 @@ class StressLBracketJulia(Scene):
         self.add(VMobject(color=BLUE, stroke_width=2.5).set_points_as_corners([c2p(i, min(v, 2)) for i, v in enumerate(h[:, 3])]))
         self.add(legend_block([legend_row(M("true peak relaxed stress / σ<sub>lim</sub>", 11, INK), ROSE),
                                legend_row(M("constraint c·Ψ / σ<sub>lim</sub>", 11, INK), BLUE)], [4.15, 1.47, 0]))
-        self.add(M("grey lines: c is updated between chunks\nand the constraint changes; values\nabove 2 are drawn at 2", 11, MUTED).move_to([4.15, -2.85, 0]))
+        self.add(M("Ψ: p-mean of the stresses; c: scale that\nmatches it to the true peak, updated at the\ngrey lines; values above 2 drawn at 2", 11, MUTED).move_to([4.15, -2.8, 0]))
 
 
 # ---------------------------------------------------------------------------
@@ -1033,7 +1034,7 @@ class StressGradientPaths(Scene):
         self.camera.background_color = BG
         head = header(
             "Two routes from the densities to the stress measure",
-            "each route gives one term of the gradient ∂J<sub>σ</sub>/∂ρ<sub>e</sub>",
+            "each route gives one term of ∂J<sub>σ</sub>/∂ρ<sub>e</sub>; S = Σ<sub>e</sub> (ρ<sub>e</sub><sup>q<sub>w</sub></sup> s<sub>e</sub>)<sup>p</sup>, q<sub>w</sub>: density weight exponent",
         )
 
         def box(text, center, width, fill=PANEL, stroke=PANEL_STROKE):
@@ -1106,7 +1107,7 @@ class StressCalibrationStatic(Scene):
             return Group(rounded_panel([cx, cy], W, H), T(title, 24, BLUE, BOLD).move_to([cx, cy + H / 2 - 0.42, 0]))
 
         # 1: the solid peak grows under refinement
-        p1 = panel("1 · The all-solid corner peak grows with the mesh", -W / 2 - 0.2, H / 2 + 0.2)
+        p1 = panel("1 · The solid corner peak grows with the mesh", -W / 2 - 0.2, H / 2 + 0.2)
         cx, cy = p1[0].get_center()[:2]
         for k, (n, pk) in enumerate(zip(d["ns"], d["peaks"])):
             x = cx - W / 2 + 1.1 + k * 2.07
@@ -1114,7 +1115,7 @@ class StressCalibrationStatic(Scene):
             p1.add(img, Circle(radius=0.1, color=INK, stroke_width=2).move_to(img),
                    M(f"{int(n)} × {int(n)}", 20, INK, BOLD).next_to(img, DOWN, buff=0.15),
                    M(f"peak {pk:.1f}", 20, ROSE, BOLD).next_to(img, DOWN, buff=0.55))
-        p1.add(M("The peak is a property of the mesh,\nnot of the structure.", 20, INK).move_to([cx + 1.3, cy - 2.0, 0]),
+        p1.add(M("The peak is a property of the mesh,\nnot of the structure.", 20, INK).move_to([cx + 1.75, cy - 2.0, 0]),
                colorbar(HEAT, [cx - W / 2 + 1.9, cy - 2.35, 0], 2.6, 0.13,
                         [(tn(0.1), "0.1"), (tn(1), "1"), (1, "≥ 20")], title="σ<sub>vm</sub> (log scale)", size=16))
 
@@ -1132,13 +1133,14 @@ class StressCalibrationStatic(Scene):
                M(f"σ<sub>lim</sub> = 1.75 × peak = {d['slim']:.3f}", 21, ORANGE, BOLD).move_to([cx, cy - 1.05, 0]),
                M("stress in TopOpt.jl units (50 × 50 L-bracket, unit load)", 18, MUTED).move_to([cx, cy - 1.85, 0]))
         p2.add(DashedLine([sc(d["solid_peak"]), cy + 0.12, 0], [sc(d["solid_peak"]), cy + 0.6, 0], color=INK, stroke_width=1.5),
-               )
+               DashedLine([sc(d["slim"]), cy - 0.12, 0], [sc(d["slim"]), cy - 0.8, 0], color=ORANGE, stroke_width=1.5))
 
         # 3: optimize with the relaxed stress
         p3 = panel("3 · Optimize with relaxed stress and a p-norm", -W / 2 - 0.2, -H / 2 - 0.2)
         cx, cy = p3[0].get_center()[:2]
-        im = field_img(d["rho"], GRAYS, 3.3, scale=4).move_to([cx - 2.1, cy - 0.35, 0])
+        im = field_img(d["rho"], GRAYS, 3.3, scale=4).move_to([cx - 2.1, cy - 0.15, 0])
         p3.add(SurroundingRectangle(im, buff=0, color=GRID, stroke_width=1), im,
+               M("optimized density ρ (dark = solid)", 18, MUTED).next_to(im, DOWN, buff=0.15),
                M(f"relaxed peak\nρ<sup>q</sup>σ = {d['peak_rel']:.2f} σ<sub>lim</sub>", 22, GREEN, BOLD).move_to([cx + 1.85, cy + 0.25, 0]),
                M("the constraint the\noptimizer saw holds", 20, INK).move_to([cx + 1.85, cy - 0.95, 0]))
 

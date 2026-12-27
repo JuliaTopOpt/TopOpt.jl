@@ -240,6 +240,7 @@ class DensityFilterKernel(Scene):
             drop,
             drop_label,
             peak,
+            TL(r"dot size = weight of each neighbour in the average for element $i$", 16, MUTED).move_to([-2.65, -2.32, 0]),
         )
 
 
@@ -387,7 +388,8 @@ class DensityVsSensitivity(Scene):
             rect = Rectangle(width=abs(v) * scale, height=bw, fill_color=col, fill_opacity=0.85, stroke_width=0)
             rect.move_to([zero_x + v * scale / 2, y, 0])
             self.add(rect, T(name, 15, INK).move_to([zero_x - 3.6, y, 0], aligned_edge=LEFT).shift(LEFT * 2.2))
-            self.add(T(f"{v:+.3f}", 15, col, BOLD).next_to(rect, RIGHT if v > 0 else LEFT, buff=0.1))
+            lab_v = T(f"{v:+.3f}", 16, col, BOLD)
+            self.add(lab_v.next_to(rect, RIGHT, buff=0.1) if v > 0 else lab_v.move_to([zero_x + 0.1, y, 0], aligned_edge=LEFT))
         self.add(M("density filter: exact gradient of c(Px).  Sensitivity filter: a vector that is not the gradient of "
                    "any objective\n(here it reports a slope of "
                    f"{gc['sens']:.2f} where the true slope is {gc['fd_raw']:.2f}; cosine to the true gradient "
@@ -827,7 +829,7 @@ class FilterFrequency(Scene):
         P = fd.two_stage_P(m, m, 1.5)
         out = fd.img(P @ fd.flat(inp), m, m)
         w = 2.5
-        for cx, f, t in [(1.25, inp, "smooth + checkerboard"), (4.25, out, "after P (r = 1.5)"),
+        for cx, f, t in [(1.25, inp, "smooth + checkerboard"), (4.25, out, "filtered, r = 1.5"),
                          (5.9, None, None)]:
             if f is None:
                 continue
@@ -934,7 +936,7 @@ class DensityPipeline(Scene):
         W, H = 2.75, 1.55
         top = [("design variables x", "the optimizer's vector", BLUE, False),
                ("fixed-element\nprojector", "pins black and\nwhite cells", BLUE, False),
-               ("preproj", "optional", AXIS, True),
+               ("pre-projection", "optional, off\nby default", AXIS, True),
                ("density filter P", "weighted average\nover r<sub>min</sub>", BLUE, False)]
         bot = [("projection Π", "Heaviside / tanh, β", BLUE, False),
                ("re-apply fixed cells", "and the mask", BLUE, False),

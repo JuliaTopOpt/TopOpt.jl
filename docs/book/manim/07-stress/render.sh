@@ -45,7 +45,8 @@ render_anim() {
 
 render_static stress_relaxation StressRelaxation
 render_static stress_aggregation StressAggregation
-RESOLUTION=1600,1010 render_static stress_calibration StressCalibrationStatic
+RESOLUTION=3200,2020 render_static stress_calibration StressCalibrationStatic
+"$HERE/../trim_png.sh" "$OUT/stress_calibration.png" 80
 render_anim stress_singular_optimum StressSingularOptimum
 render_static stress_corner_convergence StressCornerConvergence
 render_static von_mises_ellipse VonMisesEllipse

@@ -187,8 +187,8 @@ class RealHistory(Scene):
         out.add(ax, VMobject(color=BLUE, stroke_width=3.4).set_points_as_corners(pts))
         i90 = int(np.argmax(c <= c[-1] * 1.05))
         out.add(DashedLine(c2p(i90 + 1, np.log10(180)), c2p(i90 + 1, np.log10(2000)), color=AXIS, stroke_width=1.6, dash_length=0.06))
-        out.add(T(f"within 5% of final c at iteration {i90 + 1}", 13, MUTED).move_to(c2p(n * 0.62, np.log10(1300))))
-        out.add(T(f"final c = {c[-1]:.1f} after {n} iterations", 13, INK).move_to(c2p(n * 0.62, np.log10(900))))
+        out.add(T(f"dashed: within 5% of final c (iteration {i90 + 1})", 14, MUTED).move_to(c2p(n * 0.62, np.log10(1300))))
+        out.add(T(f"final c = {c[-1]:.1f} after {n} iterations", 14, INK).move_to(c2p(n * 0.62, np.log10(900))))
         out.add(T("Gray fraction and non-discreteness", 18, ORANGE, BOLD).move_to([3.55, 1.65, 0]))
         c2q, ax2 = make_plot_axes(origin=(1.05, -2.1), width=5.35, height=3.2, xlim=(0, n), ylim=(0, 1),
                                   xticks=list(range(0, n + 1, 50)), yticks=[0, 0.25, 0.5, 0.75, 1], ytick_labels=["0", "25%", "50%", "75%", "100%"],
@@ -241,10 +241,12 @@ class VerificationDashboardComputed(Scene):
             bh = 0.85 * hh[i] / hh.max()
             out.add(Rectangle(width=0.17, height=max(bh, 0.01), stroke_width=0, fill_color=BLUE if 1 <= i <= 8 else AXIS, fill_opacity=0.85).move_to(base + np.array([0.19 * i + 0.095, bh / 2, 0])))
         out.add(Line(base, base + np.array([1.9, 0, 0]), color=AXIS, stroke_width=1.2))
-        out.add(T("0", 10, MUTED).next_to(base, DOWN, buff=0.05), T("1", 10, MUTED).next_to(base + np.array([1.9, 0, 0]), DOWN, buff=0.05))
-        out.add(T(f"gray (0.1–0.9): {100 * _gray(good):.0f}%", 13, INK).move_to([cx + 1.1, cy - 0.55, 0]))
-        out.add(T(f"M_nd = {100 * _mnd(good):.0f}%", 13, INK).move_to([cx + 1.1, cy - 0.82, 0]))
-        out.add(T("caused by the filter", 11, MUTED).move_to([cx + 1.1, cy - 1.08, 0]))
+        out.add(T("0", 13, MUTED).next_to(base, DOWN, buff=0.05), T("1", 13, MUTED).next_to(base + np.array([1.9, 0, 0]), DOWN, buff=0.05),
+                T("density", 13, MUTED).next_to(base + np.array([0.95, 0, 0]), DOWN, buff=0.05))
+        out.add(T(f"gray (0.1–0.9): {100 * _gray(good):.0f}%", 13, INK).move_to([cx + 1.1, cy - 0.52, 0]))
+        out.add(TL(rf"$M_{{nd}}$ = {100 * _mnd(good):.0f}\%", 13, INK).move_to([cx + 1.1, cy - 0.78, 0]))
+        out.add(TL(r"(mean of $4\rho(1-\rho)$)", 13, MUTED).move_to([cx + 1.1, cy - 1.02, 0]))
+        out.add(T("caused by the filter", 13, MUTED).move_to([cx + 1.1, cy - 1.26, 0]))
         # 2 mesh dependence (radius fixed in length)
         cx, cy = P[1][:2]
         out.add(_panel_title("2  Mesh refinement, r fixed in length", [cx, cy + 1.35, 0], GREEN))
@@ -392,7 +394,7 @@ class HistoryDiagnosticsComputed(Scene):
         out.add(T("Oscillation: step too aggressive", 16, ORANGE, BOLD).move_to([cx, 2.15, 0]))
         c2q, ax2 = make_plot_axes(origin=(cx - 1.5, -2.55), width=3.45, height=3.6, xlim=(0, len(ok)), ylim=(2, 10),
                                   xticks=[0, 20, 40, 60], yticks=[2, 4, 6, 8, 10], ytick_labels=["100", "1e4", "1e6", "1e8", "1e10"],
-                                  x_label="OC iteration", label_font=13, tick_font=10, x_label_buff=0.47)
+                                  x_label="OC iteration", y_label="compliance", y_label_buff=0.62, label_font=13, tick_font=10, x_label_buff=0.47)
         out.add(ax2)
         for arr, col in [(osc, ORANGE), (ok, GREEN)]:
             out.add(VMobject(color=col, stroke_width=2.6).set_points_as_corners([c2q(i + 1, np.clip(np.log10(v), 2, 10)) for i, v in enumerate(arr)]))

@@ -181,7 +181,7 @@ class ThermalComplianceLift(Scene):
         row_b_lab = M("T<sup>T</sup>K T", 19, ROSE, BOLD).move_to([-5.15, -1.75, 0], aligned_edge=LEFT)
         row_b_bar = Rectangle(width=wb, height=0.40, fill_color=ROSE, fill_opacity=0.80, stroke_width=0
                               ).move_to([x0 + wb / 2, -1.75, 0])
-        row_b_note = M(f"{TKT:.0f} = {JT:.0f} + {lift:.0f}  (lift T<sub>D</sub> r<sub>D</sub>)", 15.5, MUTED
+        row_b_note = M(f"{TKT:.0f} = {JT:.0f} + {lift:.0f}  (+ T<sub>D</sub><sup>T</sup>r<sub>D</sub>)", 15.5, MUTED
                        ).next_to(row_b_bar, RIGHT, buff=0.2)
         axis_line = Line([x0, -0.72, 0], [x0, -2.02, 0], color=AXIS, stroke_width=1.5)
         self.add(
@@ -195,7 +195,7 @@ class ThermalComplianceLift(Scene):
             cold_lab,
             flux_arrs,
             flux_lab,
-            flow,
+            flow, M("heat flows from hot (orange) to cold (blue)", 15, MUTED).move_to([0, yC - hbar / 2 - 0.22, 0]),
             divider,
             e_title,
             axis_line,
@@ -276,7 +276,7 @@ class HeatBenchmarks(Scene):
             x, T = d[f"x_{key}"], d[f"T_{key}"]
             w = 4.6
             self.add(T_(title, cx))
-            dimg = field_image(x, density_color, w).move_to([cx, 0.9, 0])
+            dimg = field_image(x, density_color, w).move_to([cx, 0.78, 0])
             timg = field_image(T / T.max(), heat, w).move_to([cx, -2.0, 0])
             self.add(dimg, timg)
             self.add(M(top, 15, ORANGE).next_to(dimg, UP, buff=0.05))
@@ -292,7 +292,7 @@ class HeatBenchmarks(Scene):
 
 
 def T_(title, cx):
-    return T(title, 20, INK, BOLD).move_to([cx, 2.48, 0])
+    return T(title, 20, INK, BOLD).move_to([cx, 2.56, 0])
 
 class DesignDependentConvection(Scene):
     def construct(self):

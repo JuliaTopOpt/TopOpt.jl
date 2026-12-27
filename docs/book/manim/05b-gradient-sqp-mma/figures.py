@@ -258,6 +258,7 @@ class MMAApproximation(Scene):
                 legend_row(M("true f", 14.5, INK), BLUE, sample_width=0.34),
                 legend_row(M("MMA model", 14.5, INK), ORANGE, sample_width=0.34),
                 legend_row(M("asymptote", 14.5, INK), MUTED, dashed=True, sample_width=0.34),
+                legend_row(M("shaded: move limits", 14.5, INK), "#C7D2FE", sample_width=0.34),
             ],
             center=c2p_l(0.66, 3.20),
             buff=0.10,
@@ -361,9 +362,9 @@ class MMAAsymptotes(Scene):
         right_panel = rounded_panel([3.55, -0.35, 0], 6.60, 4.90)
 
         ltitle = T("Oscillating steps tighten", 21, INK, BOLD).move_to([-3.55, 1.72, 0])
-        lsub = T("alternating step signs", 16, MUTED).move_to([-3.55, 1.34, 0])
+        lsub = T("bars: asymptote window x ± σ", 16, MUTED).move_to([-3.55, 1.34, 0])
         rtitle = T("Same-sign steps relax", 21, INK, BOLD).move_to([3.55, 1.72, 0])
-        rsub = T("consistent progress", 16, MUTED).move_to([3.55, 1.34, 0])
+        rsub = T("bars: asymptote window x ± σ", 16, MUTED).move_to([3.55, 1.34, 0])
 
         def axes_for(origin):
             return make_plot_axes(
@@ -547,7 +548,7 @@ class TrustRegionSteps(Scene):
                 out.add(VGroup(*[Dot(P(q), radius=0.012, color=GRID) for q in pts[::2]]))
             out.add(Circle(radius=s * Delta, color=TEAL, stroke_width=3).move_to(P((0, 0))))
             out.add(T("‖d‖ = Δ", 13, TEAL).move_to(P((Delta * 0.85, -Delta * 0.85))))
-            out.add(Dot(P((0, 0)), color=INK, radius=0.06), T("x", 13, INK).next_to(P((0, 0)), DL, buff=0.05))
+            out.add(Dot(P((0, 0)), color=INK, radius=0.06), T("current x", 14, INK).next_to(P((0, 0)), DOWN, buff=0.08))
             # Newton point
             dN = -np.linalg.solve(B, g)
             if np.all(np.abs(dN) < 1.9):
@@ -572,9 +573,9 @@ class TrustRegionSteps(Scene):
             out.add(Square(side_length=0.16, color=PURPLE, stroke_width=3).move_to(P(de)))
             mc, ms, me = m(dc), m(path[-1]), m(de)
             info = VGroup(
-                T(f"Cauchy point: m = {mc:.2f}", 13, ORANGE, BOLD),
-                T(f"Steihaug–Toint CG ({why}): m = {ms:.2f}", 13, BLUE, BOLD),
-                T(f"exact solution: m = {me:.2f}", 13, PURPLE, BOLD),
+                T(f"● Cauchy point (along the dashed −g): m = {mc:.2f}", 14, ORANGE, BOLD),
+                T(f"● Steihaug–Toint CG ({why}): m = {ms:.2f}", 14, BLUE, BOLD),
+                T(f"□ exact solution: m = {me:.2f}", 14, PURPLE, BOLD),
             ).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to([cx, -2.7, 0])
             out.add(info)
         self.add(head, out)
@@ -804,7 +805,7 @@ class LineSearchWolfe(Scene):
                         "φ(α) = f(x⁰ + α d) for Rosenbrock at x⁰ = (−1.2, 1), d = −∇f(x⁰); c₁ = 10⁻⁴, c₂ = 0.9 (computed)"))
         sc = 1e3
         ymax = 30
-        c2p, ax = make_plot_axes((-5.6, -2.5), 8.2, 4.9, (0, a[-1] * sc), (0, ymax), [0, 0.5, 1.0, 1.5, 2.0, 2.5], [0, 10, 20, 30],
+        c2p, ax = make_plot_axes((-5.85, -2.5), 6.6, 4.9, (0, a[-1] * sc), (0, ymax), [0, 0.5, 1.0, 1.5, 2.0, 2.5], [0, 10, 20, 30],
                                  x_label="step length α (×10⁻³)", y_label="φ(α)")
         self.add(ax)
         # shading: armijo ok, strong-wolfe ok
@@ -824,30 +825,35 @@ class LineSearchWolfe(Scene):
             return g
         okA = w["ok_armijo"]; okC = w["ok_curv"]; okS = np.abs(w["dphi"]) <= LS.C2 * abs(w["dphi0"])
         self.add(bands(okA & okC, GREEN, 0, ymax, 0.10), bands(okA & okS, GREEN, 0, 1.6, 0.45))
-        self.add(polyline(c2p, a * sc, np.minimum(w["armijo"], ymax), ORANGE, 2.6, dashed=True))
+        self.add(DashedLine(c2p(a[0] * sc, w["armijo"][0]), c2p(a[-1] * sc, min(w["armijo"][-1], ymax)), color=ORANGE, stroke_width=2.6, dash_length=0.12))
         tl = np.array([0, 0.25e-3]); self.add(polyline(c2p, tl * sc, w["phi0"] + w["dphi0"] * tl, MUTED, 2))
         mph = phi <= ymax
         self.add(polyline(c2p, a[mph] * sc, phi[mph], BLUE, 3.6))
+        tries = []
         for k, t in enumerate(w["bt"]):
             ft = LS.rosen(LS.X0R + t * w["d"])
             col = ROSE if k < len(w["bt"]) - 1 else GREEN
             if ft > ymax:
                 self.add(Arrow(c2p(t * sc, ymax - 4), c2p(t * sc, ymax), buff=0, color=col, stroke_width=3))
-                self.add(M(f"try {k + 1}: α = {t * 1e3:.2f}·10⁻³, φ = {ft:.0f}: rejected", 14, col).next_to(c2p(1.66, ymax - 3), LEFT, buff=0.12))
+                self.add(T(str(k + 1), 18, col, BOLD).next_to(c2p(t * sc, ymax - 2), LEFT, buff=0.1))
+                tries.append(M(f"try {k + 1}: α = {t * 1e3:.2f}·10⁻³, φ = {ft:.0f} (off scale): rejected", 16, col))
             else:
                 self.add(Dot(c2p(t * sc, ft), radius=0.07, color=col))
-                self.add(M(f"try {k + 1}: α = {t * 1e3:.2f}·10⁻³, φ = {ft:.2f}: accepted", 14, col).next_to(c2p(t * sc, ft), RIGHT, buff=0.15))
+                self.add(T(str(k + 1), 18, col, BOLD).next_to(c2p(t * sc, ft), DR, buff=0.06))
+                tries.append(M(f"try {k + 1}: α = {t * 1e3:.2f}·10⁻³, φ = {ft:.2f}: accepted", 16, col))
+        same = bool(np.array_equal(okA & okC, okA & okS))
         self.add(legend_block([legend_row("φ(α)", BLUE), legend_row("Armijo line φ(0) + c₁αφ′(0)", ORANGE, dashed=True),
                                legend_row("tangent φ(0) + αφ′(0)", MUTED),
-                               M("light green: Armijo + curvature (Wolfe)", 15, GREEN),
-                               M("dark strip: strong Wolfe |φ′| ≤ c₂|φ′(0)|", 15, GREEN)], (4.7, 1.0)))
-        txt = VGroup(M(f"φ(0) = {w['phi0']:.2f},  φ′(0) = {w['dphi0']:.0f}", 15, INK),
-                     M("Armijo rejects steps that do not decrease φ", 15, INK),
-                     M("by a fraction of the predicted amount;", 15, INK),
-                     M("the curvature test rejects steps so short", 15, INK),
-                     M("that φ is still falling steeply.", 15, INK),
-                     M("Backtracking halves α until Armijo holds.", 15, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.06)
-        self.add(txt.move_to([4.7, -1.55, 0]))
+                               M("light green: Armijo + curvature (Wolfe)", 16, GREEN),
+                               M("dark strip: strong Wolfe |φ′| ≤ c₂|φ′(0)|", 16, GREEN)]
+                              + ([M("(here the same α range)", 16, GREEN)] if same else []) + tries, (3.85, 1.05)))
+        txt = VGroup(M(f"φ(0) = {w['phi0']:.2f},  φ′(0) = {w['dphi0']:.0f}", 16, INK),
+                     M("Armijo rejects steps that do not decrease φ", 16, INK),
+                     M("by a fraction of the predicted amount;", 16, INK),
+                     M("the curvature test rejects steps so short", 16, INK),
+                     M("that φ is still falling steeply.", 16, INK),
+                     M("Backtracking halves α until Armijo holds.", 16, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.06)
+        self.add(txt.move_to([3.85, -2.55, 0]))
 
 
 class BFGSRosenbrock(Scene):

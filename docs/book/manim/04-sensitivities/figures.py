@@ -263,7 +263,8 @@ class ImplicitFunction(Scene):
         self.add(polyline(c2p, t, u0 + s * (t - r0), ORANGE, 3.2, dashed=True))
         self.add(Dot(c2p(r0, u0), radius=0.08, color=INK))
         self.add(M("R(ρ, u) = 0", 18, BLUE).move_to(c2p(0.93, 2.4)))
-        self.add(M(f"slope du/dρ = −(∂R/∂u)⁻¹ ∂R/∂ρ = −3u/ρ = {s:.2f}", 16, ORANGE).move_to(c2p(0.77, 10.6)))
+        self.add(VGroup(M("dashed: tangent, slope", 16, ORANGE), M("du/dρ = −(∂R/∂u)⁻¹ ∂R/∂ρ", 16, ORANGE),
+                        M(f"= −3u/ρ = {s:.2f}", 16, ORANGE)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to(c2p(0.85, 9.2)))
         txt = VGroup(
             M("<b>No algorithm in the derivative.</b>", 19, INK),
             M("Along the curve R(ρ, u(ρ)) = 0, so", 17, INK),
@@ -531,18 +532,19 @@ class SensitivityRoutesComputed(Scene):
         # (3) nodal route
         m = np.abs(dn).max()
         self.add(field_image(dn[::1], W * (nelx + 1) / nelx, (xs[2], 0.2), cmap="div", vmax=m, scale=8))
-        titles = [("element route (density)", "−∂c/∂ρₑ = p ρₑ^(p−1) uₑᵀKₑ⁰uₑ, log scale"),
-                  ("boundary route (sharp Γ)", "ρ = 0.5 contour coloured by uₑᵀKₑ⁰uₑ = −g_Γ"),
-                  ("nodal level-set route", "dc/dφ_a = Σₑ (∂c/∂αₑ)(∂αₑ/∂φ_a), b = 0.1")]
-        for (t1, t2), x in zip(titles, xs):
-            self.add(M(t1, 17, INK, BOLD).move_to([x, 1.75, 0]), M(t2, 13, MUTED).move_to([x, -1.25, 0]))
-        notes = [("dark = large; every element has a", "value (tiny in void, via ρₑ^(p−1))"),
-                 ("dark = large; a value only", "where the boundary passes"),
-                 ("blue = negative (adding material", "lowers c); only a band near Γ")]
-        for (a, b_), x in zip(notes, xs):
-            self.add(VGroup(M(a, 13, INK), M(b_, 13, INK)).arrange(DOWN, buff=0.05).move_to([x, -1.8, 0]))
-        self.add(M(f"φ = (nodal average of ρ) − 0.5, 2×2 Gauss points, H_b′ = (1 − tanh²(φ/b))/(2b);  c = {float(C[0][0]):.1f}", 13, MUTED).move_to([0, -2.6, 0]))
-        self.add(M("Same strain-energy information, three different supports: all elements, the boundary curve, the nodes in a band around it.", 15, INK).move_to([0, -3.25, 0]))
+        titles = ["element route (density)", "boundary route (sharp Γ)", "nodal level-set route"]
+        forms = [[r"$-\partial c/\partial\rho_e = p\,\rho_e^{p-1}\,u_e^{\mathsf T}K_e^0u_e$", "log scale"],
+                 [r"$\rho=0.5$ contour, coloured by", r"$u_e^{\mathsf T}K_e^0u_e = -g_\Gamma$"],
+                 [r"$dc/d\varphi_a=\sum_e(\partial c/\partial\alpha_e)(\partial\alpha_e/\partial\varphi_a)$", r"$b=0.1$"]]
+        notes = [[r"dark = large; every element has", r"a value (tiny in void, via $\rho_e^{p-1}$)"],
+                 ["dark = large; a value only", "where the boundary passes"],
+                 [r"blue = negative (adding material", r"lowers $c$); only a band near $\Gamma$"]]
+        for t1, fm, nt, x in zip(titles, forms, notes, xs):
+            self.add(M(t1, 17, INK, BOLD).move_to([x, 1.75, 0]))
+            self.add(VGroup(*[TL(l, 16, MUTED) for l in fm]).arrange(DOWN, buff=0.06).move_to([x, -1.3, 0]))
+            self.add(VGroup(*[TL(l, 16, INK) for l in nt]).arrange(DOWN, buff=0.06).move_to([x, -2.05, 0]))
+        self.add(M(f"φ = (nodal average of ρ) − 0.5, 2×2 Gauss points, H_b′ = (1 − tanh²(φ/b))/(2b);  c = {float(C[0][0]):.1f}", 16, MUTED).move_to([0, -2.72, 0]))
+        self.add(M("Same strain-energy information, three different supports: all elements, the boundary curve, the nodes in a band around it.", 16, INK).move_to([0, -3.25, 0]))
 
 
 class PseudodensitiesPipeline(Scene):

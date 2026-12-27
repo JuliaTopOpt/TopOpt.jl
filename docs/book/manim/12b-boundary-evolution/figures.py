@@ -291,14 +291,16 @@ class SensitivityMappingVariants(Scene):
         xc_l, yc = -3.45, -0.18
         r_ls = 2.0 * 0.46
         lgrid = draw_grid_panel(xc_l, yc, h=0.46, mode="gauss", support_radius=r_ls)
-        lnote = M("Gauss points · fit radius r = 2 cells", 18, MUTED).move_to([-3.45, -1.72, 0])
+        lnote = VGroup(TL(r"blue: Gauss points within $r=2$ cells (dashed)", 16, MUTED),
+                       TL(r"their fit is evaluated at the boundary point $x_\Gamma$", 16, MUTED)).arrange(DOWN, buff=0.08).move_to([-3.45, -1.85, 0])
 
         # Right: local perturbation of nodal values.
         rtitle = T("Local perturbation", 24, INK, BOLD).move_to([3.45, 1.48, 0])
         xc_r = 3.45
         support = 1.5 * 0.46
         rgrid = draw_grid_panel(xc_r, yc, h=0.46, mode="nodes", support_radius=support)
-        rnote = M("1.5-cell support · δ = 0.15", 18, MUTED).move_to([3.45, -1.72, 0])
+        rnote = VGroup(TL(r"orange: nodes within 1.5 cells of $x_\Gamma$ (dashed)", 16, MUTED),
+                       TL(r"their $\varphi$ is lowered by up to $1.5\,\delta$, $\delta=0.15$", 16, MUTED)).arrange(DOWN, buff=0.08).move_to([3.45, -1.85, 0])
 
         self.add(
             head,
@@ -828,9 +830,9 @@ class InitialSignedDistance(Scene):
         err = np.abs(phi0 - dex)
 
         # left: field and contours
-        W = 6.2
+        W = 5.6
         Hh = W / 2
-        lc = np.array([-3.45, 0.55, 0.0])
+        lc = np.array([-3.45, 0.85, 0.0])
         im = cmap_image(phi0, -4, 8, ["#B45309", "#FDE68A", "#F8FAFC", "#93C5FD", "#1D4ED8"])
         im.stretch_to_fit_width(W).stretch_to_fit_height(Hh).move_to(lc)
         to_s = lambda p: lc + np.array([(p[0] / nx - 0.5) * W, (p[1] / ny - 0.5) * Hh, 0])
@@ -844,18 +846,25 @@ class InitialSignedDistance(Scene):
         lt = M("φ₀ and its level sets (spacing 1); Γ in red", 16, INK, BOLD).move_to(lc + np.array([0, Hh / 2 + 0.25, 0]))
 
         # right: error against the exact signed distance
-        rc = np.array([3.45, 0.55, 0.0])
+        rc = np.array([3.45, 0.85, 0.0])
         im2 = cmap_image(err, 0, 2.5, ["#F8FAFC", "#C4B5FD", "#6D28D9"])
         im2.stretch_to_fit_width(W).stretch_to_fit_height(Hh).move_to(rc)
         to_r = lambda p: rc + np.array([(p[0] / nx - 0.5) * W, (p[1] / ny - 0.5) * Hh, 0])
         bnd = VGroup(*[Line(to_r(a), to_r(b), color=ROSE, stroke_width=2) for a, b in LG.contour_segments(phi0, xs, ys)])
         fr2 = Rectangle(width=W, height=Hh, stroke_color=AXIS, stroke_width=1.2).move_to(rc)
         rt = M(f"|φ₀ − exact signed distance|, max {err.max():.2f} cells", 16, INK, BOLD).move_to(rc + np.array([0, Hh / 2 + 0.25, 0]))
-        rmax = M(f"max error {err.max():.2f} cells (in the overlap of the two left holes)", 13.5, PURPLE).move_to(rc + np.array([0, -Hh / 2 - 0.25, 0]))
+        rmax = VGroup(M("white: φ₀ is the exact signed distance", 16, MUTED),
+                      M(f"purple: error up to {err.max():.2f} cells, where the two left holes overlap", 16, PURPLE)).arrange(DOWN, buff=0.04).move_to(rc + np.array([0, -Hh / 2 - 0.4, 0]))
+        cb = cmap_image(np.linspace(-4, 8, 120)[None, :].repeat(3, 0), -4, 8, ["#B45309", "#FDE68A", "#F8FAFC", "#93C5FD", "#1D4ED8"])
+        cb.stretch_to_fit_width(3.0).stretch_to_fit_height(0.16).move_to(lc + np.array([0.15, -Hh / 2 - 0.3, 0]))
+        ckey = Group(cb, M("φ₀:  −4", 16, MUTED).next_to(cb, LEFT, buff=0.1), M("+8", 16, MUTED).next_to(cb, RIGHT, buff=0.1),
+                      M("hole (φ₀ &lt; 0)", 16, AMBER).next_to(cb, DOWN, buff=0.06).align_to(cb, LEFT).shift(LEFT * 0.4),
+                      M("material (φ₀ &gt; 0)", 16, BLUE).next_to(cb, DOWN, buff=0.06).align_to(cb, RIGHT).shift(RIGHT * 0.4))
 
         # bottom: 1D slice along y = 10
-        c2p, axes = make_plot_axes(origin=(-5.6, -3.65), width=10.4, height=1.9, xlim=(0, 40), ylim=(-4.5, 10.5),
-                                   xticks=[0, 10, 20, 30, 40], yticks=[-4, 0, 4, 8], x_label=None, tick_font=12)
+        PW = 8.4
+        c2p, axes = make_plot_axes(origin=(-6.3, -3.6), width=PW, height=1.55, xlim=(0, 40), ylim=(-4.5, 10.5),
+                                   xticks=[0, 10, 20, 30, 40], yticks=[-4, 0, 4, 8], x_label=None, tick_font=14)
         jrow = ny * n // 2
         xr = xs
         dD_r, dA, dB, ph = dD[jrow], dj[0][jrow], dj[1][jrow], phi0[jrow]
@@ -868,7 +877,7 @@ class InitialSignedDistance(Scene):
                 k0 = k
                 while k < len(xr) and inside[k]:
                     k += 1
-                mat.add(Rectangle(width=(xr[k - 1] - xr[k0]) / 40 * 10.4, height=1.9 * 14 / 14, fill_color=SOLID_FILL,
+                mat.add(Rectangle(width=(xr[k - 1] - xr[k0]) / 40 * PW, height=1.55, fill_color=SOLID_FILL,
                                   fill_opacity=0.6, stroke_width=0).move_to(c2p((xr[k0] + xr[k - 1]) / 2, 3)))
             k += 1
         line = lambda yv, col, w=3, dash=False: (DashedVMobject if dash else (lambda m, **kw: m))(
@@ -878,9 +887,9 @@ class InitialSignedDistance(Scene):
         zero = Line(c2p(0, 0), c2p(40, 0), color=AXIS, stroke_width=1.2)
         leg = VGroup(legend_row("d<sub>D</sub> (outer edge, + inside)", BLUE, True), legend_row("d<sub>1</sub> (left hole)", AMBER, True),
                      legend_row("d<sub>2</sub> (middle hole)", PURPLE, True),
-                     legend_row("φ₀ = min(…)", ROSE)).arrange(RIGHT, buff=0.35).move_to([0.0, -1.3, 0])
-        st = M("slice along y = 10 (teal dashed line); shaded = material", 13.5, MUTED).move_to([0, -1.62, 0])
-        self.add(head, im, lines, cut, fr, lt, im2, bnd, fr2, rt, mat, axes, zero, curves, leg, st)
+                     legend_row("φ₀ = min(…)", ROSE)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to([4.75, -2.85, 0])
+        st = M("values along the teal dashed line (y = 10) against x; shaded: material", 16, INK).move_to([-2.1, -1.78, 0])
+        self.add(head, im, lines, cut, fr, lt, ckey, im2, bnd, fr2, rt, rmax, mat, axes, zero, curves, leg, st)
 
 
 class NewtonIterates(Scene):
@@ -920,7 +929,7 @@ class NewtonIterates(Scene):
             out.add(rounded_panel([cx, -0.45, 0], 6.6, 5.4))
             out.add(T(ttl, 19, INK, BOLD).move_to([cx, 1.95, 0]))
             c2p, axes = make_plot_axes(origin=(cx - 2.7, -2.1), width=5.5, height=3.4, xlim=(-0.5, 8), ylim=(5, 36),
-                                       xticks=[0, 2, 4, 6, 8], yticks=[10, 20, 30], x_label="λ (λ<sub>f</sub>)",
+                                       xticks=[0, 2, 4, 6, 8], yticks=[10, 20, 30], x_label="λ = λ<sub>f</sub>, weight on the objective sensitivity",
                                        y_label="A(λ)", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.55)
             out.add(axes)
             lam = np.linspace(-0.5, 8, 800)

@@ -75,9 +75,9 @@ class RepresentationPipeline(Scene):
             ("Level set", "SignedDistanceDensityMap",
              ["861 nodal signed distances φ", "φ interpolated: inside blue, outside orange", "area fraction of each cell inside φ > 0"]),
             ("Feature mapping: capsules", "CapsuleDensityMap",
-             ["3 capsules: 15 variables (P, Q, r)", "signed distance to the nearest capsule", "smooth profile of the distance"]),
+             ["3 capsules: ends P, Q and radius r", "distance to nearest capsule (blue inside)", "smooth profile of the distance"]),
             ("Feature mapping: moving morphable components", "MorphableComponentDensityMap",
-             ["4 components: 24 variables", "K-S union of the components' TDFs", "smoothed Heaviside, averaged over nodes"]),
+             ["4 components: 24 variables", "smooth max of the bar fields (blue inside)", "smoothed Heaviside, averaged over nodes"]),
         ]
         for i, (name, api, caps) in enumerate(rows):
             ly = 4.3 - 2.75 * i

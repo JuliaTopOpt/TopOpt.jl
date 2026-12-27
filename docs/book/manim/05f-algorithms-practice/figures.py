@@ -80,7 +80,7 @@ class GESOClasses(Scene):
         # Act 2: progress controls probabilities.
         act2 = VGroup()
         act2.add(T("2 · Progress sets update probabilities", 30, BLUE, BOLD).move_to([0, 2.05, 0]))
-        act2.add(M("P<sub>rg</sub>", 30, BLUE, BOLD).move_to([0, 0.95, 0]))
+        act2.add(M("progress P<sub>rg</sub> ∈ [0, 1]", 30, BLUE, BOLD).move_to([0, 0.95, 0]))
         track = RoundedRectangle(
             width=7.6,
             height=0.42,
@@ -100,7 +100,7 @@ class GESOClasses(Scene):
         ).move_to([-3.8 + 4.9 / 2, 0.20, 0])
         act2.add(track, fill_bar)
         act2.add(T("progress toward the volume target", 23, INK).move_to([0, -0.75, 0]))
-        act2.add(M("P<sub>c</sub> and P<sub>m</sub> vary between configured limits", 21, MUTED).move_to([0, -1.40, 0]))
+        act2.add(M("it sets the crossover probability P<sub>c</sub> and the mutation\nprobability P<sub>m</sub> between their configured limits", 21, MUTED).move_to([0, -1.40, 0]))
         self.play(FadeOut(act1), run_time=0.5)
         self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.6)
         self.wait(5.2)
@@ -215,9 +215,9 @@ class HistoryDiagnostics(Scene):
         designs, comps, _ = mbb_history()
         head = header(
             "Reading an optimization history",
-            "Four canonical patterns of objective (blue) and constraint violation (orange) and what they usually mean",
+            "Four typical patterns of objective (blue) and constraint violation (orange) against iteration, and what they mean",
         )
-        centers = [(-3.52, 0.75), (3.52, 0.75), (-3.52, -2.05), (3.52, -2.05)]
+        centers = [(-3.52, 1.0), (3.52, 1.0), (-3.52, -2.35), (3.52, -2.35)]
         titles = [
             ("Healthy convergence (computed)", GREEN),
             ("Oscillation (schematic)", ROSE),
@@ -225,10 +225,10 @@ class HistoryDiagnostics(Scene):
             ("Premature stop (computed)", ROSE),
         ]
         notes = [
-            "objective flattens, violation ≈ 0, design stops changing",
-            "move limits or asymptotes too loose; filter missing → reduce move, keep_best",
-            "constraint cannot be met or is badly scaled → rescale, check feasibility",
-            "relative-change test met while still improving → tighten tol, check design change",
+            ("objective flattens, violation ≈ 0,", "design stops changing"),
+            ("move limits or asymptotes too loose, or no filter", "→ smaller move limit, keep the best iterate"),
+            ("constraint cannot be met or is badly scaled", "→ rescale it, check that a feasible design exists"),
+            ("relative-change test met while still improving", "→ tighten the tolerance, check the design change"),
         ]
         it = np.arange(0, 120)
         h_obj = comps[3:123]
@@ -245,12 +245,12 @@ class HistoryDiagnostics(Scene):
         g = Group()
         for (cx, cy), (title, tcol), note, (obj, vio, n) in zip(centers, titles, notes, series):
             top = max(380.0, float(np.max(obj[:n])) * 1.02)
-            panel = rounded_panel([cx, cy, 0], 6.65, 2.6)
-            tt = T(title, 17, tcol, BOLD).move_to([cx, cy + 1.03, 0])
+            panel = rounded_panel([cx, cy, 0], 6.65, 3.05)
+            tt = T(title, 17, tcol, BOLD).move_to([cx, cy + 1.27, 0])
             c2p, axes = make_plot_axes(
-                origin=(cx - 2.9, cy - 0.75), width=5.8, height=1.45,
+                origin=(cx - 2.9, cy - 0.45), width=5.8, height=1.3,
                 xlim=(0, 120), ylim=(180, top), xticks=[0, 60, 120], yticks=[],
-                x_label=None, y_label=None, tick_font=11.5,
+                x_label=None, y_label=None, tick_font=16,
             )
             ob = VMobject(color=BLUE, stroke_width=3).set_points_as_corners(
                 [c2p(i, v) for i, v in enumerate(obj[:n])])
@@ -259,11 +259,9 @@ class HistoryDiagnostics(Scene):
             parts = [panel, tt, axes, ob, vv]
             if n < 120:
                 parts.append(DashedLine(c2p(n - 1, 180), c2p(n - 1, top), color=ROSE, stroke_width=2, dash_length=0.06))
-                parts.append(T("stop", 12, ROSE, BOLD).next_to(c2p(n - 1, top - 10), RIGHT, buff=0.06))
-            nt = T(note, 12.5, MUTED)
-            if nt.width > 6.25:  # keep the note inside the 6.65-wide card
-                nt.scale_to_fit_width(6.25)
-            nt.move_to([cx, cy - 1.12, 0])
+                parts.append(T("stopped here", 16, ROSE, BOLD).next_to(c2p(n - 1, top - 25), RIGHT, buff=0.08))
+            nt = VGroup(*[T(line, 16, MUTED) for line in note]).arrange(DOWN, buff=0.05)
+            nt.move_to([cx, cy - 1.16, 0])
             parts.append(nt)
             g.add(*parts)
         self.add(head, g)
@@ -332,7 +330,7 @@ class BESOAveraging(Scene):
             img.set_width(W).move_to([cx[k], -1.0, 0])
             self.add(img, Rectangle(width=img.width, height=img.height, color=AXIS, stroke_width=1.4).move_to(img.get_center()))
             rem, add = int((prev & ~nxt).sum()), int((~prev & nxt).sum())
-            self.add(M(f"next design: {rem} removed, {add} added", 14, INK).move_to([cx[k], -0.02, 0]))
+            self.add(M(f"next: {rem} removed, {add} added", 16, INK).move_to([cx[k], -0.02, 0]))
         self.add(M("sensitivity: light = low, dark = high (log scale, 10⁻⁴ to max)", 12, MUTED).move_to([-3.28, -2.45, 0]))
         self.add(legend_block([legend_row("kept", "#94A3B8", font_size=13), legend_row("removed", ROSE, font_size=13), legend_row("added", GREEN, font_size=13)], (0, 0))
                  .arrange(RIGHT, buff=0.35).move_to([-3.28, -2.05, 0]))
@@ -342,9 +340,9 @@ class BESOAveraging(Scene):
             return (B[1:] != B[:-1]).reshape(len(B) - 1, -1).sum(1)
         nmax = max(len(d["frames_on"]), len(d["frames_off"]))
         c2p, ax = make_plot_axes((1.3, 0.35), 5.0, 1.75, (0, 80), (0, 400), [0, 20, 40, 60, 80], [0, 100, 200, 300, 400],
-                                 x_label=None, y_label="elements flipped", tick_font=12, label_font=14, y_label_buff=0.55)
+                                 x_label=None, y_label="flips per iteration", tick_font=12, label_font=14, y_label_buff=0.85)
         c2q, axq = make_plot_axes((1.3, -2.35), 5.0, 1.75, (0, 80), (35, 70), [0, 20, 40, 60, 80], [40, 50, 60, 70],
-                                  x_label="iteration", y_label="compliance", tick_font=12, label_font=14, y_label_buff=0.55)
+                                  x_label="iteration", y_label="compliance", tick_font=12, label_font=14, y_label_buff=0.7)
         self.add(ax, axq)
         for tag, col in (("off", ORANGE), ("on", BLUE)):
             fl = flips(d[f"frames_{tag}"])

@@ -211,6 +211,7 @@ class BarAssembly(Scene):
         k2 = local_matrix([-2.50, -1.02, 0], AMBER_BG, AMBER_STROKE, AMBER, "K<sub>2</sub><sup>0</sup>", ORANGE)
         lcap1 = T("nodes 1–2", 15.5, MUTED).move_to([-4.60, -1.88, 0])
         lcap2 = T("nodes 2–3", 15.5, MUTED).move_to([-2.50, -1.88, 0])
+        k0note = TL(r"$K_e^0$: stiffness of element $e$ with $EA/\ell=1$", 16, MUTED).move_to([-3.55, -2.25, 0])
 
         rtitle = T("Assembled matrix K", 22, INK, BOLD).move_to([3.55, 1.55, 0])
         cell = 0.72
@@ -268,7 +269,7 @@ class BarAssembly(Scene):
             k1,
             k2,
             lcap1,
-            lcap2,
+            lcap2, k0note,
             rtitle,
             matrix_group,
             brackets,
@@ -839,9 +840,13 @@ class Q4ShapeFunctions(Scene):
             sx = "−" if xa < 0 else "+"
             sy = "−" if ya < 0 else "+"
             self.add(M(f"M<sub>{a + 1}</sub> = ¼(1 {sx} ξ)(1 {sy} η)", 17, INK).move_to([cx, -1.6, 0]))
+        key = VGroup(*[Rectangle(width=0.12, height=0.22, stroke_width=0, fill_color=soft_blue_color(i / 29), fill_opacity=1)
+                       for i in range(30)]).arrange(RIGHT, buff=0).move_to([0.6, -2.12, 0])
+        self.add(key, TL(r"colour = value of $M_a$:", 16, MUTED).next_to(key, LEFT, buff=0.55),
+                 TL("0", 16, MUTED).next_to(key, LEFT, buff=0.12), TL("1", 16, MUTED).next_to(key, RIGHT, buff=0.12))
         self.add(M("Each is bilinear: linear along every edge, so neighbouring elements agree on shared edges.\n"
                    "They sum to 1 everywhere, which is why a rigid translation is represented exactly.",
-                   17, MUTED).move_to([0, -2.85, 0]))
+                   17, MUTED).move_to([0, -3.0, 0]))
 
 
 class IsoparametricMap(Scene):
@@ -967,6 +972,16 @@ class IsoparametricMapStatic(Scene):
             txt.move_to([cx, -2.15, 0])
             g.add(txt)
             panels.add(g)
+        def ramp(c0, c1, n=24):
+            return VGroup(*[Rectangle(width=0.1, height=0.26, stroke_width=0, fill_opacity=1,
+                                      fill_color=interpolate_color(ManimColor(c0), ManimColor(c1), i / (n - 1)))
+                            for i in range(n)]).arrange(RIGHT, buff=0)
+        key = VGroup(TL("colour of each cell:", 20, MUTED),
+                     ramp(ROSE, "#FECDD3"), TL(r"$\det J<0$ (folded)", 20, ROSE),
+                     ramp("#DBEAFE", BLUE), TL(r"$\det J>0$, darker = larger", 20, BLUE)).arrange(RIGHT, buff=0.2)
+        key[3].shift(RIGHT * 0.5); key[4].shift(RIGHT * 0.5)
+        key.next_to(panels, DOWN, buff=0.3)
+        panels.add(key)
         head = header("The isoparametric map and det J",
                       "x(ξ) = Σ M<sub>a</sub>(ξ) x<sub>a</sub>; the colour shows det J, the local area change")
         head.next_to(panels, UP, buff=0.3)
@@ -1084,13 +1099,14 @@ class DofNumberingSpy(Scene):
             return g
 
         self.add(spy(K22, np.array([-5.3, -2.35, 0]), 2.0, BLUE),
-                 M(f"{K22.nnz} nonzeros of 324", 14, MUTED).move_to([-5.3, -3.55, 0]))
+                 M(f"{K22.nnz} nonzeros of 324", 16, MUTED).move_to([-5.3, -3.55, 0]))
         self.add(spy(Kp, np.array([-0.8, -0.2, 0]), 3.8, ROSE), spy(Kr, np.array([3.9, -0.2, 0]), 3.8, TEAL))
         self.add(M(f"random numbering: bandwidth {b1}", 17, ROSE).move_to([-0.8, 2.0, 0]),
                  M(f"after reverse Cuthill–McKee: bandwidth {b2}", 17, TEAL).move_to([3.9, 2.0, 0]))
         self.add(VGroup(M(f"Same matrix ({Kp.shape[0]} DOFs, {Kp.nnz} nonzeros), different order.", 16, MUTED),
-                        M("A banded order keeps the Cholesky factor's fill-in small.", 16, MUTED))
-                 .arrange(DOWN, buff=0.1).move_to([1.55, -2.75, 0]))
+                        M("A banded order keeps the Cholesky factor's fill-in small.", 16, MUTED),
+                        TL(r"Each square is a nonzero $K_{ij}$: row $i$ and column $j$ are DOF numbers", 16, INK))
+                 .arrange(DOWN, buff=0.1).move_to([1.55, -2.9, 0]))
 
 
 class RigidBodyModes(Scene):
@@ -1241,13 +1257,13 @@ class AssemblyScatter(Scene):
         cols = {1: BLUE, 2: ORANGE}
         table = VGroup(M("<b>element → global DOFs</b>", 16),
                        M("1 → [1, 2]", 16, BLUE), M("2 → [2, 3]", 16, ORANGE)).arrange(DOWN, buff=0.15).move_to([-4.6, 1.2, 0])
-        cs = 0.75
+        cs = 0.95
         gc = np.array([2.6, 0.1, 0])
         gpos = lambda r, c: gc + np.array([(c - 1) * cs, (1 - r) * cs, 0])
         grid = VGroup(*[Square(cs * 0.94, stroke_color=GRID, stroke_width=1.5).move_to(gpos(r, c)) for r in range(3) for c in range(3)])
         glabels = VGroup(*[M(f"{i + 1}", 15, MUTED).move_to(gpos(i, -1) + LEFT * 0.1) for i in range(3)],
                          *[M(f"{i + 1}", 15, MUTED).move_to(gpos(3, i) + UP * 0.1) for i in range(3)])
-        gtitle = T("global K (3×3)", 18, INK, BOLD).move_to(gc + UP * 1.55)
+        gtitle = T("global K (3×3)", 18, INK, BOLD).move_to(gc + UP * 1.85)
         self.play(FadeIn(table), FadeIn(grid), FadeIn(glabels), FadeIn(gtitle), run_time=0.8)
         vals = [[1, -1], [-1, 1]]
         acc = np.zeros((3, 3))
@@ -1257,33 +1273,33 @@ class AssemblyScatter(Scene):
             local = VGroup()
             for a in range(2):
                 for b in range(2):
-                    sq = Square(0.6, stroke_color=cols[e], fill_color=cols[e], fill_opacity=0.15).move_to(lc + [(b - 0.5) * 0.65, (0.5 - a) * 0.65, 0])
-                    local.add(VGroup(sq, T(str(vals[a][b]).replace("-", "−"), 18, cols[e], BOLD).move_to(sq)))
-            ltitle = M(f"K<sub>{e}</sub><sup>0</sup> (local 2×2)", 16, cols[e], BOLD).next_to(local, UP, buff=0.2)
+                    sq = Square(cs * 0.94, stroke_color=cols[e], fill_color=cols[e], fill_opacity=0.15).move_to(lc + [(b - 0.5) * cs, (0.5 - a) * cs, 0])
+                    local.add(VGroup(sq, TX(str(vals[a][b]), 22, cols[e]).move_to(sq)))
+            ltitle = M(f"element {e} stiffness (local 2×2)", 16, cols[e], BOLD).next_to(local, UP, buff=0.2)
             self.play(FadeIn(local), FadeIn(ltitle), table[e].animate.scale(1.15), run_time=0.6)
             moves, news = [], []
             for a in range(2):
                 for b in range(2):
                     r, c = dofs[a], dofs[b]
                     acc[r, c] += vals[a][b]
-                    moves.append(local[2 * a + b].animate.move_to(gpos(r, c)).scale(0.9))
+                    moves.append(local[2 * a + b].animate.move_to(gpos(r, c)))
             self.play(*moves, run_time=1.2)
             for a in range(2):
                 for b in range(2):
                     r, c = dofs[a], dofs[b]
                     if (r, c) in texts:
                         old = texts[(r, c)]
-                        summ = T(f"{int(acc[r, c] - vals[a][b])} + {vals[a][b]}".replace("-", "−"), 16, PURPLE, BOLD).move_to(gpos(r, c))
+                        summ = TX(f"{int(acc[r, c] - vals[a][b])}+{vals[a][b]}", 22, PURPLE).move_to(gpos(r, c))
                         self.play(FadeOut(old), FadeOut(local[2 * a + b][1]), FadeIn(summ), run_time=0.6)
                         self.wait(1.9)  # let the reader see the sum before it collapses
                         tot = VGroup(Square(cs * 0.94, stroke_color=PURPLE, fill_color=PURPLE, fill_opacity=0.15).move_to(gpos(r, c)),
-                                     T(str(int(acc[r, c])), 20, PURPLE, BOLD).move_to(gpos(r, c)))
+                                     TX(str(int(acc[r, c])), 22, PURPLE).move_to(gpos(r, c)))
                         self.play(FadeOut(local[2 * a + b][0]), ReplacementTransform(summ, tot), run_time=0.8)
                         texts[(r, c)] = tot
                     else:
                         texts[(r, c)] = local[2 * a + b]
             self.play(table[e].animate.scale(1 / 1.15), FadeOut(ltitle), run_time=0.3)
-        zeros = VGroup(*[T("0", 18, MUTED).move_to(gpos(r, c)) for r, c in ((0, 2), (2, 0))])
+        zeros = VGroup(*[TX("0", 22, MUTED).move_to(gpos(r, c)) for r, c in ((0, 2), (2, 0))])
         self.play(FadeIn(zeros), run_time=0.4)
         self.wait(2.5)
         part1 = VGroup(table, grid, glabels, gtitle, zeros, *texts.values())
@@ -1611,8 +1627,8 @@ class GalerkinProjection(Scene):
             Line(c2p(s0x, s0y), c2p(s0x + 1, s0y - 2 * np.log10(2)), color=MUTED, stroke_width=2),
         )
         tt = M("÷4 per halving: O(h²)", 15, MUTED).next_to(tri, UP, buff=0.08)
-        rows = [M("c<sub>h</sub> / c", 17, INK, BOLD)] + [
-            M(f"{int(r['n_through_depth']):>2d}:  {r['ratio']:.4f}", 17, INK) for r in runs
+        rows = [M("elements → c<sub>h</sub> / c", 16, INK, BOLD)] + [
+            M(f"{int(r['n_through_depth']):>2d}  →  {r['ratio']:.4f}", 16, INK) for r in runs
         ]
         table = VGroup(*rows).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([5.85, -0.45, 0])
         cap = M(f"pure bending of a 4 × 1 beam, exact c = M²L/(EI) = {d['c_exact']:g}; Q4, plane stress, TopOpt.jl", 15, MUTED)
@@ -1773,28 +1789,39 @@ class GalerkinTests(Scene):
         sup = _hatch_wall(c2p(0, -0.6)[0], c2p(0, -0.6)[1], c2p(0, 0.6)[1])
         vlab = TL(r"$v_h=\sum_i c_i\,N_i$", 21, PURPLE).move_to([-4.6, 1.75, 0])
         note = TL(r"node 0 is fixed: no test function there", 15, MUTED).move_to([-3.4, -3.05, 0])
-        # right: the system, row by row
+        # right: the assembled system, one coloured row per test function
         right = rounded_panel([3.55, -0.45], 6.7, 5.6)
-        K = [[2, -1, 0, 0], [-1, 2, -1, 0], [0, -1, 2, -1], [0, 0, -1, 1]]
+        K = [["2", "-1", "0", "0"], ["-1", "2", "-1", "0"], ["0", "-1", "2", "-1"], ["0", "0", "-1", "1"]]
         f = ["1", "1", "1", r"\tfrac12"]
+        top = TL(r"Testing with $N_i$ gives row $i$ of $K\,u=f$", 18, INK, BOLD).move_to([3.55, 2.02, 0])
+        defs = TL(r"$K_{ij}=a(N_j,N_i)=\int EA\,N_j'\,N_i'\,dx$, \quad $f_i=\ell(N_i)=\int q\,N_i\,dx$", 16).move_to([3.55, 1.55, 0])
+        dy, x0 = 0.5, 3.55
+        ys = [0.55 - k * dy for k in range(4)]
+        kx = [x0 - 1.1 + 0.56 * j for j in range(4)]
+        ux, ex, fx = x0 + 1.45, x0 + 1.95, x0 + 2.45
         rows = VGroup()
         for i in range(4):
-            tint = Rectangle(width=6.2, height=0.62, fill_color=cols[i], fill_opacity=0.10, stroke_width=0)
-            lab = TL(rf"test with $N_{i + 1}$:", 17, cols[i])
-            ent = TX(r"\begin{matrix}" + "&".join(str(k) for k in K[i]) + r"\end{matrix}", 21)
-            eqs = TX(rf"u\;=\;{f[i]}", 21)
-            row = VGroup(lab, ent, eqs).arrange(RIGHT, buff=0.35)
-            tint.move_to(row)
-            rows.add(VGroup(tint, row))
-        rows.arrange(DOWN, buff=0.12).move_to([3.55, 0.15, 0])
-        for r in rows:
-            r[1][1].move_to([4.05, r[1][1].get_center()[1], 0])
-            r[1][0].next_to(r[1][1], LEFT, buff=0.35)
-            r[1][2].next_to(r[1][1], RIGHT, buff=0.35)
-        top = TL(r"row $i$ of $Ku=f$:\; $K_{ij}=a(N_j,N_i)$,\; $f_i=\ell(N_i)$", 18).move_to([3.55, 1.85, 0])
-        bottom = _tl_lines([r"bar: $EA=1$, elements of length 1, $q=1$",
-                            r"a row for node 0 would contain the unknown reaction"], 15, MUTED).move_to([3.55, -2.75, 0])
-        self.add(head, left, ax, g, sup, vlab, note, right, top, rows, bottom)
+            rows.add(Rectangle(width=6.3, height=0.44, fill_color=cols[i], fill_opacity=0.12, stroke_width=0).move_to([x0, ys[i], 0]))
+            rows.add(TX(rf"N_{i + 1}", 20, cols[i]).move_to([x0 - 2.35, ys[i], 0]))
+            for j in range(4):
+                rows.add(TX(K[i][j].replace("-", "-"), 20).move_to([kx[j], ys[i], 0]))
+            rows.add(TX(rf"u_{i + 1}", 20).move_to([ux, ys[i], 0]))
+            rows.add(TX(f[i], 20).move_to([fx, ys[i], 0]))
+        rows.add(TX("=", 22).move_to([ex, (ys[0] + ys[3]) / 2, 0]))
+
+        def bracket(xl, xr):
+            yt, yb, t = ys[0] + 0.27, ys[3] - 0.27, 0.08
+            return VGroup(VMobject(color=INK, stroke_width=2).set_points_as_corners([[xl + t, yt, 0], [xl, yt, 0], [xl, yb, 0], [xl + t, yb, 0]]),
+                          VMobject(color=INK, stroke_width=2).set_points_as_corners([[xr - t, yt, 0], [xr, yt, 0], [xr, yb, 0], [xr - t, yb, 0]]))
+        rows.add(bracket(kx[0] - 0.32, kx[3] + 0.3), bracket(ux - 0.3, ux + 0.3), bracket(fx - 0.25, fx + 0.25))
+        rows.add(TL("test with", 16, MUTED).move_to([x0 - 2.35, ys[0] + 0.5, 0]), TL("K", 16, MUTED).move_to([(kx[1] + kx[2]) / 2, ys[0] + 0.5, 0]), TL("u", 16, MUTED).move_to([ux, ys[0] + 0.5, 0]),
+                 TL("f", 16, MUTED).move_to([fx, ys[0] + 0.5, 0]))
+        bottom = _tl_lines([r"diagonal 2: $N_i$ spans two elements, each gives $1\cdot1$",
+                            r"$-1$: neighbours share one element, $(+1)(-1)=-1$",
+                            r"0: the hats do not overlap",
+                            r"last row: $N_4$ is half a hat, so $K_{44}=1$, $f_4=\tfrac12$",
+                            r"($EA=1$, elements of length 1, load $q=1$)"], 16, MUTED, buff=0.08).move_to([3.55, -2.25, 0])
+        self.add(head, left, ax, g, sup, vlab, note, right, top, defs, rows, bottom)
 
 
 class QuadratureExactness(Scene):
@@ -1904,7 +1931,7 @@ class ConvergenceRates(Scene):
         c2pl = panels[1][3]
         self.add(slope(c2pl, -2.9, -2.85, 1.09, r"slope $2\lambda=1.09$", MUTED))
         nb = TL(r"$\times4$ per halving with Q4, $\times16$ with Q9", 15, MUTED).move_to([-3.55, -3.55, 0])
-        nl = TL(r"corner: $u\sim r^{0.544}$; both degrees converge at the same rate", 15, MUTED).move_to([3.55, -3.55, 0])
+        nl = TL(r"corner: $u\sim r^{\lambda}$, $\lambda=0.544$; both degrees converge alike", 16, MUTED).move_to([3.55, -3.55, 0])
         self.add(head, nb, nl)
 
 
@@ -1921,7 +1948,7 @@ class _TestFunctionBase(Scene):
         self.k = (np.pi / 6) ** 2
         head = header(self.title, TL(self.subtitle, 20, MUTED))
         panel = rounded_panel([-1.65, -0.62], 9.7, 5.55)
-        self.c2p, ax = make_plot_axes((-5.95, -3.0), 8.4, 4.3, (0, 3), (-1.25, 1.25), [0, 1, 2, 3], [-1, 0, 1],
+        self.c2p, ax = make_plot_axes((-5.95, -3.0), 8.4, 3.85, (0, 3), (-1.25, 1.25), [0, 1, 2, 3], [-1, 0, 1],
                                       x_label=None, y_label=None)
         c2p = self.c2p
         zero = DashedLine(c2p(0, 0), c2p(3, 0), color=GRID, stroke_width=1.5, dash_length=0.08)
@@ -2062,9 +2089,9 @@ class TestFunctionGalerkin(_TestFunctionBase):
             return lambda x: np.clip(1 - np.abs(x - (node - 1)), 0, None)
 
         a1 = self.caption(r"$u_h$ is linear in each element: $r=-1$ inside, force jumps at the nodes")
-        jumps = VGroup(TL(r"jump $1$", 16, ORANGE).next_to(c2p(1.0, 0.45), RIGHT, buff=0.1),
-                       TL(r"jump $1$", 16, ORANGE).next_to(c2p(2.0, 0.45), RIGHT, buff=0.1),
-                       TL(r"$EA\,u_h'(L)-F=\tfrac12$", 16, ORANGE).next_to(c2p(3.0, 0.22), LEFT, buff=0.12))
+        jumps = VGroup(TL(r"jump $1$", 16, ORANGE).next_to(c2p(1.0, 0.55), LEFT, buff=0.1),
+                       TL(r"jump $1$", 16, ORANGE).next_to(c2p(2.0, 0.55), LEFT, buff=0.1),
+                       TL(r"jump $\tfrac12$", 16, ORANGE).next_to(c2p(3.0, 0.3), LEFT, buff=0.1))
         self.play(FadeIn(a1), FadeIn(jumps), run_time=0.8)
         self.wait(2.5, frozen_frame=False)
         # show the three test functions the method uses

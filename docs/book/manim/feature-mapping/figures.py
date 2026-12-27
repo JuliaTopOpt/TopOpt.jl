@@ -184,7 +184,8 @@ class MMCComponent(Scene):
             legend_row(M("φ &gt; 0  inside", 16, INK), BLUE),
             legend_row(M("φ &lt; 0  outside", 16, INK), ORANGE),
             legend_row(M("φ = 0  boundary", 16, INK), INK),
-        ).arrange(RIGHT, buff=0.22).move_to([-3.45, -2.6, 0])
+            legend_row(M("l(x′): half-width at x′", 16, INK), ROSE),
+        ).arrange_in_grid(rows=2, cols=2, buff=(0.4, 0.1), col_alignments="ll").move_to([-3.45, -2.6, 0])
         self.add(panel_l, im, outline, axis, dot, lc, lL, t1l, t2l, lt1, lt2, arc, href, lth, leg)
 
         # right top: the smoothed Heaviside function
@@ -266,7 +267,8 @@ def run_figure(scene, name, title, subtitle, ref=None):
     vpts = [c2v(k, min(max(v, 0.3), 0.6)) for k, v in zip(ks, hist[:, 2])]
     vcurve = VMobject(stroke_color=TEAL, stroke_width=3).set_points_as_corners(vpts)
     vl = DashedLine(c2v(0, 0.4), c2v(kmax, 0.4), color=MUTED, stroke_width=2, dash_length=0.08)
-    scene.add(axv, vcurve, vl)
+    vlt = T("dashed: bound 0.4", 16, MUTED).next_to(c2v(kmax, 0.6), DOWN, buff=0.05, aligned_edge=RIGHT)
+    scene.add(axv, vcurve, vl, vlt)
 
 
 class MMCRun(Scene):
@@ -355,8 +357,8 @@ class MMC3DRun(Scene):
         hist = _history("mmc3d")
         rhos = [np.array(list(map(float, l.split()))) for l in open(DATA / "mmc3d_rho.txt") if l.strip()]
         self.add(header("Moving morphable components in 3D: the MMC3d MBB beam",
-                        f"24 components (216 variables) on a quarter model, 60 × 10 × 20 bricks, volume ≤ 0.25; "
-                        f"final compliance {hist[-1, 1]:.2f} after {int(hist[-1, 0])} iterations (Du et al. 2022: 40.76)"))
+                        f"24 components (216 variables), quarter model 60 × 10 × 20, volume ≤ 0.25; "
+                        f"final c = {hist[-1, 1]:.2f} after {int(hist[-1, 0])} iterations"))
         view = np.array([0.45, -1.0, 0.55])
         view = view / np.linalg.norm(view)
         e1 = np.cross([0, 0, 1], view)
@@ -391,7 +393,9 @@ class MMC3DRun(Scene):
         vcurve = VMobject(stroke_color=TEAL, stroke_width=3).set_points_as_corners(
             [c2v(k, min(max(v, 0.1), 0.4)) for k, v in zip(ks, hist[:, 2])])
         vl = DashedLine(c2v(0, 0.25), c2v(kmax, 0.25), color=MUTED, stroke_width=2, dash_length=0.08)
-        self.add(axg, curve, rl, axv, vcurve, vl)
+        rlt = T("dashed: Du et al. 2022, 40.76", 16, MUTED).next_to(c2p(kmax, hi), DOWN, buff=0.05, aligned_edge=RIGHT)
+        vlt = T("dashed: bound 0.25", 16, MUTED).next_to(c2v(kmax, 0.4), DOWN, buff=0.05, aligned_edge=RIGHT)
+        self.add(axg, curve, rl, axv, vcurve, vl, rlt, vlt)
 
 
 # ---------------------------------------------------------------------------
@@ -457,6 +461,8 @@ class CapsuleCombine(Scene):
                 self.add(_capsule_outline(xc, xc[4], to_scene, AXIS, stroke_width=1.4, dashed=True))
             x0 = origin[0] + (col + 0.5) * cs
             self.add(Line([x0, origin[1], 0], [x0, origin[1] + ny * cs, 0], color=colr, stroke_width=3))
+            if k == 0:
+                self.add(T("line: the slice x = 44.5, plotted below", 15, MUTED).move_to([cx, -0.55, 0]))
             self.add(T(titles[key], 19, colr, BOLD).move_to([cx, origin[1] + ny * cs + 0.38, 0]))
 
         # slice plot

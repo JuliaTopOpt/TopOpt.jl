@@ -100,7 +100,7 @@ class NodalQuadratureMap(Scene):
             q_dots.add(dot)
         xq_lab = M("x<sub>q</sub>", 18, INK, BOLD).next_to(q_dots[3], UP, buff=0.09)
         q_vals = VGroup(*[
-            M(f"H<sub>b</sub> = {hq:.2f}", 13, INK).next_to(q_dots[k], DOWN if k < 2 else UP, buff=0.07)
+            M(f"{hq:.2f}", 16, INK).next_to(q_dots[k], RIGHT if gpts[k][0] < 0 else LEFT, buff=0.08)
             for k, hq in enumerate(Hq)
         ])
 
@@ -110,8 +110,10 @@ class NodalQuadratureMap(Scene):
             M("4 Gauss points, w<sub>q</sub> = 1/4, b = h/2", 17, MUTED),
             M(f"quadrature α<sub>e</sub> = {alpha_q:.3f}", 20, BLUE, BOLD),
             M(f"geometric (marching squares) α<sub>e</sub> = {alpha_geo:.3f}", 17, ROSE),
+            M("corners: nodal φ<sub>a</sub>;  blue region: φ<sub>h</sub> &gt; 0", 16, MUTED),
+            M("dots: Gauss points labelled with H<sub>b</sub>", 16, MUTED),
         ).arrange(DOWN, buff=0.2)
-        formula.move_to([2.15, -0.20, 0])
+        formula.move_to([2.15, -0.40, 0])
 
         self.add(
             head,
@@ -387,7 +389,7 @@ class ScaleAndProjection(Scene):
         L.add(M("moving it: a hidden degree of freedom (flattening φ creates gray).", 13, MUTED).move_to([-3.55, -3.25, 0]))
         c2q, ax2 = make_plot_axes(origin=(0.95, -2.1), width=5.4, height=2.4, xlim=(0, 1), ylim=(0, 1.05),
                                   xticks=[0, 0.25, 0.5, 0.75, 1], yticks=[0, 0.5, 1], x_label="input ρ (density) or ½ + t (signed distance)",
-                                  y_label="output", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.5)
+                                  y_label="output", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.7)
         R = VGroup(ax2, M("H<sub>b</sub> versus density projections (β = 8)", 17, INK, BOLD).move_to([3.55, 1.9, 0]))
         beta, eta = 8.0, 0.5
         guest = lambda r: 1 - np.exp(-beta * r) + r * np.exp(-beta)
@@ -396,7 +398,7 @@ class ScaleAndProjection(Scene):
         R.add(plot_curve(c2q, wls, (0, 1), TEAL, 3.2))
         R.add(plot_curve(c2q, lambda r: H_b(r - 0.5, 1 / beta), (0, 1), BLUE, 3.0, dashed=True, num_dashes=30))
         R.add(VGroup(legend_row("Guest: 1 − e<sup>−βρ</sup> + ρe<sup>−β</sup>", AMBER), legend_row("tanh projection, η = ½", TEAL),
-                     legend_row("H<sub>b</sub>(ρ − ½), b = 1/β", BLUE, dashed=True)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to([3.55, 0.95, 0]))
+                     legend_row("H<sub>b</sub>(ρ − ½), b = 1/β (lies on the tanh curve)", BLUE, dashed=True)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to([3.55, 0.95, 0]))
         R.add(M("Same tanh shape, different job: H<sub>b</sub> turns a signed distance into", 13, MUTED).move_to([3.55, -2.95, 0]))
         R.add(M("an area fraction; projections push a filtered density toward 0 or 1.", 13, MUTED).move_to([3.55, -3.25, 0]))
         self.add(head, lp, rp, L, R)
@@ -443,13 +445,13 @@ class PullbackNumbers(Scene):
             "2 × 2 cells sharing the centre node a, b = h/2; J is linear in α with cotangents ᾱ<sub>e</sub> = ∂J/∂α<sub>e</sub>",
         )
         out = VGroup()
-        sz = 1.75
+        sz = 1.6
         for k, (ttl, sub) in enumerate([("Forward: nudge φ<sub>a</sub>", "column a of A: ∂α<sub>e</sub>/∂φ<sub>a</sub>"),
                                         ("Reverse: gather the cotangents", "g<sub>a</sub> = Σ<sub>e</sub> ᾱ<sub>e</sub> ∂α<sub>e</sub>/∂φ<sub>a</sub>")]):
             cx = -3.6 + 7.2 * k
             out.add(rounded_panel([cx, -0.45, 0], 6.6, 5.3))
-            out.add(M(ttl, 18, INK, BOLD).move_to([cx, 1.9, 0]))
-            out.add(M(sub, 15, MUTED).move_to([cx, 1.55, 0]))
+            out.add(M(ttl, 18, INK, BOLD).move_to([cx, 1.95, 0]))
+            out.add(M(sub, 16, MUTED).move_to([cx, 1.6, 0]))
             org = np.array([cx - sz, -2.2, 0])
             P = lambda i, j, org=org: org + np.array([i * sz, j * sz, 0])
             for j in range(2):
@@ -457,25 +459,27 @@ class PullbackNumbers(Scene):
                     sq = Square(side_length=sz, stroke_color=INK, stroke_width=1.5, fill_color=interpolate_color(ManimColor("#FEF3C7"), ManimColor("#BFDBFE"), a0[j, i]), fill_opacity=1).move_to(P(i + 0.5, j + 0.5))
                     out.add(sq)
                     if k == 0:
-                        out.add(M(f"α = {a0[j, i]:.3f}", 13, INK).move_to(P(i + 0.5, j + 0.62)))
-                        out.add(M(f"∂α/∂φ<sub>a</sub> = {A_an[j, i]:.3f}", 12, BLUE, BOLD).move_to(P(i + 0.5, j + 0.32)))
+                        out.add(M(f"α = {a0[j, i]:.3f}", 16, INK).move_to(P(i + 0.5, j + 0.72)))
+                        out.add(VGroup(M("∂α/∂φ<sub>a</sub>", 16, BLUE, BOLD), M(f"= {A_an[j, i]:.3f}", 16, BLUE, BOLD)).arrange(DOWN, buff=0.05).move_to(P(i + 0.5, j + 0.36)))
                     else:
-                        out.add(M(f"ᾱ = {abar[j, i]:+.1f}", 13, ROSE, BOLD).move_to(P(i + 0.5, j + 0.62)))
-                        out.add(M(f"× {A_an[j, i]:.3f}", 13, INK).move_to(P(i + 0.5 + (0.1 if i else -0.1), j + 0.32)))
+                        far = 0.66 if j == 1 else 0.34  # keep the text on the side away from the centre node
+                        out.add(M(f"ᾱ = {abar[j, i]:+.1f}", 16, ROSE, BOLD).move_to(P(i + 0.5, j + far + 0.13)))
+                        out.add(M(f"× {A_an[j, i]:.3f}", 16, INK).move_to(P(i + 0.5, j + far - 0.13)))
                         c = P(i + 0.5, j + 0.5)
                         # arrow tips stop short of the node so the "a" and nodal-value labels stay clear
-                        out.add(arrow(c + 0.42 * (P(1, 1) - c), P(1, 1) + 0.45 * (c - P(1, 1)) / np.linalg.norm(c - P(1, 1)), color=TEAL, stroke_width=3, tip_length=0.1))
+                        out.add(arrow(c + 0.2 * (P(1, 1) - c), P(1, 1) + 0.45 * (c - P(1, 1)) / np.linalg.norm(c - P(1, 1)), color=TEAL, stroke_width=3, tip_length=0.1))
             for j in range(3):
                 for i in range(3):
-                    out.add(T(f"{phi[j, i]:+.1f}", 12, BLUE if phi[j, i] > 0 else AMBER, BOLD).move_to(P(i, j) + np.array([-0.2, -0.15, 0])))
+                    out.add(T(f"{phi[j, i]:+.1f}", 16, BLUE if phi[j, i] > 0 else AMBER, BOLD).move_to(P(i, j) + np.array([-0.3 if i < 2 else 0.3, -0.18 if j < 2 else 0.18, 0])))
             out.add(Dot(P(1, 1), radius=0.09, color=ORANGE))
             out.add(T("a", 16, ORANGE, BOLD).move_to(P(1, 1) + np.array([0.18, 0.18, 0])))
-        out.add(M(f"Σ<sub>e</sub> ∂α<sub>e</sub>/∂φ<sub>a</sub> = {A_an.sum():.3f}; finite-difference check: max error {abs(A_col - A_an).max():.1e}", 13.5, INK).move_to([-3.6, -2.8, 0]))
-        out.add(M(f"g<sub>a</sub> = {g_c:.4f}   (finite difference of J: {g_fd:.4f})", 16, TEAL, BOLD).move_to([3.6, -2.8, 0]))
+        out.add(VGroup(M(f"Σ<sub>e</sub> ∂α<sub>e</sub>/∂φ<sub>a</sub> = {A_an.sum():.3f}", 16, INK),
+                       M(f"finite-difference check: max error {abs(A_col - A_an).max():.1e}", 16, MUTED)).arrange(DOWN, buff=0.05).move_to([-3.6, -2.8, 0]))
+        out.add(VGroup(M(f"g<sub>a</sub> = {g_c:.4f}", 16, TEAL, BOLD), M(f"finite difference of J: {g_fd:.4f}", 16, MUTED)).arrange(DOWN, buff=0.05).move_to([3.6, -2.8, 0]))
         notes = VGroup(
-            M("Nodal values are printed at the grid nodes (blue +, amber −).", 14, MUTED),
-            M("Reverse mode never forms A: it multiplies each cell's cotangent by its local entries and adds them at the node.", 14, MUTED),
-        ).arrange(DOWN, buff=0.07).move_to([0, -3.6, 0])
+            M("Numbers at the grid nodes: nodal values φ (blue +, amber −). Cell colour: α (amber 0 → blue 1).", 16, MUTED),
+            M("Reverse mode never forms A: it multiplies each cell's cotangent by its local entry and adds the products at the node.", 16, MUTED),
+        ).arrange(DOWN, buff=0.06).move_to([0, -3.6, 0])
         self.add(head, out, notes)
 
 
@@ -577,7 +581,9 @@ class OneDNodalMap(Scene):
             for x, h in zip(xq, hq):
                 g.add(Dot(c2q(x, h), radius=0.055, color=ROSE))
         g.add(VMobject().set_points_as_corners([c2q(x, y) for x, y in zip(xx, H_b(ph, b))]).set_stroke(ROSE, 2.5))
-        g.add(VGroup(legend_row("H<sub>b</sub>(φ<sub>h</sub>(x))", ROSE), legend_row("α<sub>e</sub> = mean of the two samples (bars)", "#93C5FD")).arrange(RIGHT, buff=0.6).move_to([0, -0.55, 0]))
+        g.add(VGroup(VGroup(Dot(radius=0.07, color=BLUE), M("φ<sub>a</sub> &gt; 0", 16, INK), Dot(radius=0.07, color=AMBER), M("φ<sub>a</sub> &lt; 0", 16, INK)).arrange(RIGHT, buff=0.12),
+                     legend_row("H<sub>b</sub>(φ<sub>h</sub>(x)), dots: Gauss samples", ROSE, font_size=16),
+                     legend_row("α<sub>e</sub> = mean of the two samples (bars)", "#93C5FD", font_size=16)).arrange(RIGHT, buff=0.6).move_to([0, -0.55, 0]))
         notes = M("Only cells within a few b of a zero crossing have 0 &lt; α<sub>e</sub> &lt; 1, and only their nodes receive a sizeable gradient.", 14, MUTED).move_to([0, -3.85, 0])
         self.add(head, g, notes)
 
