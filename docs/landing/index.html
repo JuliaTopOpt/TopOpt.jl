@@ -55,12 +55,10 @@
               radial-gradient(700px 380px at 0% 100%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%),
               var(--page); }
     .hero .wrap { display:grid; grid-template-columns:1.1fr 1fr; gap:3rem; align-items:center; padding-top:4.2rem; padding-bottom:4.2rem; }
-    .eyebrow { display:inline-flex; align-items:center; gap:.5rem; margin:0 0 1.1rem; padding:.28rem .75rem; border-radius:999px;
-               background:var(--accent-tint); color:var(--accent-strong); font-size:.82rem; font-weight:650; letter-spacing:.02em; }
-    .eyebrow .dot { width:7px; height:7px; border-radius:50%; background:var(--accent); }
     h1 { margin:0 0 1rem; color:var(--ink); font-size:clamp(2.2rem, 4.2vw, 3.15rem); line-height:1.06; letter-spacing:-.03em; font-weight:800; }
     h1 .accent { background:linear-gradient(120deg, var(--accent), #389826 55%, #9558b2); -webkit-background-clip:text; background-clip:text; color:transparent; }
-    .lead { margin:0 0 1.6rem; font-size:1.1rem; max-width:34rem; }
+    .lead { margin:0 0 1rem; font-size:1.06rem; max-width:36rem; }
+    .lead + .actions { margin-top:1.6rem; }
     .actions { display:flex; flex-wrap:wrap; gap:.75rem; margin-bottom:1.4rem; }
     .btn { display:inline-flex; align-items:center; gap:.5rem; padding:.75rem 1.2rem; border-radius:10px; font-weight:650;
            text-decoration:none; border:1px solid transparent; transition:transform .12s, box-shadow .12s, background .12s; }
@@ -68,13 +66,6 @@
     .btn.primary:hover { transform:translateY(-1px); background:var(--accent); }
     .btn.secondary { background:var(--card); color:var(--ink); border-color:var(--line); }
     .btn.secondary:hover { border-color:var(--accent); }
-    .install { display:inline-flex; align-items:center; gap:.6rem; padding:.45rem .45rem .45rem .9rem; border-radius:10px;
-               background:var(--code); color:#e2e8f0; font:500 .92rem/1 var(--mono); }
-    .install .prompt { color:#4ade80; }
-    .install button { display:inline-flex; align-items:center; gap:.35rem; padding:.4rem .6rem; border:0; border-radius:7px; cursor:pointer;
-                      background:rgba(255,255,255,.08); color:#cbd5e1; font:600 .78rem/1 var(--font); }
-    .install button:hover { background:rgba(255,255,255,.16); color:#fff; }
-    .install svg { width:14px; height:14px; }
 
     .showcase { margin:0; padding:.6rem; border:1px solid var(--line); border-radius:18px; background:var(--card); box-shadow:var(--shadow); }
     .showcase img { display:block; width:100%; height:auto; border-radius:12px; background:#fff; }
@@ -142,25 +133,24 @@
     <section class="hero">
       <div class="wrap">
         <div>
-          <p class="eyebrow"><span class="dot"></span>Continuum and truss · 2D and 3D</p>
           <h1>Topology optimization <span class="accent">in Julia</span></h1>
           <p class="lead">
-            TopOpt.jl decides where to put material so a structure is as stiff, cool or
-            strong as possible for what it weighs. It covers the whole loop in one package:
-            finite-element analysis for structures and heat, density, level-set and
-            feature-mapping designs, differentiable objectives and constraints, and
-            optimizers such as MMA, Ipopt, TOBS, BESO and GESO.
+            TopOpt.jl is an open-source Julia package for topology optimization: finding the
+            best distribution of material inside a design domain for given loads, supports
+            and constraints. It covers continuum and truss structures in 2D and 3D, linear
+            and nonlinear mechanics, and heat conduction.
+          </p>
+          <p class="lead">
+            Designs can be described by element densities, level sets, B-splines or
+            geometric features, and optimized with gradient-based methods such as MMA,
+            Ipopt and augmented Lagrangian, or with TOBS, BESO and GESO. Objectives and
+            constraints, from compliance and volume to stress, buckling, compliant
+            mechanisms and load uncertainty, are composable and differentiable through
+            automatic differentiation.
           </p>
           <div class="actions">
             <a class="btn primary" id="cta-docs" href="stable/">Get started <span aria-hidden="true">→</span></a>
             <a class="btn secondary" id="cta-tutorials" href="stable/tutorials/">Browse tutorials</a>
-          </div>
-          <div class="install" aria-label="Install command">
-            <span><span class="prompt">pkg&gt;</span> add TopOpt</span>
-            <button type="button" id="copy-install" aria-label="Copy install command">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
-              <span id="copy-label">Copy</span>
-            </button>
           </div>
         </div>
         <figure class="showcase">
@@ -264,13 +254,6 @@
 
     var info = null;
     select.addEventListener("change", function () { apply(info); });
-
-    document.getElementById("copy-install").addEventListener("click", function () {
-      var label = document.getElementById("copy-label");
-      function done(text) { label.textContent = text; setTimeout(function () { label.textContent = "Copy"; }, 1600); }
-      if (navigator.clipboard) navigator.clipboard.writeText("add TopOpt").then(function () { done("Copied"); }, function () { done("Failed"); });
-      else done("Failed");
-    });
 
     fetch("versions.json", { cache: "no-cache" })
       .then(function (r) { return r.ok ? r.json() : null; })
