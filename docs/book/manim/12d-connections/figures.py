@@ -407,7 +407,7 @@ class TrustRegionVelocity(Scene):
         def area(lmb):
             return float(np.sum(np.clip(-tau * (Gfield + lmb), -vmax, vmax)) * ds)
         c2q, axes2 = make_plot_axes(
-            origin=(0.85, -2.3), width=5.6, height=3.4, xlim=(-2.5, 3.0), ylim=(-4.2, 4.2),
+            origin=(0.95, -2.3), width=5.5, height=3.4, xlim=(-2.5, 3.0), ylim=(-4.2, 4.2),
             xticks=[-2, -1, 0, 1, 2, 3], yticks=[-4, -2, 0, 2, 4], x_label="volume multiplier λ", y_label="∫ V<sub>n</sub> ds",
             label_font=16, tick_font=13, x_label_buff=0.42, y_label_buff=0.45,
         )

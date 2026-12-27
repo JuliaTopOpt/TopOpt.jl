@@ -348,7 +348,7 @@ class TOBSFilterChoice(Scene):
             self.add(Group(T(title, 15, INK, BOLD), im).arrange(DOWN, buff=0.1).move_to([-4.2, y0, 0]))
             n = len(hist) - 1
             lo, hi = 20, 60
-            c2p, ax = make_plot_axes(origin=(-0.4, y0 - 0.95), width=6.4, height=1.8, xlim=(0, n), ylim=(lo, hi),
+            c2p, ax = make_plot_axes(origin=(-0.4, y0 - 0.82), width=6.4, height=1.67, xlim=(0, n), ylim=(lo, hi),
                                      xticks=[0, 50, 100, 150], yticks=[20, 40, 60],
                                      x_label="iteration", y_label="compliance",
                                      tick_font=11, label_font=13, x_label_buff=0.3, y_label_buff=0.5)

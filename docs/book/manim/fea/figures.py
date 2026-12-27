@@ -1065,7 +1065,8 @@ class HourglassMode(Scene):
             M("Zero-energy modes make K singular or", 16, ROSE),
             M("produce spurious buckling modes.", 16, ROSE),
         ).arrange(DOWN, buff=0.14).move_to(pc))
-        self.play(tr.animate.set_value(6 * np.pi), run_time=9, rate_func=linear)  # same speed, one more cycle
+        # same speed; stop at the largest deformation so the final frame (the poster) shows the mode
+        self.play(tr.animate.set_value(5.5 * np.pi), run_time=8.25, rate_func=linear)
         self.wait(5.5)  # the side panel has about 45 words
 
 
@@ -1173,6 +1174,8 @@ class RigidBodyModes(Scene):
             tr.set_value(0)
             self.play(tr.animate.set_value(2 * np.pi), run_time=2.4, rate_func=linear)
             self.wait(0.9)  # hold each mode's label at rest
+        # end displaced, so the final frame (the poster) shows the rotation against the grey reference grid
+        self.play(tr.animate.set_value(np.pi / 2), run_time=0.6)
         self.wait(3.0)
 
 

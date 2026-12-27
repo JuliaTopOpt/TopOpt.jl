@@ -928,7 +928,7 @@ class NewtonIterates(Scene):
             cx = -3.5 + 7.0 * k
             out.add(rounded_panel([cx, -0.45, 0], 6.6, 5.4))
             out.add(T(ttl, 19, INK, BOLD).move_to([cx, 1.95, 0]))
-            c2p, axes = make_plot_axes(origin=(cx - 2.7, -2.1), width=5.5, height=3.4, xlim=(-0.5, 8), ylim=(5, 36),
+            c2p, axes = make_plot_axes(origin=(cx - 2.58, -2.02), width=5.38, height=3.32, xlim=(-0.5, 8), ylim=(5, 36),
                                        xticks=[0, 2, 4, 6, 8], yticks=[10, 20, 30], x_label="λ = λ<sub>f</sub>, weight on the objective sensitivity",
                                        y_label="A(λ)", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.55)
             out.add(axes)
@@ -1009,6 +1009,8 @@ class FastMarchingSets(Scene):
             rows = VGroup(T("heap (smallest first)", 16, INK, BOLD))
             for v, i, j in trial:
                 rows.add(T(f"node ({i:2d},{j:2d})   d = {v:.2f}", 14, ORANGE))
+            if not trial:
+                rows.add(T("empty: every node is frozen", 14, MUTED))
             rows.arrange(DOWN, aligned_edge=LEFT, buff=0.09).move_to([4.45, 0.55, 0])
             nacc = int(acc.sum())
             g.add(rows)

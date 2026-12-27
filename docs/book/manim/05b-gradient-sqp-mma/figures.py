@@ -712,7 +712,7 @@ class MMAVariants(Scene):
                 ("sweep_1.05_0.7", "MMA87, s_incr = 1.05", TEAL, True),
                 ("sweep_1.5_0.7", "MMA87, s_incr = 1.5", ROSE, False),
                 ("sweep_1.2_0.5", "MMA87, s_decr = 0.5", AMBER, True),
-                ("sweep_1.2_0.9", "MMA87, s_decr = 0.9", GREEN, True)]
+                ("sweep_1.2_0.9", "MMA87, s_decr = 0.9", GREEN, False)]
         c2p, ax = make_plot_axes((-6.1, -2.6), 7.0, 4.9, (0, 300), (np.log10(285), np.log10(2100)), [0, 50, 100, 150, 200, 250, 300], [np.log10(v) for v in (300, 400, 600, 1000, 1600)],
                                  ytick_labels=["300", "400", "600", "1000", "1600"], x_label="iteration", y_label="compliance c (log)")
         self.add(ax)

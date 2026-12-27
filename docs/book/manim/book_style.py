@@ -287,6 +287,7 @@ def make_plot_axes(
     if ytick_labels is None:
         ytick_labels = [f"{v:g}" for v in yticks]
 
+    xt, yt = [], []
     for x, lab in zip(xticks, xtick_labels):
         px, py, _ = c2p(x, ymin)
         tick = Line([px, py, 0], [px, py - tick_len, 0], color=AXIS, stroke_width=1.8)
@@ -295,6 +296,7 @@ def make_plot_axes(
             txt = T(lab, tick_font, MUTED)
             txt.next_to(tick, DOWN, buff=0.07)
             g.add(txt)
+            xt.append(txt)
 
     for y, lab in zip(yticks, ytick_labels):
         px, py, _ = c2p(xmin, y)
@@ -304,11 +306,27 @@ def make_plot_axes(
             txt = T(lab, tick_font, MUTED)
             txt.next_to(tick, LEFT, buff=0.07)
             g.add(txt)
+            yt.append(txt)
 
+    # axis labels sit at the requested offset, but never on top of the tick labels
     if x_label is not None:
-        g.add(M(x_label, label_font, INK).move_to([ox + width / 2, oy - x_label_buff, 0]))
+        xl = M(x_label, label_font, INK).move_to([ox + width / 2, oy - x_label_buff, 0])
+        if xt:
+            floor = min(m.get_bottom()[1] for m in xt) - 0.06
+            if xl.get_top()[1] > floor:
+                if os.environ.get("BOOK_AXIS_LOG"):
+                    print(f"[axismove] x {x_label!r} by {xl.get_top()[1] - floor:.2f}")
+                xl.shift((floor - xl.get_top()[1]) * UP)
+        g.add(xl)
     if y_label is not None:
-        g.add(M(y_label, label_font, INK).rotate(PI / 2).move_to([ox - y_label_buff, oy + height / 2, 0]))
+        yl = M(y_label, label_font, INK).rotate(PI / 2).move_to([ox - y_label_buff, oy + height / 2, 0])
+        if yt:
+            wall = min(m.get_left()[0] for m in yt) - 0.06
+            if yl.get_right()[0] > wall:
+                if os.environ.get("BOOK_AXIS_LOG"):
+                    print(f"[axismove] y {y_label!r} by {yl.get_right()[0] - wall:.2f}")
+                yl.shift((wall - yl.get_right()[0]) * RIGHT)
+        g.add(yl)
 
     return c2p, g
 
