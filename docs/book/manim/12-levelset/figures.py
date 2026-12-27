@@ -255,7 +255,7 @@ class SignedDistanceField(Scene):
         rows_card.move_to([2.55, 0.35, 0], aligned_edge=LEFT)
 
         divider = Line([2.15, -0.42, 0], [6.45, -0.42, 0], color=GRID, stroke_width=1.5)
-        prop = M("|∇φ| = 1", 30, INK, BOLD).move_to([4.3, -1.20, 0])
+        prop = VGroup(M("|∇φ| = 1", 30, INK, BOLD), M("darker = farther from Γ", 18, MUTED)).arrange(DOWN, buff=0.15).move_to([4.3, -1.25, 0])
 
         self.add(head, grid, outer, hole, card, ctitle, rows_card, divider, prop)
 
@@ -316,7 +316,7 @@ class NormalVelocityTransport(Scene):
             normals.add(arrow(p, end, color=ORANGE, stroke_width=3.0, tip_length=0.11))
         omega_l = M("Ω", 27, BLUE, BOLD).move_to([xl, yl, 0])
         normal_label = M(r"$V_n\,\mathbf{n}$", 22, ORANGE, BOLD).move_to([-1.20, -0.25, 0])
-        left_cap = T("region Ω changes", 20, BLUE, BOLD).move_to([xl, -2.35, 0])
+        left_cap = T("region Ω changes (dashed: before)", 20, BLUE, BOLD).move_to([xl, -2.35, 0])
 
         # Right: tangential motion leaves the shape unchanged.
         xr, yr = 3.45, -0.55
@@ -360,7 +360,7 @@ class NormalVelocityTransport(Scene):
 class CutCellHeaviside(Scene):
     def construct(self):
         self.camera.background_color = BG
-        head = header("Cut cells and the smooth Heaviside map")
+        head = header("Cut cells and the smooth Heaviside map", "Left: numbers at the corners are the nodal values of φ; Γ is where the bilinear φ_h is zero")
 
         panels = VGroup(
             rounded_panel([-3.45, -0.25, 0], 6.2, 4.75, radius=0.18),
@@ -1171,7 +1171,7 @@ class LevelSetMethodsOverviewStatic(Scene):
         grid_l = VGroup(cells.copy().set_opacity(0.0), nodes).move_to([-1.35, 0, 0])
         grid_r = cells.move_to([1.35, 0, 0])
         mid = arrow([-0.2, 0, 0], [0.2, 0, 0], color=AMBER, stroke_width=4, tip_length=0.14)
-        cap_l = M("nodal φ<sub>a</sub>", 20, MUTED).next_to(grid_l, DOWN, buff=0.12)
+        cap_l = M("nodal φ<sub>a</sub> (● &gt; 0, ○ &lt; 0)", 20, MUTED).next_to(grid_l, DOWN, buff=0.12)
         cap_r = M("densities α<sub>e</sub>", 20, MUTED).next_to(grid_r, DOWN, buff=0.12)
         right_vis = VGroup(grid_l, mid, grid_r, cap_l, cap_r)
 
@@ -1184,7 +1184,7 @@ class LevelSetMethodsOverviewStatic(Scene):
         right = column(
             3.45, "Nodal map", AMBER, AMBER_BG, AMBER_STROKE, right_vis,
             [("represent", "nodal values φ<sub>a</sub> are variables"),
-             ("sensitivity", "chain rule A<sup>T</sup>g<sub>α</sub> through H<sub>b</sub>"),
+             ("sensitivity", "chain rule from α<sub>e</sub> back to φ<sub>a</sub>"),
              ("update", "any optimizer (MMA, Ipopt, …)")],
         )
         shared = rounded_panel([0, -2.85, 0], 13.45, 0.72)

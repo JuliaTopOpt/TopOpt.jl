@@ -1241,13 +1241,13 @@ class AssemblyScatter(Scene):
         cols = {1: BLUE, 2: ORANGE}
         table = VGroup(M("<b>element → global DOFs</b>", 16),
                        M("1 → [1, 2]", 16, BLUE), M("2 → [2, 3]", 16, ORANGE)).arrange(DOWN, buff=0.15).move_to([-4.6, 1.2, 0])
-        cs = 0.75
+        cs = 0.95
         gc = np.array([2.6, 0.1, 0])
         gpos = lambda r, c: gc + np.array([(c - 1) * cs, (1 - r) * cs, 0])
         grid = VGroup(*[Square(cs * 0.94, stroke_color=GRID, stroke_width=1.5).move_to(gpos(r, c)) for r in range(3) for c in range(3)])
         glabels = VGroup(*[M(f"{i + 1}", 15, MUTED).move_to(gpos(i, -1) + LEFT * 0.1) for i in range(3)],
                          *[M(f"{i + 1}", 15, MUTED).move_to(gpos(3, i) + UP * 0.1) for i in range(3)])
-        gtitle = T("global K (3×3)", 18, INK, BOLD).move_to(gc + UP * 1.55)
+        gtitle = T("global K (3×3)", 18, INK, BOLD).move_to(gc + UP * 1.85)
         self.play(FadeIn(table), FadeIn(grid), FadeIn(glabels), FadeIn(gtitle), run_time=0.8)
         vals = [[1, -1], [-1, 1]]
         acc = np.zeros((3, 3))
@@ -1257,33 +1257,33 @@ class AssemblyScatter(Scene):
             local = VGroup()
             for a in range(2):
                 for b in range(2):
-                    sq = Square(0.6, stroke_color=cols[e], fill_color=cols[e], fill_opacity=0.15).move_to(lc + [(b - 0.5) * 0.65, (0.5 - a) * 0.65, 0])
-                    local.add(VGroup(sq, T(str(vals[a][b]).replace("-", "−"), 18, cols[e], BOLD).move_to(sq)))
-            ltitle = M(f"K<sub>{e}</sub><sup>0</sup> (local 2×2)", 16, cols[e], BOLD).next_to(local, UP, buff=0.2)
+                    sq = Square(cs * 0.94, stroke_color=cols[e], fill_color=cols[e], fill_opacity=0.15).move_to(lc + [(b - 0.5) * cs, (0.5 - a) * cs, 0])
+                    local.add(VGroup(sq, TX(str(vals[a][b]), 22, cols[e]).move_to(sq)))
+            ltitle = M(f"element {e} stiffness (local 2×2)", 16, cols[e], BOLD).next_to(local, UP, buff=0.2)
             self.play(FadeIn(local), FadeIn(ltitle), table[e].animate.scale(1.15), run_time=0.6)
             moves, news = [], []
             for a in range(2):
                 for b in range(2):
                     r, c = dofs[a], dofs[b]
                     acc[r, c] += vals[a][b]
-                    moves.append(local[2 * a + b].animate.move_to(gpos(r, c)).scale(0.9))
+                    moves.append(local[2 * a + b].animate.move_to(gpos(r, c)))
             self.play(*moves, run_time=1.2)
             for a in range(2):
                 for b in range(2):
                     r, c = dofs[a], dofs[b]
                     if (r, c) in texts:
                         old = texts[(r, c)]
-                        summ = T(f"{int(acc[r, c] - vals[a][b])} + {vals[a][b]}".replace("-", "−"), 16, PURPLE, BOLD).move_to(gpos(r, c))
+                        summ = TX(f"{int(acc[r, c] - vals[a][b])}+{vals[a][b]}", 22, PURPLE).move_to(gpos(r, c))
                         self.play(FadeOut(old), FadeOut(local[2 * a + b][1]), FadeIn(summ), run_time=0.6)
                         self.wait(1.9)  # let the reader see the sum before it collapses
                         tot = VGroup(Square(cs * 0.94, stroke_color=PURPLE, fill_color=PURPLE, fill_opacity=0.15).move_to(gpos(r, c)),
-                                     T(str(int(acc[r, c])), 20, PURPLE, BOLD).move_to(gpos(r, c)))
+                                     TX(str(int(acc[r, c])), 22, PURPLE).move_to(gpos(r, c)))
                         self.play(FadeOut(local[2 * a + b][0]), ReplacementTransform(summ, tot), run_time=0.8)
                         texts[(r, c)] = tot
                     else:
                         texts[(r, c)] = local[2 * a + b]
             self.play(table[e].animate.scale(1 / 1.15), FadeOut(ltitle), run_time=0.3)
-        zeros = VGroup(*[T("0", 18, MUTED).move_to(gpos(r, c)) for r, c in ((0, 2), (2, 0))])
+        zeros = VGroup(*[TX("0", 22, MUTED).move_to(gpos(r, c)) for r, c in ((0, 2), (2, 0))])
         self.play(FadeIn(zeros), run_time=0.4)
         self.wait(2.5)
         part1 = VGroup(table, grid, glabels, gtitle, zeros, *texts.values())
@@ -1932,7 +1932,7 @@ class _TestFunctionBase(Scene):
         self.k = (np.pi / 6) ** 2
         head = header(self.title, TL(self.subtitle, 20, MUTED))
         panel = rounded_panel([-1.65, -0.62], 9.7, 5.55)
-        self.c2p, ax = make_plot_axes((-5.95, -3.0), 8.4, 4.3, (0, 3), (-1.25, 1.25), [0, 1, 2, 3], [-1, 0, 1],
+        self.c2p, ax = make_plot_axes((-5.95, -3.0), 8.4, 3.85, (0, 3), (-1.25, 1.25), [0, 1, 2, 3], [-1, 0, 1],
                                       x_label=None, y_label=None)
         c2p = self.c2p
         zero = DashedLine(c2p(0, 0), c2p(3, 0), color=GRID, stroke_width=1.5, dash_length=0.08)
@@ -2073,9 +2073,9 @@ class TestFunctionGalerkin(_TestFunctionBase):
             return lambda x: np.clip(1 - np.abs(x - (node - 1)), 0, None)
 
         a1 = self.caption(r"$u_h$ is linear in each element: $r=-1$ inside, force jumps at the nodes")
-        jumps = VGroup(TL(r"jump $1$", 16, ORANGE).next_to(c2p(1.0, 0.45), RIGHT, buff=0.1),
-                       TL(r"jump $1$", 16, ORANGE).next_to(c2p(2.0, 0.45), RIGHT, buff=0.1),
-                       TL(r"$EA\,u_h'(L)-F=\tfrac12$", 16, ORANGE).next_to(c2p(3.0, 0.22), LEFT, buff=0.12))
+        jumps = VGroup(TL(r"jump $1$", 16, ORANGE).next_to(c2p(1.0, 0.55), LEFT, buff=0.1),
+                       TL(r"jump $1$", 16, ORANGE).next_to(c2p(2.0, 0.55), LEFT, buff=0.1),
+                       TL(r"jump $\tfrac12$", 16, ORANGE).next_to(c2p(3.0, 0.3), LEFT, buff=0.1))
         self.play(FadeIn(a1), FadeIn(jumps), run_time=0.8)
         self.wait(2.5, frozen_frame=False)
         # show the three test functions the method uses
