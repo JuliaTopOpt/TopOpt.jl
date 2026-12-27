@@ -118,6 +118,7 @@ format:
     include-after-body:
       - review-loader.html
       - cite-widget.html
+      - stable-edit-link.html
       - toc-widget.html
       - video-widget.html
       - widgets.html
