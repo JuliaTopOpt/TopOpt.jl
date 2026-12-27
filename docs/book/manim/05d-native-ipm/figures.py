@@ -144,7 +144,7 @@ class BarrierChoices(Scene):
             label_font=15.5,
             tick_font=13,
             x_label_buff=0.48,
-            y_label_buff=0.78,
+            y_label_buff=0.68,
         )
 
         # Start each curve where it reaches the top of the plotted range so
@@ -179,7 +179,7 @@ class BarrierChoices(Scene):
             label_font=15.5,
             tick_font=13,
             x_label_buff=0.48,
-            y_label_buff=0.82,
+            y_label_buff=0.72,
         )
         curves_r = VGroup(
             plot_curve(c2p_r, lambda t: 1.0 / t**2, (1.0 / np.sqrt(24.0), 1.0), TEAL, stroke_width=4.0),
@@ -369,7 +369,7 @@ class PrimalSlackedRun(Scene):
         self.add(header("Primal versus slacked barrier from an infeasible start",
                         "min (x₁−1.8)² + 2(x₂−1.6)²  s.t.  x₁² + x₂² ≤ 2 from (1.6, 1.5); μ₀ = 0.01, μ ← 0.2μ (computed)"))
         lim = ((0.55, 1.75), (0.75, 1.65))
-        c2p, ax = make_plot_axes((-6.5, -2.5), 5.2, 3.9, lim[0], lim[1], [0.6, 1.0, 1.4], [0.8, 1.2, 1.6], x_label="x₁", y_label="x₂", tick_font=12, label_font=15)
+        c2p, ax = make_plot_axes((-6.1, -2.5), 4.9, 3.9, lim[0], lim[1], [0.6, 1.0, 1.4], [0.8, 1.2, 1.6], x_label="x₁", y_label="x₂", tick_font=12, label_font=15, y_label_buff=0.62)
         self.add(ax, contour_lines(c2p, lambda X, Y: (X - 1.8) ** 2 + 2 * (Y - 1.6) ** 2, lim[0], lim[1], [0.6, 0.8, 1.0, 1.33, 1.7], n=110))
         self.add(_circle(c2p, 0.56, 1.17))
         self.add(VMobject(stroke_color=BLUE, stroke_width=2.6).set_points_as_corners([c2p(*q) for q in P]))
@@ -381,7 +381,7 @@ class PrimalSlackedRun(Scene):
         self.add(Dot(c2p(*x0), radius=0.07, color=INK), M("start (infeasible)", 14, INK).next_to(c2p(*x0), UP, buff=0.08))
         self.add(Dot(c2p(*ID.XSTAR), radius=0.06, color=PURPLE), M("x*", 15, PURPLE).next_to(c2p(*ID.XSTAR), RIGHT, buff=0.1))
         self.add(M("phase-1 point", 13, BLUE).next_to(c2p(*P[1]), DOWN, buff=0.1))
-        gl = M("g ≤ 0 inside the circle", 13, MUTED).move_to(c2p(0.81, 1.55))
+        gl = M("g ≤ 0 inside the circle", 13, MUTED).move_to(c2p(0.9, 1.58))
         self.add(VGroup(BackgroundRectangle(gl, color=BG, fill_opacity=0.92, buff=0.04), gl).set_z_index(5))
         # right: g(x_k) per Newton step
         n = len(P)
@@ -409,7 +409,7 @@ class BarrierFamilyPaths(Scene):
         self.add(header("Central paths of the :log, :inv and :quad barriers",
                         "x(μ) minimizing f + μ φ(−g(x)) on the same problem, μ from 1 to 10⁻⁴ (computed)"))
         lim = ((0.6, 0.95), (0.83, 1.12))
-        c2p, ax = make_plot_axes((-6.4, -2.5), 4.4, 4.4 * 0.29 / 0.35, lim[0], lim[1], [0.6, 0.7, 0.8, 0.9], [0.9, 1.0, 1.1], x_label="x₁", y_label="x₂", tick_font=12, label_font=15)
+        c2p, ax = make_plot_axes((-6.0, -2.5), 4.2, 4.2 * 0.29 / 0.35, lim[0], lim[1], [0.6, 0.7, 0.8, 0.9], [0.9, 1.0, 1.1], x_label="x₁", y_label="x₂", tick_font=12, label_font=15)
         self.add(ax, _circle(c2p, 0.835, 0.912))
         marks = [1e-2]
         for k, col in cols.items():
@@ -419,13 +419,10 @@ class BarrierFamilyPaths(Scene):
                 i = int(np.argmin(np.abs(np.log10(mus) - np.log10(mu))))
                 self.add(Dot(c2p(*C[i]), radius=0.05, color=col))
         self.add(Dot(c2p(*ID.XSTAR), radius=0.06, color=INK), M("x*", 15, INK).next_to(c2p(*ID.XSTAR), UR, buff=0.06))
-        for k, col in cols.items():
-            i = int(np.argmin(np.abs(np.log10(mus) + 2)))
-            lab = M(f":{k}", 14, col, BOLD).next_to(c2p(*paths[k][i]), DR, buff=0.06)
-            self.add(BackgroundRectangle(lab, color=BG, fill_opacity=0.92, buff=0.03), lab)
+        self.add(legend_block([legend_row(f":{k}", col, font_size=14) for k, col in cols.items()], (0, 0)).move_to(c2p(0.885, 0.89)))
         self.add(M("dots: x(μ) at μ = 10⁻²", 14, MUTED).move_to(c2p(0.615, 1.1), aligned_edge=LEFT))
-        self.add(M("the three paths trace almost", 13, MUTED).move_to(c2p(0.615, 1.06), aligned_edge=LEFT),
-                 M("the same curve, at different speeds", 13, MUTED).move_to(c2p(0.615, 1.04), aligned_edge=LEFT))
+        self.add(VGroup(M("the three paths", 13, MUTED), M("nearly coincide, but", 13, MUTED), M("move at different speeds", 13, MUTED))
+                 .arrange(DOWN, aligned_edge=LEFT, buff=0.06).next_to(c2p(0.615, 1.075), DOWN, buff=0, aligned_edge=LEFT))
         self.add(M("g = 0", 14, INK).move_to(c2p(0.94, 1.03)))
         # right: distance vs mu
         c2q, axq = make_plot_axes((0.2, -2.5), 5.2, 4.4, (-4, 0), (-5, 0), [-4, -3, -2, -1, 0], [-5, -4, -3, -2, -1, 0],
@@ -437,9 +434,9 @@ class BarrierFamilyPaths(Scene):
             dist = np.linalg.norm(paths[k] - ID.XSTAR, axis=1)
             self.add(VMobject(stroke_color=col, stroke_width=2.8).set_points_smoothly([c2q(np.log10(m), np.log10(d)) for m, d in zip(mus, dist)]))
             sl = (np.log10(dist[-1]) - np.log10(dist[-21])) / (np.log10(mus[-1]) - np.log10(mus[-21]))
-            rows.append(legend_row(f":{k}   slope {sl:.2f} over μ ∈ [10⁻⁴, 10⁻²]", col, font_size=14))
-        self.add(legend_block(rows, (0, 0)).move_to(c2q(-1.1, -4.1)))
-        self.add(M("ideal slopes: 1, ½, ⅓", 13, MUTED).move_to(c2q(-1.1, -3.35)))
+            rows.append(legend_row(f":{k}   slope {sl:.2f}", col, font_size=14))
+        self.add(legend_block(rows, (0, 0)).move_to(c2q(-1.0, -4.3)))
+        self.add(M("slope for μ ≤ 10⁻² (ideal 1, 1/2, 1/3)", 13, MUTED).move_to(c2q(-1.0, -3.5)))
 
 
 class TraceLogDetStatic(Storyboard, TraceLogDet):

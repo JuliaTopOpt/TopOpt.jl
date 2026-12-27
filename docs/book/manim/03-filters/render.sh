@@ -37,7 +37,7 @@ render_anim() {
 render_static checkerboard Checkerboard
 render_static element_order ElementOrder
 render_static density_filter_kernel DensityFilterKernel
-RESOLUTION=1600,536 render_static two_stage_operator TwoStageOperatorStatic
+RESOLUTION=1600,640 render_static two_stage_operator TwoStageOperatorStatic
 "$HERE/../trim_png.sh" "$OUT/two_stage_operator.png"
 render_static density_vs_sensitivity DensityVsSensitivity
 render_static projection_maps ProjectionMaps

@@ -93,8 +93,8 @@ class NewmarkSchemes(Scene):
         cols = {"central": ROSE, "linear": AMBER, "average": BLUE, "damped": TEAL}
         names = {"central": r"central difference $(0,\tfrac12)$", "linear": r"linear acceleration $(\tfrac16,\tfrac12)$",
                  "average": r"average acceleration $(\tfrac14,\tfrac12)$", "damped": r"damped $(0.3025,\,0.6)$"}
-        left = rounded_panel([-3.55, -0.6], 6.8, 5.5)
-        c2p, ax = make_plot_axes((-6.0, -2.85), 5.3, 4.0, (-1, 2), (0, 2.0), [-1, 0, 1, 2], [0, 0.5, 1, 1.5, 2],
+        left = rounded_panel([-3.55, -0.45], 6.8, 5.0)
+        c2p, ax = make_plot_axes((-5.75, -2.2), 5.2, 3.55, (-1, 2), (0, 2.0), [-1, 0, 1, 2], [0, 0.5, 1, 1.5, 2],
                                  xtick_labels=["0.1", "1", "10", "100"], x_label=r"$\Omega=\omega\Delta t$",
                                  y_label=r"spectral radius $\rho$")
         g = VGroup()
@@ -104,8 +104,8 @@ class NewmarkSchemes(Scene):
         g.add(DashedLine(c2p(-1, 1), c2p(2, 1), color=GRID, stroke_width=1.5))
         g.add(TL(r"$\Omega=2$", 14, ROSE).next_to(c2p(np.log10(2), 1.55), LEFT, buff=0.08))
         g.add(TL(r"$\Omega=2\sqrt3$", 14, AMBER).next_to(c2p(np.log10(2 * np.sqrt(3)), 1.35), RIGHT, buff=0.08))
-        right = rounded_panel([3.55, -0.6], 6.8, 5.5)
-        d2p, ax2 = make_plot_axes((1.25, -2.85), 5.3, 4.0, (-1, 0.5), (0.9, 1.3), [-1, -0.5, 0, 0.5], [0.9, 1.0, 1.1, 1.2, 1.3],
+        right = rounded_panel([3.55, -0.45], 6.8, 5.0)
+        d2p, ax2 = make_plot_axes((1.45, -2.2), 5.1, 3.55, (-1, 0.5), (0.9, 1.3), [-1, -0.5, 0, 0.5], [0.9, 1.0, 1.1, 1.2, 1.3],
                                   xtick_labels=["0.1", "0.32", "1", "3.2"], x_label=r"$\Omega=\omega\Delta t$",
                                   y_label=r"period ratio $\bar T/T$")
         g2 = VGroup()
@@ -115,8 +115,9 @@ class NewmarkSchemes(Scene):
             if len(pts) > 2:
                 g2.add(poly(pts, col))
         g2.add(DashedLine(d2p(np.log10(2 * np.pi / 20), 0.9), d2p(np.log10(2 * np.pi / 20), 1.3), color=GRID, stroke_width=1.5))
-        g2.add(TL(r"20 steps per period", 14, MUTED).next_to(d2p(np.log10(2 * np.pi / 20), 1.3), DOWN, buff=0.08).shift(LEFT * 0.95))
-        leg = legend([(names[k], cols[k], False) for k in cols], [-2.9, -2.22, 0])
+        g2.add(TL(r"20 steps per period", 14, MUTED).next_to(d2p(np.log10(2 * np.pi / 20), 1.27), RIGHT, buff=0.1))
+        leg = legend([(names[k], cols[k], False) for k in cols], [0, 0, 0])
+        leg = VGroup(*leg).arrange_in_grid(rows=2, cols=2, buff=(0.6, 0.1), col_alignments="ll").move_to([0, -3.45, 0])
         self.add(head, left, ax, g, right, ax2, g2, leg)
 
 
@@ -208,7 +209,7 @@ class ExplicitImplicit(Scene):
         t2[1].set_color(ORANGE)
         t2[2].set_color(BLUE)
         crit = b["crit"]
-        c3, a3 = make_plot_axes((2.75, -2.85), 3.75, 3.9, (0, 1.05), (0, 1.05), [0, 0.5, 1], [0, 0.5, 1],
+        c3, a3 = make_plot_axes((2.85, -2.85), 3.65, 3.9, (0, 1.05), (0, 1.05), [0, 0.5, 1], [0, 0.5, 1],
                                 x_label=r"element size $h$", y_label=None)
         g3 = VGroup(DashedLine(c3(0, 0), c3(1.05, 1.05 / (1 / np.sqrt(1 / (1 - 0.09)))), color=GRID, stroke_width=1.5))
         cs = np.sqrt(1 / (1 - 0.3 ** 2))
@@ -317,7 +318,7 @@ class SnapThrough(Scene):
                 return g
 
             # trace of v(t)
-            c2p, ax = make_plot_axes((cx - 2.8, -3.05), 5.6, 1.3, (0, ts[-1]), (0, 3 * h), [0, 20, 40], [0, h, 2 * h, 3 * h],
+            c2p, ax = make_plot_axes((cx - 2.8, -3.0), 5.6, 1.25, (0, ts[-1]), (0, 3 * h), [0, 20, 40], [0, h, 2 * h, 3 * h],
                                      ytick_labels=["0", "h", "2h", "3h"], tick_font=12, x_label=None, y_label=None)
 
             def trace(ts=ts, vs=vs, c2p=c2p, col=col):

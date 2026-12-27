@@ -597,7 +597,7 @@ class DualityGeometry(Scene):
         self.add(header("Duality in pictures",
                         "the saddle of the Lagrangian, and 𝒢 = {(g(x), J(x))} with its best supporting line (computed)"))
         # (a) Lagrangian contours with saddle at (1, 2)
-        c2p, ax = make_plot_axes((-6.6, -1.8), 3.7, 3.7, (-0.5, 2.5), (0, 4), [0, 1, 2], [0, 2, 4], x_label="x", y_label="λ", tick_font=13, label_font=16, y_label_buff=0.42)
+        c2p, ax = make_plot_axes((-6.35, -1.8), 3.7, 3.7, (-0.5, 2.5), (0, 4), [0, 1, 2], [0, 2, 4], x_label="x", y_label="λ", tick_font=13, label_font=16, y_label_buff=0.42)
         self.add(ax)
         L = lambda x, l: x ** 2 + l * (1 - x)
         X, Lm = np.meshgrid(np.linspace(-0.5, 2.5, 241), np.linspace(0, 4, 241))
@@ -613,12 +613,12 @@ class DualityGeometry(Scene):
         self.add(polyline(c2p, np.full_like(ls, 1.0), ls, INK, 2.4, dashed=True))
         self.add(Dot(c2p(1, 2), radius=0.08, color=INK))
         self.add(M("saddle (1, 2)", 15, INK).move_to(c2p(1.75, 2.35)))
-        self.add(M("L(x, λ) = x² + λ(1 − x)", 16, INK).move_to([-4.75, 2.25, 0]))
-        self.add(M("min in x along λ = 2,  max in λ along x = 1", 14, MUTED).move_to([-4.75, -2.7, 0]))
-        self.add(M("orange: L &gt; 1,  blue: L &lt; 1", 14, MUTED).move_to([-4.75, -2.98, 0]))
+        self.add(M("L(x, λ) = x² + λ(1 − x)", 16, INK).move_to([-4.5, 2.25, 0]))
+        self.add(M("min in x along λ = 2,  max in λ along x = 1", 14, MUTED).move_to([-4.5, -2.7, 0]))
+        self.add(M("orange: L &gt; 1,  blue: L &lt; 1", 14, MUTED).move_to([-4.5, -2.98, 0]))
 
         def gset_panel(origin, xx, gfun, ffun, glim, flim, title, sub):
-            c2p, ax = make_plot_axes(origin, 3.9, 3.7, glim, flim, [glim[0], 0, glim[1]], [0, flim[1]],
+            c2p, ax = make_plot_axes(origin, 3.4, 3.7, glim, flim, [glim[0], 0, glim[1]], [0, flim[1]],
                                      xtick_labels=[f"{glim[0]:g}", "0", f"{glim[1]:g}"], ytick_labels=["0", f"{flim[1]:g}"],
                                      x_label="g(x)", y_label="J(x)", tick_font=13, label_font=16, y_label_buff=0.5)
             self.add(ax)
@@ -637,21 +637,24 @@ class DualityGeometry(Scene):
             ff = dstar - lam * gg
             okl = (ff >= flim[0]) & (ff <= flim[1])
             self.add(polyline(c2p, gg[okl], ff[okl], ORANGE, 3))
-            self.add(M("J*", 15, BLUE).next_to(c2p(0, fstar), LEFT, buff=0.1), M("d*", 15, ORANGE).next_to(c2p(0, dstar), LEFT, buff=0.1))
+            if abs(fstar - dstar) < 0.05 * (flim[1] - flim[0]):
+                self.add(M("J* = d*", 15, INK).next_to(c2p(0, fstar), LEFT, buff=0.16))
+            else:
+                self.add(M("J*", 15, BLUE).next_to(c2p(0, fstar), LEFT, buff=0.1), M("d*", 15, ORANGE).next_to(c2p(0, dstar), LEFT, buff=0.16))
             self.add(Dot(c2p(0, dstar), radius=0.08, color=ORANGE), Dot(c2p(0, fstar), radius=0.08, color=BLUE))
-            self.add(M(title, 16, INK).move_to([origin[0] + 1.95, 2.25, 0]))
-            self.add(M(sub.format(lam=lam, d=dstar, f=fstar), 14, MUTED).move_to([origin[0] + 1.95, -2.7, 0]))
+            self.add(M(title, 16, INK).move_to([origin[0] + 1.7, 2.25, 0]))
+            self.add(M(sub.format(lam=lam, d=dstar, f=fstar), 14, MUTED).move_to([origin[0] + 1.7, -2.7, 0]))
             return c2p, lam, dstar, fstar
 
         xx = np.linspace(-0.6, 2.6, 3201)
-        gset_panel((-1.85, -1.8), xx, lambda x: 1 - x, lambda x: x ** 2, (-1.5, 1.5), (-0.5, 4),
+        gset_panel((-1.75, -1.8), xx, lambda x: 1 - x, lambda x: x ** 2, (-1.5, 1.5), (-0.5, 4),
                    "convex: min x² s.t. 1 − x ≤ 0", "λ* = {lam:.2f}: d* = f* = {f:.3f}, no gap")
         xx = np.linspace(-1.25, 1.25, 4000)
         f2 = lambda x: x ** 4 - x ** 2 + 0.2 * x
-        c2p, lam, ds, fs = gset_panel((3.1, -1.8), xx, lambda x: -x, f2, (-1.3, 1.3), (-0.5, 0.6),
+        c2p, lam, ds, fs = gset_panel((2.7, -1.8), xx, lambda x: -x, f2, (-1.3, 1.3), (-0.5, 0.6),
                                        "nonconvex: f = x⁴ − x² + 0.2x, g = −x", "λ* = {lam:.2f}: d* = {d:.3f} &lt; f* = {f:.3f}")
         self.add(Brace(Line(c2p(0, ds), c2p(0, fs)), RIGHT, buff=0.05, color=ROSE))
-        self.add(M("gap", 15, ROSE).move_to(c2p(0.33, (ds + fs) / 2)))
+        self.add(M("gap", 15, ROSE).move_to(c2p(0.42, (ds + fs) / 2)))
         self.add(M("Blue: feasible part of 𝒢 (g ≤ 0). Orange: the best line f + λg = d with 𝒢 above it; its intercept at g = 0 is the dual value.", 15, INK).move_to([0, -3.4, 0]))
 
 

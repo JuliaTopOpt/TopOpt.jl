@@ -8,6 +8,8 @@ this module.
 
 from __future__ import annotations
 
+import os
+
 import numpy as np
 from manim import *
 
@@ -37,7 +39,31 @@ FONT = "Noto Sans"
 
 # Smallest font size T and M produce. 0 (no floor) except while a Storyboard
 # scene is being built, where small labels would be unreadable in print.
-FONT_FLOOR = 0
+FONT_FLOOR = BASE_FONT_FLOOR = int(os.environ.get("BOOK_FONT_FLOOR", "16"))
+
+
+class font_scale:
+    """Build content that will be scaled by `k` afterwards: inside the block the font floor is
+    BASE_FONT_FLOOR / k, so labels end up at the floor size after the scaling.
+
+        with font_scale(1.4):
+            g = build_schematic()
+        g.scale(1.4)
+    """
+
+    def __init__(self, k):
+        self.k = k
+
+    def __enter__(self):
+        global FONT_FLOOR
+        self._old = FONT_FLOOR
+        FONT_FLOOR = BASE_FONT_FLOOR / self.k
+        return self
+
+    def __exit__(self, *exc):
+        global FONT_FLOOR
+        FONT_FLOOR = self._old
+        return False
 
 
 # Labels that contain mathematics (sub/superscripts, Greek letters, operators,
@@ -69,6 +95,8 @@ def T(text, size=22, color=INK, weight=NORMAL, **kwargs):
     m = _latex_label(text, max(size, FONT_FLOOR), color, weight, False, kwargs)
     if m is not None:
         return m
+    if "\n" in text and "line_spacing" not in kwargs:
+        kwargs["line_spacing"] = 1.0   # Pango's default packs the lines too tightly
     return Text(text, font=FONT, font_size=max(size, FONT_FLOOR), color=color, weight=weight, **kwargs)
 
 
@@ -78,6 +106,8 @@ def M(markup, size=22, color=INK, weight=NORMAL, **kwargs):
     m = _latex_label(markup, max(size, FONT_FLOOR), color, weight, True, kwargs)
     if m is not None:
         return m
+    if "\n" in markup and "line_spacing" not in kwargs:
+        kwargs["line_spacing"] = 1.0
     return MarkupText(markup, font=FONT, font_size=max(size, FONT_FLOOR), color=color, weight=weight, **kwargs)
 
 
@@ -87,7 +117,7 @@ _TEX_PREAMBLE = r"""\documentclass[12pt]{article}
 \usepackage{xcolor}
 \usepackage{unicode-math}
 \setmainfont{Noto Sans}[BoldFont={Noto Sans},BoldFeatures={RawFeature={axis={wght=700}}}]
-\setmathfont{Latin Modern Math}
+\setmathfont{Latin Modern Math}[Scale=1.12]
 \usepackage[active,tightpage]{preview}
 \begin{document}\begin{preview}\mbox{%s}\end{preview}\end{document}
 """
@@ -104,7 +134,8 @@ def _tex_svg(body):
 
     cache = Path(os.environ.get("TOPO_OPT_TEX_CACHE", Path(tempfile.gettempdir()) / "topopt-book-tex"))
     cache.mkdir(parents=True, exist_ok=True)
-    key = hashlib.sha1((_TEX_PREAMBLE + body).encode()).hexdigest()[:16]
+    # "rules2": stroked rules (fraction bars, radicals) are converted to fills, see _fill_rules
+    key = hashlib.sha1(("rules2" + _TEX_PREAMBLE + body).encode()).hexdigest()[:16]
     svg = cache / f"{key}.svg"
     if not svg.exists():
         work = Path(tempfile.mkdtemp(dir=cache))
@@ -113,8 +144,38 @@ def _tex_svg(body):
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         if r.returncode != 0:
             raise RuntimeError(f"LaTeX failed for {body!r}:\n" + r.stdout[-1500:])
-        subprocess.run(["pdftocairo", "-svg", "t.pdf", str(svg)], cwd=work, check=True)
+        raw = work / "raw.svg"
+        subprocess.run(["pdftocairo", "-svg", "t.pdf", str(raw)], cwd=work, check=True)
+        svg.write_text(_fill_rules(raw.read_text()))
     return svg
+
+
+def _fill_rules(text):
+    """pdftocairo draws TeX rules (fraction bars, radical overbars) as stroked line segments.
+    Labels are drawn fill-only (TL sets stroke width 0), so turn each stroked segment
+    "M x0 y0 L x1 y1" into a filled quadrilateral of the same thickness and transform."""
+    import re
+
+    def repl(m):
+        tag = m.group(0)
+        if 'fill="none"' not in tag or "stroke-width" not in tag:
+            return tag
+        d = re.search(r'd="\s*M\s*([-\d.e]+)\s+([-\d.e]+)\s+L\s*([-\d.e]+)\s+([-\d.e]+)\s*"', tag)
+        w = re.search(r'stroke-width="([-\d.e]+)"', tag)
+        if not d or not w:
+            return tag
+        x0, y0, x1, y1 = map(float, d.groups())
+        hw = float(w.group(1)) / 2
+        L = ((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5 or 1.0
+        nx, ny = -(y1 - y0) / L * hw, (x1 - x0) / L * hw
+        pts = [(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)]
+        dd = "M " + " L ".join(f"{a:.6f} {b:.6f}" for a, b in pts) + " Z"
+        col = re.search(r'stroke="([^"]+)"', tag)
+        tr = re.search(r'transform="([^"]+)"', tag)
+        return (f'<path fill="{col.group(1) if col else "rgb(0%, 0%, 0%)"}" fill-opacity="1" d="{dd}"'
+                + (f' transform="{tr.group(1)}"' if tr else "") + "/>")
+
+    return re.sub(r"<path\b[^>]*/>", repl, text)
 
 
 def TL(label, size=22, color=INK, weight=NORMAL):
@@ -123,6 +184,7 @@ def TL(label, size=22, color=INK, weight=NORMAL):
     Scaled so that its text matches T() of the same size. Use it for every label that
     contains mathematics, e.g. TL(r"$\Gamma_D$: $u=\bar u$").
     """
+    size = max(size, FONT_FLOOR)
     body = rf"\textbf{{{label}}}" if weight == BOLD else label
     mob = SVGMobject(str(_tex_svg(body)), height=None, stroke_width=0, fill_opacity=1)
     if size not in _TEX_SCALE:  # match the height of a capital M in both systems
@@ -135,6 +197,7 @@ def TL(label, size=22, color=INK, weight=NORMAL):
         for sub in mob.family_members_with_points():
             if sub.get_fill_color().to_hex().upper() in ("#000000",):
                 sub.set_fill(color, opacity=1)
+    mob._book_label, mob._book_text = True, label
     return mob
 
 
@@ -384,7 +447,7 @@ class Storyboard(Scene):
     def setup(self):
         global FONT_FLOOR
         super().setup()
-        FONT_FLOOR = self.story_font_floor
+        FONT_FLOOR = max(self.story_font_floor, BASE_FONT_FLOOR)
         self._story = []
         self._story_ids = set()
 
@@ -458,7 +521,7 @@ class FinalFrame(Scene):
     def setup(self):
         global FONT_FLOOR
         super().setup()
-        FONT_FLOOR = self.final_font_floor
+        FONT_FLOOR = max(self.final_font_floor, BASE_FONT_FLOOR)
 
     def wait(self, *args, **kwargs):
         return None
@@ -547,3 +610,107 @@ def snake_positions(n, cols, x_span=12.6, y_top=1.2, row_gap=2.2, reverse_odd=Tr
             c = cols - 1 - c
         out.append(np.array([-x_span / 2 + c * dx, y_top - r * row_gap, 0.0]))
     return out
+
+
+# ---------------------------------------------------------------------------
+# Layout check: after a scene is built, report labels that leave the frame or
+# cross the border of the panel they sit in (e.g. after a font-size change).
+# Reports go to stdout and, if BOOK_LAYOUT_REPORT is set, to that file.
+
+def _label_leaves(mob):
+    for m in mob.get_family():
+        if isinstance(m, (Text, MarkupText)) or (isinstance(m, SVGMobject) and getattr(m, "_book_label", False)):
+            yield m
+
+
+def _layout_problems(scene, tol=0.02):
+    fw, fh = config.frame_width / 2, config.frame_height / 2
+    labels, boxes, seen = [], [], set()
+    for top in scene.mobjects:
+        for m in top.get_family():
+            if id(m) in seen:
+                continue
+            seen.add(id(m))
+            # any box drawn around content (panels, cards, plates, legend frames)
+            if isinstance(m, Rectangle) and not isinstance(m, BackgroundRectangle) and m.width > 0.2 and m.height > 0.18 and \
+                    (m.get_fill_opacity() > 0 or m.get_stroke_width() > 0):
+                boxes.append(m)
+        labels.extend(l for l in _label_leaves(top) if l.family_members_with_points())
+    out = []
+    for l in labels:
+        if l.get_fill_opacity() < 0.05 and l.get_stroke_opacity() < 0.05:
+            continue  # faded out
+        x0, y0 = l.get_corner(DL)[:2]
+        x1, y1 = l.get_corner(UR)[:2]
+        name = getattr(l, "_book_text", None) or getattr(l, "text", "") or type(l).__name__
+        if x0 < -fw + tol or x1 > fw - tol or y0 < -fh + tol or y1 > fh - tol:
+            out.append(f"off-frame: {name[:70]!r}")
+            continue
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        best = None
+        for b in boxes:
+            bx0, by0 = b.get_corner(DL)[:2]
+            bx1, by1 = b.get_corner(UR)[:2]
+            if bx0 < cx < bx1 and by0 < cy < by1 and (bx1 - bx0) * (by1 - by0) > (x1 - x0) * (y1 - y0) * 0.9:
+                if best is None or b.width * b.height < best.width * best.height:
+                    best = b
+        if best is not None:
+            bx0, by0 = best.get_corner(DL)[:2]
+            bx1, by1 = best.get_corner(UR)[:2]
+            m = 0.05  # labels need this much room inside a box border
+            over = max(bx0 + m - x0, x1 - (bx1 - m), by0 + m - y0, y1 - (by1 - m))
+            if over > 0:
+                out.append(f"crosses box by {over:.2f}: {name[:70]!r}")
+    return out
+
+
+try:
+    from manim.manager import Manager as _Manager
+
+    if not getattr(_Manager, "_book_layout_patched", False):
+        _orig_construct = _Manager.construct
+
+        def _construct_with_check(self):
+            _orig_construct(self)
+            try:
+                probs = _layout_problems(self.scene)
+            except Exception as err:  # never fail a render on the check
+                probs = [f"check failed: {err}"]
+            if probs:
+                lines = [f"[layout] {type(self.scene).__name__}: {p}" for p in probs]
+                print("\n".join(lines))
+                rep = os.environ.get("BOOK_LAYOUT_REPORT")
+                if rep:
+                    with open(rep, "a") as fh:
+                        fh.write("\n".join(lines) + "\n")
+
+        _Manager.construct = _construct_with_check
+        _Manager._book_layout_patched = True
+
+    # animations: check the scene after every play() as well (end states of each step)
+    if not getattr(Scene, "_book_play_patched", False):
+        _orig_play = Scene.play
+
+        def _play_with_check(self, *a, **k):
+            r = _orig_play(self, *a, **k)
+            try:
+                probs = _layout_problems(self)
+            except Exception:
+                probs = []
+            if probs:
+                seen = self.__dict__.setdefault("_book_seen_probs", set())
+                new = [p for p in probs if p not in seen]
+                seen.update(new)
+                if new:
+                    lines = [f"[layout] {type(self).__name__}: {p} (during animation)" for p in new]
+                    print("\n".join(lines))
+                    rep = os.environ.get("BOOK_LAYOUT_REPORT")
+                    if rep:
+                        with open(rep, "a") as fh:
+                            fh.write("\n".join(lines) + "\n")
+            return r
+
+        Scene.play = _play_with_check
+        Scene._book_play_patched = True
+except ImportError:
+    pass

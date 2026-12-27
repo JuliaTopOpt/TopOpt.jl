@@ -32,7 +32,7 @@ class PenaltyVsAugLag(Scene):
         ltitle = T("Smoothed dual function", 20, INK, BOLD).move_to([-3.52, 1.62, 0])
 
         c2p_l, axes_l = make_plot_axes(
-            origin=(-5.92, -1.95),
+            origin=(-5.82, -1.95),
             width=4.55,
             height=3.10,
             xlim=(-0.2, 2.0),
@@ -74,7 +74,7 @@ class PenaltyVsAugLag(Scene):
         rtitle = T("Pure penalty violation", 20, INK, BOLD).move_to([3.52, 1.62, 0])
 
         c2p_r, axes_r = make_plot_axes(
-            origin=(1.12, -1.95),
+            origin=(1.22, -1.95),
             width=4.55,
             height=3.10,
             xlim=(0, 20),
@@ -142,7 +142,7 @@ class RockafellarPenalty(Scene):
         ltitle = M("Penalty terms on  g ≤ 0", 20, INK, BOLD).move_to([-3.52, 1.62, 0])
 
         c2p_l, axes_l = make_plot_axes(
-            origin=(-5.92, -1.95),
+            origin=(-5.82, -1.95),
             width=4.55,
             height=3.10,
             xlim=(-1.5, 0.8),
@@ -193,7 +193,7 @@ class RockafellarPenalty(Scene):
         # ---- Right: projected multiplier update ----
         rtitle = T("Projected multiplier update", 20, INK, BOLD).move_to([3.52, 1.62, 0])
         c2p_r, axes_r = make_plot_axes(
-            origin=(1.12, -1.95),
+            origin=(1.22, -1.95),
             width=4.55,
             height=3.10,
             xlim=(-1.5, 0.8),
@@ -226,7 +226,7 @@ class RockafellarPenalty(Scene):
         zero_dot = Dot(c2p_r(g_switch, 0), color=BLUE, radius=0.065).set_stroke(BG, width=1.1)
         active_dot = Dot(c2p_r(0, lam), color=BLUE, radius=0.07).set_stroke(BG, width=1.1)
         active_lab = M("g = 0", 14, INK, BOLD).move_to(c2p_r(-0.20, 1.04))
-        zero_lab = M("λ⁺ = 0 for g ≤ −λ/r", 14, MUTED, BOLD).move_to(c2p_r(-0.95, 0.35))
+        zero_lab = VGroup(M("λ⁺ = 0", 14, MUTED, BOLD), M("for g ≤ −λ/r", 14, MUTED, BOLD)).arrange(DOWN, buff=0.06).move_to(c2p_r(-1.0, 0.5))
         infeas_lab_r = T("infeasible", 14, ROSE, BOLD).move_to(c2p_r(0.42, 0.35))
 
         self.add(
@@ -275,7 +275,7 @@ class SDPLogDetBarrier(Scene):
         # ---- Left: barrier along one matrix family ----
         ltitle = T("Barrier along S(x) = diag(x, 2x)", 20, INK, BOLD).move_to([-3.52, 1.62, 0])
         c2p_l, axes_l = make_plot_axes(
-            origin=(-5.92, -1.95),
+            origin=(-5.82, -1.95),
             width=4.55,
             height=3.10,
             xlim=(0, 1.5),
@@ -315,7 +315,7 @@ class SDPLogDetBarrier(Scene):
         # ---- Right: eigenvalue plane and barrier level sets ----
         rtitle = T("Eigenvalue plane and barrier level sets", 20, INK, BOLD).move_to([3.52, 1.62, 0])
         c2p_r, axes_r = make_plot_axes(
-            origin=(1.12, -1.95),
+            origin=(1.22, -1.95),
             width=4.55,
             height=3.05,
             xlim=(0, 2.5),
@@ -408,12 +408,12 @@ class ShiftedTarget(Scene):
         leg_l = VGroup(*rows)
         for k in range(4):  # the minimizers cluster; label each curve at its right end instead
             leg_l[k].next_to(c2p_l(2.0, L(2.0, mus[k])), RIGHT, buff=0.1)
-        note_l = T("μ = 0, 0.5, 0.75, 0.875  →  minimizer x = 1.5, 1.25, 1.125, 1.0625", 13.5, MUTED).move_to([-3.52, -2.75, 0])
+        note_l = T("μ = 0, 0.5, 0.75, 0.875  →\nminimizer x = 1.5, 1.25, 1.125, 1.0625", 13.5, MUTED).move_to([-3.52, -3.0, 0])
 
         rtitle = T("Constraint violation", 20, INK, BOLD).move_to([3.52, 1.55, 0])
         c2p_r, axes_r = make_plot_axes(
             origin=(1.42, -1.95), width=4.55, height=3.00,
-            xlim=(0, 6), ylim=(-8.5, 0),
+            xlim=(0, 6), ylim=(-11, 0),
             xticks=[0, 2, 4, 6], yticks=[-6, -4, -2, 0],
             ytick_labels=["10⁻⁶", "10⁻⁴", "10⁻²", "1"],
             x_label="outer iteration k", y_label="violation h(x<sub>k</sub>)",
@@ -443,9 +443,9 @@ class ShiftedTarget(Scene):
                 legend_row(M("aug. Lagrangian, r = 10 fixed", 14, INK), BLUE, sample_width=0.32),
                 legend_row(M("pure penalty, r = 10<sup>k</sup>", 14, INK), ORANGE, sample_width=0.32),
             ],
-            center=c2p_r(2.6, -7.4), buff=0.06,
+            center=c2p_r(2.8, -9.0), buff=0.06,
         )
-        note_r = T("AL with r = 10 matches the penalty, which needs r = 10⁶ (conditioning ∝ r)", 13.5, MUTED).move_to([3.52, -2.75, 0])
+        note_r = T("AL with r = 10 matches the penalty, which needs\nr = 10⁶ (conditioning ∝ r)", 13.5, MUTED).move_to([3.52, -3.0, 0])
 
         self.add(head, left_panel, right_panel, ltitle, axes_l, feas, feas_lab, curves, dots, leg_l, note_l,
                  rtitle, axes_r, al_g, al10_g, pen_g, leg_r, note_r)
@@ -566,16 +566,16 @@ class AugLagAnimation(Scene):
             mu = mu + r_al * (x - 1)
         xl = (0.7, 2.2)
         panels = []
-        for ox, title in ((-6.6, "quadratic penalty, r doubled each step"), (-1.9, "augmented Lagrangian, r = 3 fixed")):
-            c2p, ax = make_plot_axes((ox, -1.6), 4.0, 3.0, xl, (0, 1.6), [1.0, 1.5, 2.0], [0, 0.5, 1.0, 1.5], x_label="x",
+        for ox, title in ((-6.0, "quadratic penalty, r doubled each step"), (-1.55, "augmented Lagrangian, r = 3 fixed")):
+            c2p, ax = make_plot_axes((ox, -1.6), 3.6, 3.0, xl, (0, 1.6), [1.0, 1.5, 2.0], [0, 0.5, 1.0, 1.5], x_label="x",
                                      y_label="inner objective − min" if ox < -3 else None, tick_font=12, label_font=14)
             self.add(ax, DashedLine(c2p(1, 0), c2p(1, 1.6), color=GREEN, stroke_width=2), M("x = 1", 13, GREEN).move_to(c2p(1, 1.72)),
-                     M(title, 15, INK, BOLD).move_to([ox + 2.0, 2.05, 0]))
+                     M(title, 15, INK, BOLD).move_to([ox + 1.8, 2.05, 0]))
             panels.append(c2p)
-        c2q, axq = make_plot_axes((3.0, -1.6), 3.6, 3.0, (0, K), (-6, 0), [0, 2, 4, 6, 8], [-6, -4, -2, 0],
+        c2q, axq = make_plot_axes((3.3, -1.6), 3.35, 3.0, (0, K), (-6, 0), [0, 2, 4, 6, 8], [-6, -4, -2, 0],
                                   ytick_labels=["10⁻⁶", "10⁻⁴", "10⁻²", "1"], x_label="outer iteration k", y_label="|h(xₖ)|", tick_font=12, label_font=14,
                                   y_label_buff=0.95)
-        self.add(axq, M("violation", 15, INK, BOLD).move_to([4.8, 2.05, 0]))
+        self.add(axq, M("violation", 15, INK, BOLD).move_to([4.95, 2.05, 0]))
 
         def pen_fn(r):
             return lambda x: 0.5 * (x - 2) ** 2 + 0.5 * r * (x - 1) ** 2
@@ -592,8 +592,8 @@ class AugLagAnimation(Scene):
         def readout(k):
             r, xp = pen[k]
             m, xa = al[k]
-            a = VGroup(M(f"k = {k}:  r = {r:g},  x = {xp:.4f}", 14, ORANGE), M(f"inner curvature 1 + r = {1 + r:g}", 14, ORANGE)).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([-4.6, -2.75, 0])
-            b = VGroup(M(f"k = {k}:  μ = {m:.4f},  x = {xa:.5f}", 14, BLUE), M(f"inner curvature 1 + r = {1 + r_al:g}", 14, BLUE)).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([0.1, -2.75, 0])
+            a = VGroup(M(f"k = {k}:  r = {r:g},  x = {xp:.4f}", 14, ORANGE), M(f"inner curvature 1 + r = {1 + r:g}", 14, ORANGE)).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([-4.2, -2.75, 0])
+            b = VGroup(M(f"k = {k}:  μ = {m:.4f},  x = {xa:.5f}", 14, BLUE), M(f"inner curvature 1 + r = {1 + r_al:g}", 14, BLUE)).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([0.25, -2.75, 0])
             return VGroup(a, b)
 
         cp = curve(panels[0], pen_fn(pen[0][0]), ORANGE); ca = curve(panels[1], al_fn(al[0][0]), BLUE)
@@ -602,7 +602,7 @@ class AugLagAnimation(Scene):
         self.add(cp, ca, dp, da, ro)
         lv = lambda k, x: c2q(k, max(np.log10(abs(x - 1)), -6))
         self.add(Dot(lv(0, pen[0][1]), radius=0.05, color=ORANGE), Dot(lv(0, al[0][1]), radius=0.05, color=BLUE))
-        self.add(legend_block([legend_row("penalty", ORANGE, font_size=14), legend_row("augmented Lagrangian", BLUE, font_size=14)], (0, 0)).move_to([4.8, -2.85, 0]))
+        self.add(legend_block([legend_row("penalty", ORANGE, font_size=14), legend_row("augmented Lagrangian", BLUE, font_size=14)], (0, 0)).move_to([4.95, -2.85, 0]))
         self.wait(2.5)
         for k in range(1, K + 1):
             ncp = curve(panels[0], pen_fn(pen[k][0]), ORANGE); nca = curve(panels[1], al_fn(al[k][0]), BLUE)

@@ -319,9 +319,9 @@ class GaussStaircase(Scene):
         rp = rounded_panel([3.55, -0.5, 0], 6.75, 5.5)
         # left: H_b across the cell with the Gauss sample locations, interface at x0 = 0.35
         x0 = 0.35
-        c2p, ax = make_plot_axes(origin=(-6.2, -2.1), width=5.4, height=3.2, xlim=(-0.5, 1.5), ylim=(0, 1.05),
+        c2p, ax = make_plot_axes(origin=(-5.95, -2.1), width=5.15, height=3.2, xlim=(-0.5, 1.5), ylim=(0, 1.05),
                                  xticks=[-0.5, 0, 0.5, 1, 1.5], yticks=[0, 0.5, 1], x_label="x / h",
-                                 y_label="H<sub>b</sub>(x₀ − x)", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.55)
+                                 y_label="H<sub>b</sub>(x₀ − x)", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.7)
         g = VGroup(ax)
         g.add(Rectangle(width=c2p(1, 0)[0] - c2p(0, 0)[0], height=3.2, fill_color="#F1F5F9", fill_opacity=1,
                         stroke_width=0).move_to((c2p(0, 0) + c2p(1, 1.05)) / 2))
@@ -355,9 +355,9 @@ class GaussStaircase(Scene):
         rows += [legend_row(f"{lab}: max error {errs[b]:.2f}", col) for b, col, lab in bs]
         r.add(VGroup(*rows).arrange(DOWN, aligned_edge=LEFT, buff=0.05).scale(0.7).move_to([4.85, -1.45, 0]))  # below every curve
         notes = VGroup(
-            M("As b → 0, α<sub>e</sub> becomes a staircase, here with values 0, ½, 1 (an oblique interface can also give ¼ and ¾), with zero slope between jumps.", 14, MUTED),
+            M("As b → 0, α<sub>e</sub> becomes a staircase (values 0, ½, 1; an oblique interface can also give ¼, ¾) with zero slope between jumps.", 14, MUTED),
             M("b = 2h is smooth but far from the geometric fraction: the interface is spread over several cells.", 14, MUTED),
-        ).arrange(DOWN, buff=0.08).move_to([0, -3.7, 0])
+        ).arrange(DOWN, buff=0.08).move_to([0, -3.58, 0])
         self.add(head, lp, rp, g, r, notes)
 
 
@@ -371,17 +371,17 @@ class ScaleAndProjection(Scene):
         lp = rounded_panel([-3.55, -0.65, 0], 6.85, 5.8)
         rp = rounded_panel([3.55, -0.65, 0], 6.85, 5.8)
         b = 0.5
-        c2p, ax = make_plot_axes(origin=(-6.2, -2.1), width=5.4, height=3.2, xlim=(-3, 3), ylim=(0, 1.05),
+        c2p, ax = make_plot_axes(origin=(-5.95, -2.1), width=5.15, height=3.2, xlim=(-3, 3), ylim=(0, 1.05),
                                  xticks=[-3, -2, -1, 0, 1, 2, 3], yticks=[0, 0.5, 1], x_label="x (cells), interface at x = 0",
-                                 y_label="H<sub>b</sub>(φ)", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.55)
+                                 y_label="H<sub>b</sub>(φ)", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.7)
         L = VGroup(ax, T("Same Γ, φ = −x versus φ = −3x, b = h/2", 17, INK, BOLD).move_to([-3.55, 1.9, 0]))
         L.add(plot_curve(c2p, lambda x: H_b(-x, b), (-3, 3), BLUE, 3.4))
         L.add(plot_curve(c2p, lambda x: H_b(-3 * x, b), (-3, 3), ROSE, 3.4))
         w1 = 2 * b * np.arctanh(0.8)
         L.add(VGroup(legend_row(f"φ = −x: 10–90 % width {w1:.2f} cells", BLUE),
                      legend_row(f"φ = −3x: 10–90 % width {w1 / 3:.2f} cells", ROSE)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).scale(0.72).move_to([-3.4, 1.45, 0]))
-        L.add(M("Scaling the nodal values by 3 sharpens the interface by 3 without moving it:", 13, MUTED).move_to([-3.55, -2.85, 0]))
-        L.add(M("an optimizer can use this hidden degree of freedom (or flatten φ to create gray).", 13, MUTED).move_to([-3.55, -3.15, 0]))
+        L.add(M("Scaling the nodal values by 3 sharpens the interface by 3 without", 13, MUTED).move_to([-3.55, -2.95, 0]))
+        L.add(M("moving it: a hidden degree of freedom (flattening φ creates gray).", 13, MUTED).move_to([-3.55, -3.25, 0]))
         c2q, ax2 = make_plot_axes(origin=(0.95, -2.1), width=5.4, height=3.2, xlim=(0, 1), ylim=(0, 1.05),
                                   xticks=[0, 0.25, 0.5, 0.75, 1], yticks=[0, 0.5, 1], x_label="input ρ (density) or ½ + t (signed distance)",
                                   y_label="output", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.5)
@@ -394,8 +394,8 @@ class ScaleAndProjection(Scene):
         R.add(plot_curve(c2q, lambda r: H_b(r - 0.5, 1 / beta), (0, 1), BLUE, 3.0, dashed=True, num_dashes=30))
         R.add(VGroup(legend_row("Guest: 1 − e<sup>−βρ</sup> + ρe<sup>−β</sup>", AMBER), legend_row("tanh projection, η = ½", TEAL),
                      legend_row("H<sub>b</sub>(ρ − ½), b = 1/β", BLUE, dashed=True)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).scale(0.72).move_to([5.0, -1.3, 0]))
-        R.add(M("Same tanh shape, different job: H<sub>b</sub> turns a signed distance into an area fraction;", 13, MUTED).move_to([3.55, -2.85, 0]))
-        R.add(M("the projections push an already filtered density toward 0 or 1.", 13, MUTED).move_to([3.55, -3.15, 0]))
+        R.add(M("Same tanh shape, different job: H<sub>b</sub> turns a signed distance into", 13, MUTED).move_to([3.55, -2.95, 0]))
+        R.add(M("an area fraction; projections push a filtered density toward 0 or 1.", 13, MUTED).move_to([3.55, -3.25, 0]))
         self.add(head, lp, rp, L, R)
 
 
@@ -622,13 +622,13 @@ class ExtensionSketches(Scene):
         out.add(Polygon([cx - 0.9, cy - 0.1, 0], [cx - 0.2, cy - 0.1, 0], [cx - 0.2, cy + 0.15, 0], [cx - 0.9, cy + 0.15, 0], fill_color=ROSE, fill_opacity=0.25, stroke_width=0))
         out.add(arrow([cx + 1.9, cy - 0.5, 0], [cx + 1.9, cy + 0.6, 0], color=TEAL, stroke_width=3))
         out.add(M("mold pull d", 13, TEAL).move_to([cx + 1.35, cy + 0.8, 0]))  # inside the card
-        out.add(M("undercut (red): n·d &lt; 0 on a face hidden from d", 14, ROSE).move_to([cx, cy - 1.15, 0]))
+        out.add(M("undercut (red): n·d &lt; 0\non a face hidden from d", 14, ROSE).move_to([cx, cy - 1.12, 0]))
         # multi-phase Vese-Chan
         cx, cy = cs[4]
         c1 = Circle(radius=0.7, fill_color="#BFDBFE", fill_opacity=0.7, stroke_color=BLUE, stroke_width=2.5).move_to([cx - 0.35, cy - 0.15, 0])
         c2 = Circle(radius=0.7, fill_color="#FDE68A", fill_opacity=0.7, stroke_color=AMBER, stroke_width=2.5).move_to([cx + 0.35, cy - 0.15, 0])
         out.add(c1, c2)
-        out.add(M("φ₁&gt;0", 12, BLUE).move_to([cx - 0.75, cy - 0.15, 0]), M("φ₂&gt;0", 12, AMBER).move_to([cx + 0.75, cy - 0.15, 0]),
+        out.add(M("φ₁ &gt; 0", 12, BLUE).move_to([cx - 0.62, cy + 0.72, 0]), M("φ₂ &gt; 0", 12, AMBER).move_to([cx + 0.62, cy + 0.72, 0]),
                 M("both", 12, INK).move_to([cx, cy - 0.15, 0]), M("neither", 12, MUTED).move_to([cx + 1.6, cy + 0.5, 0]))
-        out.add(M("sign pairs (±, ±) give 2<sup>n</sup> phases from n fields", 14, INK).move_to([cx, cy - 1.15, 0]))
+        out.add(M("sign pairs (±, ±) give\n2<sup>n</sup> phases from n fields", 14, INK).move_to([cx, cy - 1.12, 0]))
         self.add(head, out)

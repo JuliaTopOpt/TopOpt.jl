@@ -521,8 +521,8 @@ class TrustRegionSteps(Scene):
         ]
         out = VGroup()
         for cx, title, B, g, Delta in cases:
-            out.add(rounded_panel([cx, -0.45, 0], 6.75, 4.9))
-            out.add(T(title, 16, INK, BOLD).move_to([cx, 1.65, 0]))
+            out.add(rounded_panel([cx, -0.6, 0], 6.75, 5.2))
+            out.add(T(title, 16, INK, BOLD).move_to([cx, 1.7, 0]))
             s = 1.25
             o = np.array([cx - 0.3, -0.55, 0])
             P = lambda v, o=o: o + s * np.array([v[0], v[1], 0])
@@ -553,8 +553,10 @@ class TrustRegionSteps(Scene):
             if np.all(np.abs(dN) < 1.9):
                 out.add(Cross(scale_factor=0.09, stroke_color=MUTED, stroke_width=3).move_to(P(dN)))
                 nlab = T("Newton point", 12, MUTED)
-                if np.linalg.norm(dN) < Delta:  # inside the circle: keep the label off the boundary
-                    nlab.next_to(P(dN), DOWN, buff=0.1).shift(LEFT * 0.35)
+                if np.linalg.norm(dN) < Delta:  # inside the circle: label outside it, with a leader line
+                    nlab.move_to(P((1.55, -1.2)))
+                    out.add(Line(P(dN) + np.array([0.08, -0.08, 0]), nlab.get_corner(UL) + np.array([0.05, 0.02, 0]),
+                                 color=MUTED, stroke_width=1.2))
                 else:
                     nlab.next_to(P(dN), UR, buff=0.05)
                 out.add(nlab)
@@ -573,7 +575,7 @@ class TrustRegionSteps(Scene):
                 T(f"Cauchy point: m = {mc:.2f}", 13, ORANGE, BOLD),
                 T(f"Steihaug–Toint CG ({why}): m = {ms:.2f}", 13, BLUE, BOLD),
                 T(f"exact solution: m = {me:.2f}", 13, PURPLE, BOLD),
-            ).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([cx, -2.55, 0])
+            ).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to([cx, -2.7, 0])
             out.add(info)
         self.add(head, out)
 
@@ -640,11 +642,11 @@ class TrustRegionRun(Scene):
         out.add(VMobject(color=BLUE, stroke_width=3).set_points_as_corners([P(v) for v in acc]))
         out.add(VGroup(*[Dot(P(v), radius=0.045, color=BLUE) for v in acc]))
         out.add(Dot(P(hist[0]["x"]), radius=0.07, color=INK), T("start", 13, INK).next_to(P(hist[0]["x"]), LEFT, buff=0.08))
-        out.add(Star(n=5, outer_radius=0.12, color=ROSE, fill_opacity=1).move_to(P((1, 1))), T("minimum (1, 1)", 13, ROSE).next_to(P((1, 1)), RIGHT, buff=0.12))
+        out.add(Star(n=5, outer_radius=0.12, color=ROSE, fill_opacity=1).move_to(P((1, 1))), T("minimum (1, 1)", 13, ROSE).next_to(P((1, 1)), UP, buff=0.14))
         out.add(T("Trust radius Δ per iteration", 16, INK, BOLD).move_to([3.55, 1.65, 0]))
-        c2p, ax = make_plot_axes(origin=(0.85, -2.1), width=5.6, height=3.2, xlim=(0, n), ylim=(np.log10(0.05), np.log10(2.5)),
+        c2p, ax = make_plot_axes(origin=(0.85, -1.95), width=5.6, height=3.05, xlim=(0, n), ylim=(np.log10(0.05), np.log10(2.5)),
                                  xticks=list(range(0, n + 1, 5)), yticks=[np.log10(v) for v in [0.1, 0.25, 0.5, 1, 2]],
-                                 ytick_labels=["0.1", "0.25", "0.5", "1", "2"], x_label="iteration k", label_font=15, tick_font=12, x_label_buff=0.38)
+                                 ytick_labels=["0.1", "0.25", "0.5", "1", "2"], x_label="iteration k", label_font=15, tick_font=12, x_label_buff=0.55)
         out.add(ax)
         pts = []
         for k, h in enumerate(hist[:-1]):
@@ -654,7 +656,7 @@ class TrustRegionRun(Scene):
             if not h["ok"]:
                 out.add(Cross(scale_factor=0.08, stroke_color=ROSE, stroke_width=3).move_to(c2p(k + 0.5, np.log10(h["D"]))))
         out.add(VGroup(legend_row("Δ", TEAL, font_size=13), VGroup(Cross(scale_factor=0.07, stroke_color=ROSE, stroke_width=3), T("rejected step (r < 0.1): shrink Δ", 13)).arrange(RIGHT, buff=0.12)).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to(c2p(n * 0.55, np.log10(1.9))))
-        out.add(T("Last iterations: full Newton steps inside the region, quadratic convergence", 13, MUTED).move_to([3.55, -3.25, 0]))
+        out.add(T("Last iterations: full Newton steps inside the region, quadratic convergence", 13, MUTED).move_to([0, -3.3, 0]))
         self.add(head, out)
 
 
@@ -910,7 +912,7 @@ class AffineInvariance(Scene):
         for title, H, z0, cx in panels:
             P = gd_exact(H, z0)
             lim = (-2.4, 2.4)
-            c2p, ax = make_plot_axes((cx - 2.6, -2.45), 5.2, 4.3, lim, (lim[0] * 0.83, lim[1] * 0.83), [lim[0] / 2, 0, lim[1] / 2], [0],
+            c2p, ax = make_plot_axes((cx - 2.6, -2.2), 5.2, 4.05, lim, (lim[0] * 0.83, lim[1] * 0.83), [lim[0] / 2, 0, lim[1] / 2], [0],
                                      x_label=None, y_label=None, tick_font=12)
             fz = lambda X, Y, H=H: 0.5 * (H[0, 0] * X ** 2 + 2 * H[0, 1] * X * Y + H[1, 1] * Y ** 2)
             f0 = fz(z0[0], z0[1])
@@ -937,7 +939,7 @@ class SQPIterates(Scene):
         fz = lambda X, Y: (X - 1.8) ** 2 + 2 * (Y - 1.6) ** 2
         # left: whole run
         lim = ((0, 2), (0, 2))
-        c2p, ax = make_plot_axes((-6.6, -2.5), 4.2, 4.2, lim[0], lim[1], [0, 1, 2], [0, 1, 2], x_label="x₁", y_label="x₂", tick_font=12, label_font=16)
+        c2p, ax = make_plot_axes((-6.3, -2.5), 3.85, 4.2, lim[0], lim[1], [0, 1, 2], [0, 1, 2], x_label="x₁", y_label="x₂", tick_font=12, label_font=16, y_label_buff=0.55)
         self.add(ax, contour_lines(c2p, fz, lim[0], lim[1], [0.2, 0.6, 1.2, 2.0, 3.0, 4.5], n=100))
         th = np.linspace(0, np.pi / 2, 100)
         circ = lambda c: VMobject(stroke_color=INK, stroke_width=2.4).set_points_smoothly([c(np.sqrt(2) * np.cos(t), np.sqrt(2) * np.sin(t)) for t in th])
@@ -947,11 +949,11 @@ class SQPIterates(Scene):
             self.add(Dot(c2p(*q), radius=0.05, color=PURPLE))
             if k < 4:
                 self.add(M(str(k), 13, PURPLE).next_to(c2p(*q), DL if k != 2 else UR, buff=0.04))
-        self.add(M("whole run", 16, INK, BOLD).move_to([-4.5, 2.1, 0]))
+        self.add(M("whole run", 16, INK, BOLD).move_to([-4.38, 2.1, 0]))
         # middle: zoom at iterate 1 with QP model
         r1 = rows[1]
         z = ((0.7, 1.15), (0.85, 1.3))
-        c2q, axq = make_plot_axes((-1.7, -2.5), 4.2, 4.2, z[0], z[1], [0.8, 1.0], [0.9, 1.1, 1.3], x_label="x₁", y_label="x₂", tick_font=12, label_font=16)
+        c2q, axq = make_plot_axes((-1.75, -2.5), 3.85, 4.2, z[0], z[1], [0.8, 1.0], [0.9, 1.1, 1.3], x_label="x₁", y_label="x₂", tick_font=12, label_font=16, y_label_buff=0.62)
         self.add(axq, contour_lines(c2q, fz, z[0], z[1], [1.2, 1.3, 1.4, 1.5, 1.6], n=100))
         xk, W, gr = r1["x"], r1["W"], OD.df(r1["x"])
         mz = lambda X, Y: gr[0] * (X - xk[0]) + gr[1] * (Y - xk[1]) + 0.5 * (W[0, 0] * (X - xk[0]) ** 2 + 2 * W[0, 1] * (X - xk[0]) * (Y - xk[1]) + W[1, 1] * (Y - xk[1]) ** 2)
@@ -968,23 +970,26 @@ class SQPIterates(Scene):
             self.add(Dot(c2q(*P[k]), radius=0.06, color=PURPLE))
         self.add(M("1", 14, PURPLE).next_to(c2q(*P[1]), RIGHT, buff=0.08), M("2", 14, PURPLE).next_to(c2q(*P[2]), UP, buff=0.08),
                  _halo(M("3, 4 ≈ x*", 14, PURPLE).next_to(c2q(*P[4]), RIGHT, buff=0.25)))
-        self.add(M("zoom at iterate 1", 16, INK, BOLD).move_to([0.4, 2.1, 0]))
+        self.add(M("zoom at iterate 1", 16, INK, BOLD).move_to([0.17, 2.1, 0]))
         # right: values
         ks = np.arange(len(rows) - 1)
         lines = [M("k     f(xᵏ)     g(xᵏ)     step t     λᵏ", 14, INK, BOLD)]
         for k in range(5):
             r = rows[k]
             lines.append(M(f"{k}   {r['f']:.4f}   {r['g']:+.4f}   {r.get('t', 1.0):.2f}   {r['lam']:.4f}", 14, INK))
-        tab = VGroup(*lines).arrange(DOWN, aligned_edge=LEFT, buff=0.09).move_to([4.9, 0.9, 0])
+        tab = VGroup(*lines).arrange(DOWN, aligned_edge=LEFT, buff=0.09).move_to([4.75, 0.95, 0])
         self.add(tab)
         txt = VGroup(M("Step 0 is halved by the ℓ₁ merit test.", 14, INK),
                      M("At iterate 1 the QP minimizes the model", 14, INK),
-                     M("(orange; here f itself, since λ¹ = 0) on the", 14, INK),
-                     M("tangent line of the constraint (teal) and", 14, INK),
-                     M("lands outside the circle, g = +0.074.", 14, INK),
-                     M("The next linearization pulls it back;", 14, INK),
-                     M("g = 0.074, 0.011, 2·10⁻⁵, 8·10⁻¹¹.", 14, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.06)
-        self.add(txt.move_to([4.85, -1.6, 0]))
+                     M("(orange; here f itself, since λ¹ = 0)", 14, INK),
+                     M("on the tangent line of the constraint", 14, INK),
+                     M("(teal) and lands outside the circle,", 14, INK),
+                     M("g = +0.074. The next linearization", 14, INK),
+                     M("pulls it back: g = 0.074, 0.011,", 14, INK),
+                     M("2·10⁻⁵, 8·10⁻¹¹.", 14, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.06)
+        if txt.width > 4.3:
+            txt.scale_to_fit_width(4.3)
+        self.add(txt.move_to([4.75, -1.65, 0]))
 
 
 class OCBisection(Scene):
@@ -1027,8 +1032,8 @@ class OCBisection(Scene):
         self.add(M(f"densities before (update {it})", 15, INK, BOLD).move_to([-5.0, 2.1, 0]))
         self.add(M("log₁₀ B at the final λ", 15, INK, BOLD).move_to([-1.5, 2.1, 0]))
         self.add(M("change of the design variables", 15, INK, BOLD).move_to([-5.0, -0.45, 0]))
-        self.add(colorbar((-1.3, -0.35), 2.4, "B = 0.1", "10", cmap="div", size=13))
-        self.add(M("orange: B > 1, grow;  blue: B &lt; 1, shrink", 13, MUTED).move_to([-1.5, -0.7, 0]))
+        self.add(colorbar((-1.4, -0.35), 2.2, "0.1", "10", cmap="div", size=13))
+        self.add(M("orange: B &gt; 1, grows\nblue: B &lt; 1, shrinks", 13, MUTED).move_to([-1.4, -0.92, 0]))
         # bisection plot
         ls = np.logspace(-6, 9, 400)
         vs = np.array([vol(l) for l in ls])
@@ -1040,10 +1045,10 @@ class OCBisection(Scene):
             self.add(Dot(c2p(np.log10(lm_), v_), radius=0.05, color=ORANGE if k < len(mids) - 1 else ROSE))
         self.add(M("bisection starts at [0, 10⁹]: most steps", 13, MUTED).move_to(c2p(4.5, 0.25)))
         self.add(M("only halve the upper bound", 13, MUTED).move_to(c2p(4.5, 0.18)))
-        self.add(M("move limits ±0.2 bound the volume", 13, MUTED).move_to(c2p(-1.2, 0.69)))
-        self.add(M(f"{len(mids)} bisection steps: λ = {lam:.3g}", 15, INK).move_to(c2p(4.2, 0.93)))
-        self.add(M("each step costs only the closed-form update,", 13, MUTED).move_to(c2p(4.2, 0.86)))
-        self.add(M("no new finite-element solve", 13, MUTED).move_to(c2p(4.2, 0.80)))
+        self.add(M("move limits ±0.2 bound the volume", 13, MUTED).move_to(c2p(0.6, 0.69)))
+        self.add(M(f"{len(mids)} bisection steps: λ = {lam:.3g}", 15, INK).move_to(c2p(3.0, 0.93)))
+        self.add(M("each step costs only the closed-form update,", 13, MUTED).move_to(c2p(3.0, 0.86)))
+        self.add(M("no new finite-element solve", 13, MUTED).move_to(c2p(3.0, 0.80)))
         self.add(M(f"At the final λ, {np.mean(B > 1) * 100:.0f}% of the elements have B > 1. The updated volume decreases monotonically in λ, so bisection always finds the price that meets V = 0.5.", 15, INK).move_to([0, -3.6, 0]).scale_to_fit_width(13.4))
 
 
@@ -1058,7 +1063,7 @@ class MMATwoD(Scene):
         self.add(header("MMA in two dimensions",
                         "min (x₁ − 1.8)² + 2(x₂ − 1.6)² s.t. x₁² + x₂² ≤ 2, 0 ≤ x ≤ 2; NonconvexMMA's MMA87 rules in NumPy (computed)"))
         lim = (-0.25, 2.25)
-        c2p, ax = make_plot_axes((-6.2, -3.1), 5.6, 5.6, lim, lim, [0, 1, 2], [0, 1, 2], x_label="x₁", y_label="x₂", tick_font=13)
+        c2p, ax = make_plot_axes((-5.75, -3.1), 5.4, 5.4, lim, lim, [0, 1, 2], [0, 1, 2], x_label="x₁", y_label="x₂", tick_font=13, y_label_buff=0.5)
         fz = lambda X, Y: (X - 1.8) ** 2 + 2 * (Y - 1.6) ** 2
         th = np.linspace(0, np.pi / 2, 120)
         box = Polygon(c2p(0, 0), c2p(2, 0), c2p(2, 2), c2p(0, 2), stroke_color=GRID, stroke_width=1.5, fill_opacity=0)

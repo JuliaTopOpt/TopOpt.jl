@@ -1070,7 +1070,7 @@ class DofNumberingSpy(Scene):
                 p = o + np.array([ix * h, -iy * h, 0])
                 self.add(Dot(p, radius=0.05, color=INK),
                          M(f"{2 * node + 1},{2 * node + 2}", 11, BLUE).next_to(p, UR, buff=0.04))
-        self.add(M("node k carries DOFs 2k−1 (x) and 2k (y)", 14, MUTED).move_to([-5.3, -1.0, 0]))
+        self.add(VGroup(M("node k carries DOFs", 14, MUTED), M("2k−1 (x) and 2k (y)", 14, MUTED)).arrange(DOWN, buff=0.05).move_to([-5.3, -0.97, 0]))
 
         def spy(A, center, size, color=INK):
             n = A.shape[0]
@@ -1359,7 +1359,7 @@ class EnergyBowl2D(Scene):
             K = np.array([[k1 + k2, -k2], [-k2, k2]])
             us = np.linalg.solve(K, f)
             Ps = -0.5 * f @ us
-            c2p, ax = make_plot_axes((cx - 2.3, -2.55), 4.3, 4.3, (-1.2, 3.2), (-0.8, 4.6), [-1, 0, 1, 2, 3], [0, 1, 2, 3, 4],
+            c2p, ax = make_plot_axes((cx - 2.3, -2.3), 4.3, 4.05, (-1.2, 3.2), (-0.8, 4.6), [-1, 0, 1, 2, 3], [0, 1, 2, 3, 4],
                                      None, None, x_label="u<sub>2</sub>", y_label="u<sub>3</sub>", tick_font=13, label_font=16)
             g = VGroup(ax)
             w, V = np.linalg.eigh(K)
@@ -1378,7 +1378,7 @@ class EnergyBowl2D(Scene):
             if old is not None:
                 P_old = 0.5 * old @ K @ old - f @ old
                 g.add(Circle(radius=0.09, color=MUTED, stroke_width=3).move_to(c2p(*old)))
-                ol = M(f"old u*: Π = {P_old:g} here".replace("-", "−"), 14, MUTED).next_to(c2p(*old), LEFT, buff=0.15)
+                ol = M(f"old u*: Π = {P_old:g} here".replace("-", "−"), 14, MUTED).next_to(c2p(*old), UP, buff=0.15).shift(RIGHT * 0.5)
                 g.add(BackgroundRectangle(ol, color=BG, fill_opacity=0.9, buff=0.04), ol)
             return g, us, Ps
 
@@ -1387,8 +1387,8 @@ class EnergyBowl2D(Scene):
         self.add(gl, gr)
         self.add(legend_block([legend_row("contours Π = −0.95, −0.8, −0.6, −0.3, 0, 0.4 (dark to light)", BLUE, font_size=13)],
                               (0, -3.25)))
-        self.add(M("Stiffening adds ½ uᵀΔKu ≥ 0 to Π at every u, so the minimum can only rise: "
-                   f"Π* goes from {P1:g} to {P2:g}, and c = −2Π* drops from {-2 * P1:g} to {-2 * P2:g}.".replace(" -", " −"),
+        self.add(M("Stiffening adds ½ uᵀΔKu ≥ 0 to Π, so "
+                   f"Π* rises from {P1:g} to {P2:g} and c = −2Π* drops from {-2 * P1:g} to {-2 * P2:g}.".replace(" -", " −"),
                    14, INK).move_to([0, -3.65, 0]))
 
 
@@ -1821,7 +1821,7 @@ class QuadratureExactness(Scene):
                                  stroke_color=GREEN_STROKE if exact else AMBER_STROKE,
                                  fill_color=GREEN_BG if exact else AMBER_BG, fill_opacity=1
                                  ).move_to([x0 + (k + 0.5) * cw + 0.55, yy, 0])
-                txt = T("✓", 16, GREEN) if exact else T(f"{100 * e:.1f}%", 11, AMBER)
+                txt = T("✓", 16, GREEN) if exact else T(f"{100 * e:.1f}", 11, AMBER)
                 txt.move_to(cell)
                 g.add(cell, txt)
             # mark degree 2n-1
@@ -1829,7 +1829,7 @@ class QuadratureExactness(Scene):
             g.add(Line([xk, yy - ch / 2 + 0.03, 0], [xk, yy + ch / 2 - 0.03, 0], color=INK, stroke_width=3))
         xlab = TL(r"integrand $\xi^k+1$ on $[-1,1]$", 17, MUTED).move_to([-3.4, y0 + 0.95, 0])
         leg = _tl_lines([r"black bar: degree $2n-1$, the last one integrated exactly",
-                         r"orange: relative error of $\int_{-1}^{1}(\xi^k+1)\,d\xi$",
+                         r"orange: relative error (\%) of $\int_{-1}^{1}(\xi^k+1)\,d\xi$",
                          r"odd powers integrate to zero by symmetry"], 15, MUTED).move_to([-3.55, -2.45, 0])
         # right: Q4 stiffness error vs points per direction
         right = rounded_panel([3.55, -0.45], 6.8, 5.6)

@@ -547,14 +547,14 @@ class ChebyshevPolynomials(Scene):
             pts = [c2p(x, max(-1.05, min(1.05, y))) for x, y in zip(lam, vals)]
             self.add(VMobject(color=col, stroke_width=3).set_points_as_corners(pts))
             mx = np.abs(q(np.linspace(a, b, 400))).max()
-            rows.append(legend_row(f"k = {k}: max |q<sub>k</sub>| on [1, 10] = {mx:.3f}", col, font_size=15))
+            rows.append(legend_row(f"k = {k}: max |q<sub>k</sub>| = {mx:.3f}", col, font_size=15))
         pc = np.array([4.75, -0.1, 0])
         self.add(rounded_panel(pc, 3.9, 4.5))
         self.add(VGroup(legend_block(rows, (0, 0)),
                         M("After k CG steps every error", 15, INK), M("component is multiplied by", 15, INK),
                         M("q<sub>k</sub>(λ<sub>i</sub>). The bound 2γ<sup>k</sup> with", 15, INK),
                         M(f"γ = (√κ−1)/(√κ+1) = {(np.sqrt(10) - 1) / (np.sqrt(10) + 1):.3f}", 15, INK),
-                        M("is the max over the band.", 15, INK),
+                        M("is the max over [1, 10].", 15, INK),
                         M("A clustered spectrum needs", 15, MUTED), M("a root near each cluster only.", 15, MUTED))
                  .arrange(DOWN, buff=0.1).move_to(pc))
 
@@ -608,11 +608,12 @@ class KrylovSubspace(Scene):
                  .next_to(pt(us), DOWN, buff=0.2))
         Pi = lambda v: 0.5 * v @ K @ v - f @ v
         pc = np.array([4.4, -0.3, 0])
-        self.add(rounded_panel(pc, 4.4, 4.2))
+        self.add(rounded_panel(pc, 4.4, 4.6))
         self.add(VGroup(
             M("<b>Energy Π at each iterate</b>", 18),
             *[M(f"Π(u{['₀', '₁', '₂', '₃'][k]}) = {Pi(v):+.4f}", 17, cols[k]) for k, v in enumerate(its)],
-            M("u<sub>k</sub> minimizes Π over u₀ + span{r₀, …, K<sup>k−1</sup>r₀}.", 14, MUTED),
+            M("u<sub>k</sub> minimizes Π over", 14, MUTED),
+            M("u₀ + span{r₀, …, K<sup>k−1</sup>r₀}.", 14, MUTED),
             M("The subspaces grow by one dimension", 14, MUTED),
             M("per step, so CG finishes in n = 3 steps.", 14, MUTED),
         ).arrange(DOWN, buff=0.14).move_to(pc))
@@ -732,7 +733,7 @@ class MeasuredSpectrum(Scene):
         self.add(header("The spectrum of a real SIMP stiffness matrix",
                         "Computed 30×16 cantilever design (p = 3); all eigenvalues of K, D⁻¹ᐟ²KD⁻¹ᐟ² (Jacobi) and L⁻¹KL⁻ᵀ (IC(0))"))
         rows = [("1e-09", "x<sub>min</sub> = 10⁻⁹"), ("0.001", "x<sub>min</sub> = 10⁻³")]
-        kinds = [("K", "no preconditioner", ROSE), ("jacobi", "Jacobi", ORANGE), ("ic0", "incomplete Cholesky IC(0)", TEAL)]
+        kinds = [("K", "no preconditioner", ROSE), ("jacobi", "Jacobi", ORANGE), ("ic0", "IC(0)", TEAL)]
         c2p, ax = make_plot_axes((-5.2, -2.35), 8.2, 4.75, (-11, 1), (0, 6), list(range(-10, 2, 2)), [],
                                  [f"10{str(v).translate(str.maketrans('-0123456789', '⁻⁰¹²³⁴⁵⁶⁷⁸⁹'))}" for v in range(-10, 2, 2)],
                                  [], x_label="eigenvalue (log scale)", y_label=" ")
@@ -834,5 +835,5 @@ class CGIterationsMesh(Scene):
             M(f"N = {b['nely']}, solid design:", 14, INK),
             M(f"{b['solid_none']:,} → {b['solid_jacobi']:,} (no gain)", 14, INK),
             M("Jacobi removes the void/solid", 13, MUTED), M("contrast; neither removes the", 13, MUTED),
-            M("growth with N (that needs multigrid).", 13, MUTED),
+            M("growth with N (needs multigrid).", 13, MUTED),
         ).arrange(DOWN, buff=0.12).move_to(pc))

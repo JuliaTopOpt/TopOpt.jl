@@ -327,9 +327,9 @@ class NodalImageSet(Scene):
         # right: image plot
         rp = rounded_panel([3.0, -0.45, 0], 7.4, 4.9)
         c2p, axes = make_plot_axes(
-            origin=(-0.05, -2.2), width=3.3, height=3.3, xlim=(0, 1), ylim=(0, 1),
+            origin=(0.2, -2.2), width=3.05, height=3.05, xlim=(0, 1), ylim=(0, 1),
             xticks=[0, 0.5, 1], yticks=[0, 0.5, 1], x_label="α<sub>1</sub>", y_label="α<sub>2</sub>",
-            label_font=17, tick_font=13, x_label_buff=0.45, y_label_buff=0.62,
+            label_font=17, tick_font=13, x_label_buff=0.45, y_label_buff=0.6,
         )
         occ = _nodal_image_two_elements()
         G = occ.shape[0]
@@ -337,10 +337,10 @@ class NodalImageSet(Scene):
         for i in range(G):
             for j in range(G):
                 col = "#93C5FD" if occ[i, j] else "#FDA4AF"
-                r = Square(side_length=3.3 / G, stroke_width=0, fill_color=col, fill_opacity=1)
+                r = Square(side_length=3.05 / G, stroke_width=0, fill_color=col, fill_opacity=1)
                 r.move_to(c2p((i + 0.5) / G, (j + 0.5) / G))
                 cells.add(r)
-        frame = Square(side_length=3.3, stroke_color=INK, stroke_width=2, fill_opacity=0).move_to(c2p(0.5, 0.5))
+        frame = Square(side_length=3.05, stroke_color=INK, stroke_width=2, fill_opacity=0).move_to(c2p(0.5, 0.5))
         c10 = Circle(radius=0.26, color=ROSE, stroke_width=3).move_to(c2p(0.94, 0.06))  # clear of the tick labels
         c01 = Circle(radius=0.26, color=ROSE, stroke_width=3).move_to(c2p(0.06, 0.94))
         leg = VGroup(
@@ -375,14 +375,15 @@ class TrustRegionVelocity(Scene):
         lp = rounded_panel([-3.55, -0.6, 0], 6.75, 5.2)
         lt = M("Per-point model  (G + λ) V + V²/(2τ),  λ = 0.2", 17, INK, BOLD).move_to([-3.55, 1.7, 0])
         c2p, axes = make_plot_axes(
-            origin=(-6.35, -1.6), width=5.6, height=2.95, xlim=(-2.2, 2.2), ylim=(-1.6, 1.6),
+            origin=(-6.2, -1.35), width=5.45, height=2.75, xlim=(-2.2, 2.2), ylim=(-1.6, 1.6),
             xticks=[-2, -1, 0, 1, 2], yticks=[-1, 0, 1], x_label="normal velocity V", y_label="model value",
             label_font=16, tick_font=13, x_label_buff=0.42, y_label_buff=0.45,
         )
-        box = Rectangle(width=c2p(vmax, 0)[0] - c2p(-vmax, 0)[0], height=2.95, stroke_width=0,
-                        fill_color=GREEN_BG, fill_opacity=1).move_to([c2p(0, 0)[0], -1.6 + 1.475, 0])
+        box = Rectangle(width=c2p(vmax, 0)[0] - c2p(-vmax, 0)[0], height=2.75, stroke_width=0,
+                        fill_color=GREEN_BG, fill_opacity=1).move_to([c2p(0, 0)[0], -1.35 + 1.375, 0])
         boxlab = TL(r"\textbf{allowed} $|V|\le v_{\max}$", 13, GREEN).move_to(c2p(0.1, 1.38))
         curves = VGroup()
+        labs = VGroup()
         for G, col, lab in Gs:
             f = lambda v, G=G: (G + lam) * v + v * v / (2 * tau)
             vv = np.linspace(-2.2, 2.2, 441)
@@ -393,10 +394,10 @@ class TrustRegionVelocity(Scene):
             if abs(vstar) <= 2.2:
                 curves.add(Dot(c2p(vstar, max(-1.6, f(vstar))), color=col, radius=0.05, fill_opacity=0.35))
             curves.add(Dot(c2p(vclip, f(vclip)), color=col, radius=0.08))
-            curves.add(M(f"{lab}: V* = {vstar:+.1f} → {vclip:+.1f}", 13, col, BOLD))
-        labs = VGroup(*[m for m in curves if isinstance(m, MarkupText)])
-        labs.arrange(DOWN, aligned_edge=LEFT, buff=0.07).move_to([-4.55, -2.65, 0])
-        note_l = VGroup(T("faint dot: unconstrained", 12.5, MUTED), T("minimizer −τ(G + λ)", 12.5, MUTED), T("solid dot: after the clip", 12.5, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([-1.55, -2.65, 0])
+            labs.add(M(f"{lab}: V* = {vstar:+.1f} → {vclip:+.1f}", 13, col, BOLD))
+        labs.arrange(DOWN, aligned_edge=LEFT, buff=0.07).move_to([-4.6, -2.68, 0])
+        curves.add(labs)
+        note_l = VGroup(T("faint dot: unconstrained", 12.5, MUTED), T("minimizer −τ(G + λ)", 12.5, MUTED), T("solid dot: after the clip", 12.5, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.05).move_to([-1.55, -2.68, 0])
 
         rp = rounded_panel([3.55, -0.6, 0], 6.75, 5.2)
         rt = M("Total area change ∫V<sub>n</sub> ds as λ varies", 17, INK, BOLD).move_to([3.55, 1.7, 0])
@@ -422,8 +423,8 @@ class TrustRegionVelocity(Scene):
                 hi = mid
         lstar = 0.5 * (lo + hi)
         sol = Dot(c2q(lstar, target), color=ROSE, radius=0.08)
-        sl = M(f"λ* = {lstar:.2f}  gives ΔA = {target}", 14, ROSE, BOLD).next_to(c2q(lstar, target), UR, buff=0.15)  # above the dashed line, right of the curve
-        flat = TL(r"flat ends: every point clipped at $\pm v_{\max}$", 13, MUTED).move_to(c2q(1.45, 3.1))
+        sl = M(f"λ* = {lstar:.2f}\ngives ΔA = {target}", 14, ROSE, BOLD).next_to(c2q(lstar, target), UR, buff=0.15)  # above the dashed line, right of the curve
+        flat = TL(r"flat ends: every point clipped at $\pm v_{\max}$", 13, MUTED).move_to(c2q(1.25, 3.1))
         ttl = T("target ΔA", 13, ROSE).next_to(c2q(-2.4, target), UP, buff=0.06).shift(RIGHT * 0.35)
         self.add(head, lp, lt, box, axes, boxlab, curves, note_l, rp, rt, axes2, acurve, tline, ttl, sol, sl, flat)
 
@@ -671,7 +672,7 @@ class SameProblemHistories(Scene):
         ova = Arrow(ovl.get_left() + LEFT * 0.05, c1(1, 29.9), buff=0.05, color=ORANGE, stroke_width=2.2,
                     max_tip_length_to_length_ratio=0.15)
         note = M("SIMP omitted: its objective uses α³", 13, TEAL).move_to(c1(50, 11.2))
-        leg = legend_block([legend_row(lab, col, dsh, font_size=13) for _, lab, col, dsh in series], (5.05, 0.75), buff=0.06)
+        leg = legend_block([legend_row(lab, col, dsh, font_size=13) for _, lab, col, dsh in series], (4.85, 0.75), buff=0.06)
         self.add(head, panels, t1, t2, a1, a2, curves, tgt, tgl, ovl, ova, note, leg)
 
 
@@ -769,17 +770,18 @@ class RepresentationHierarchy1D(Scene):
         diffuse = np.array([np.mean(Hb(phin[e] + (phin[e + 1] - phin[e]) * gp)) for e in range(E)])
         dens = np.array([1.0, 0.95, 1.0, 0.6, 0.3, 0.25, 0.0, 0.2, 0.0, 0.0])
         rows = [
-            ("Sharp level set  Π<sub>0</sub>", BLUE, "φ = x₀ − x, α<sub>e</sub> = length of {φ &gt; 0} in the cell", sharp, "step"),
-            ("Diffuse nodal map  Π<sub>b</sub> (b = h/2)", AMBER, "nodal φ<sub>a</sub>, α<sub>e</sub> = mean of H<sub>b</sub>(φ<sub>h</sub>) at 2 Gauss points", diffuse, "ramp"),
-            ("Element density  Π<sub>density</sub>", TEAL, "one free α<sub>e</sub> ∈ [0, 1] per cell (an arbitrary example)", dens, "free"),
+            ("Sharp level set  Π<sub>0</sub>", BLUE, "φ = x₀ − x;\nα<sub>e</sub> = length of {φ &gt; 0} in the cell", sharp, "step"),
+            ("Diffuse nodal map  Π<sub>b</sub> (b = h/2)", AMBER, "nodal φ<sub>a</sub>; α<sub>e</sub> = mean of\nH<sub>b</sub>(φ<sub>h</sub>) at 2 Gauss points", diffuse, "ramp"),
+            ("Element density  Π<sub>density</sub>", TEAL, "one free α<sub>e</sub> ∈ [0, 1] per cell\n(an arbitrary example)", dens, "free"),
         ]
         mobs = VGroup()
         ys = [1.55, -0.25, -2.05]
         for (ttl, col, sub, a, kind), y in zip(rows, ys):
             mobs.add(rounded_panel([-0.9, y - 0.05, 0], 11.6, 1.65))
-            mobs.add(M(ttl, 17, col, BOLD).move_to([-4.4, y + 0.5, 0]))
-            mobs.add(M(sub, 13, MUTED).move_to([-4.4, y + 0.15, 0]))
-            c2p, ax = make_plot_axes(origin=(-1.0, y - 0.6), width=5.3, height=1.0, xlim=(0, 10), ylim=(0, 1),
+            mobs.add(M(ttl, 17, col, BOLD).next_to([-6.5, y + 0.45, 0], RIGHT, buff=0))
+            mobs.add(VGroup(*[M(ln, 13, MUTED) for ln in sub.split("\n")]).arrange(DOWN, aligned_edge=LEFT, buff=0.08)
+                     .next_to([-6.5, y - 0.2, 0], RIGHT, buff=0))
+            c2p, ax = make_plot_axes(origin=(-1.0, y - 0.45), width=5.3, height=0.95, xlim=(0, 10), ylim=(0, 1),
                                      xticks=[0, 5, 10], yticks=[0, 1], tick_font=11, label_font=12)
             mobs.add(ax)
             if kind == "step":
@@ -795,13 +797,13 @@ class RepresentationHierarchy1D(Scene):
                     mobs.add(Rectangle(width=0.3, height=max(h, 1e-3) * 1.0, fill_color=col, fill_opacity=0.35,
                                        stroke_width=0).move_to(c2p(e + 0.5, h / 2)))
             for e in range(E):
-                mobs.add(T(f"{a[e]:.2f}", 10, INK).move_to(c2p(e + 0.5, 1.0) + np.array([0, 0.13, 0])))
+                mobs.add(T("0" if a[e] < 5e-3 else ("1" if a[e] > 0.995 else f"{a[e]:.2f}"), 10, INK).move_to(c2p(e + 0.5, 1.0) + np.array([0, 0.12, 0])))
         model = rounded_panel([6.0, -0.3, 0], 1.6, 4.8, fill=GREEN_BG, stroke=GREEN_STROKE)
         mt = VGroup(T("same", 15, GREEN, BOLD), T("FE model", 15, GREEN, BOLD), T("K(α)u = f", 14, INK),
                     T("objective", 13, MUTED), T("volume", 13, MUTED), T("adjoint", 13, MUTED)).arrange(DOWN, buff=0.12).move_to(model)
         arrows = VGroup(*[Arrow([4.75, y - 0.05, 0], [5.15, -0.3 + (y + 0.3) * 0.6, 0], buff=0, color=MUTED, stroke_width=2.5,
                                 tip_length=0.14, max_tip_length_to_length_ratio=0.5) for y in ys])
-        alab = M("α ∈ [0,1]<sup>10</sup>", 13, MUTED).move_to([4.3, 2.6, 0])
+        alab = M("α ∈ [0,1]<sup>10</sup>", 13, MUTED).move_to([6.0, 2.35, 0])
         foot = M(f"Volume Σα<sub>e</sub>h: sharp {sharp.sum():.2f}, diffuse {diffuse.sum():.2f}, density {dens.sum():.2f}. "
                  "Only the density row can take values that no interface would produce.", 14, MUTED).move_to([0, -3.35, 0])
         self.add(head, mobs, model, mt, arrows, alab, foot)

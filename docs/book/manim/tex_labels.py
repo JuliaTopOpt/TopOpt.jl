@@ -82,7 +82,7 @@ def _tex_text(s):
     return out.replace("\x07", "-").replace("\x0e", "–")
 
 
-_SUP = dict(zip("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿⁱᵖᵗᵀ", ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "-", "+", "n", "i", "p", "t", r"\mathsf{T}"]))
+_SUP = dict(zip("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿⁱᵖᵗᵀᐟ", ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "-", "+", "n", "i", "p", "t", r"\mathsf{T}", "/"]))
 _SUBS = dict(zip("₀₁₂₃₄₅₆₇₈₉ᵢⱼₑₖₙₚₓ₋₊", ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "i", "j", "e", "k", "n", "p", "x", "-", "+"]))
 
 
@@ -114,7 +114,7 @@ def _math_atom(s):
     i = 0
     while i < len(s):
         ch = s[i]
-        if s.startswith("⁻¹", i):
+        if s.startswith("⁻¹", i) and not s.startswith("⁻¹ᐟ", i):
             out.append("^{-1}")
             i += 2
             continue
@@ -313,8 +313,13 @@ def _chunk_to_latex(chunk):
             core, trail = core[:-1], ")" + trail
         if trail == ":" or trail:
             pass
+        # "6.3e+10" inside math: write it as 6.3·10¹⁰ (LaTeX would read "e" as a variable)
+        core = re.sub(r"(?<![\w.])(\d+(?:\.\d+)?)e([+\-−]?)0*(\d+)(?![\w.])",
+                      lambda m: (m.group(1) + "·" if m.group(1) != "1" else "") + "10\x14"
+                      + ("\x16" if m.group(2) and m.group(2) in "-−" else "") + m.group(3) + "\x15", core)
         core = re.sub(r"(?<=\d) +(?=[−\-+]?\d|\()", "\x0f", core)  # "[2 −1; −1 1]": keep the gap between numbers
-        math = _decode(core, math=True).replace("\x0e", r"\text{–}").replace("\x0f", r"\ ")
+        core = re.sub(r"(?<=[^\s=+\-−·×*/<>≤≥≈,;:(\[]) +(?=\()", "\x0f", core)  # "λ (log)", "10⁹ (c₀ = …)": keep the gap
+        math = _decode(core, math=True).replace("\x0e", r"\text{–}").replace("\x0f", r"\ ").replace("\x14", "^{").replace("\x15", "}").replace("\x16", "-")
         res.append(_tex_text(lead) + "$" + math + "$" + _tex_text(trail))
         last = i1 + 1
     res.append(_tex_text_tokens(toks[last:]))

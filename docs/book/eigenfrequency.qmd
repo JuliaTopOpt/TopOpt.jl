@@ -96,12 +96,10 @@ cantilever has $\omega_2/\omega_1=6.27$; this one is only three times longer
 than it is deep.)
 :::
 
-![The first three vibration modes of the solid 24 × 8 plane-stress cantilever of the eigenfrequency tutorial (computed with `EigenfrequencyFun`, $E=1$, $\nu=0.3$, unit mass density, clamped left edge). The deformed meshes are scaled for visibility; colour shows the displacement magnitude. Mode 1 is the first bending mode, mode 2 the second bending mode with one node (a point that stays still) along the span, and mode 3 an axial mode. The values are the angular frequencies $\omega=\sqrt\lambda$ in the model's units; $\omega_2/\omega_1=4.6$, less than the 6.27 of a slender beam, because shear deformation matters in a deep beam.](figures/eigenfrequency/eigen_modes.png){#fig-eigen-modes}
-
-::: {#fig-eigen-modes-oscillating}
+::: {#fig-eigen-modes}
 {{< video figures/eigenfrequency/eigen_modes_oscillating.mp4 >}}
 
-**The same three modes in motion (animation, computed with `EigenfrequencyFun`).** Each panel oscillates as $\phi_k\sin(\omega_kt)$ with one common clock: while mode 1 completes 2.25 cycles, mode 2 completes 10.4 and mode 3 completes 11.3. The takeaway: the eigenvalue sets how fast a shape vibrates, and the optimizer that maximizes $\omega_1$ makes the slowest shape faster.
+**The first three vibration modes of the solid 24 × 8 plane-stress cantilever of the eigenfrequency tutorial (animation, computed with `EigenfrequencyFun`, $E=1$, $\nu=0.3$, unit mass density, clamped left edge).** Mode 1 is the first bending mode, mode 2 the second bending mode with one node (a point that stays still) along the span, and mode 3 an axial mode; the shapes are scaled for visibility. The values are the angular frequencies $\omega=\sqrt\lambda$ in the model's units; $\omega_2/\omega_1=4.6$, less than the 6.27 of a slender beam, because shear deformation matters in a deep beam. Each panel oscillates as $\phi_k\sin(\omega_kt)$ with one common clock: while mode 1 completes 2.25 cycles, mode 2 completes 10.4 and mode 3 completes 11.3. The takeaway: the eigenvalue sets how fast a shape vibrates, and the optimizer that maximizes $\omega_1$ makes the slowest shape faster.
 :::
 
 ## Mass matrices for linear elasticity
