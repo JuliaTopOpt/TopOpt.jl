@@ -636,6 +636,7 @@ class StressCornerConvergence(Scene):
         self.add(Line(c2(0, 1), c2(0.5, 1), color=INK, stroke_width=5))
         self.add(T("clamped", 14, MUTED).next_to(c2(0.5, 1), RIGHT, buff=0.12))
         self.add(arrow(c2(1.08, 0.33), c2(1.08, 0.17), color=ROSE, stroke_width=3.5, tip_length=0.12))
+        self.add(T("load", 14, ROSE).next_to(c2(1.08, 0.17), DOWN, buff=0.08))
         self.add(Circle(radius=0.16, color=INK, stroke_width=2).move_to(c2(0.5, 0.5)))
         self.add(M("re-entrant\ncorner", 14, INK).move_to(c2(0.78, 0.72)))
         self.add(colorbar(HEAT, [-3.55, -2.75, 0], 3.2, 0.16,
@@ -794,7 +795,7 @@ class StressLBracketJulia(Scene):
         self.add(VMobject(color=BLUE, stroke_width=2.5).set_points_as_corners([c2p(i, min(v, 2)) for i, v in enumerate(h[:, 3])]))
         self.add(legend_block([legend_row(M("true peak relaxed stress / σ<sub>lim</sub>", 11, INK), ROSE),
                                legend_row(M("constraint c·Ψ / σ<sub>lim</sub>", 11, INK), BLUE)], [4.15, 1.47, 0]))
-        self.add(M("grey lines: c is updated between chunks\nand the constraint changes; values\nabove 2 are drawn at 2", 11, MUTED).move_to([4.15, -2.85, 0]))
+        self.add(M("Ψ: p-mean of the stresses; c: scale that\nmatches it to the true peak, updated at the\ngrey lines; values above 2 drawn at 2", 11, MUTED).move_to([4.15, -2.8, 0]))
 
 
 # ---------------------------------------------------------------------------
@@ -1033,7 +1034,7 @@ class StressGradientPaths(Scene):
         self.camera.background_color = BG
         head = header(
             "Two routes from the densities to the stress measure",
-            "each route gives one term of the gradient ∂J<sub>σ</sub>/∂ρ<sub>e</sub>",
+            "each route gives one term of ∂J<sub>σ</sub>/∂ρ<sub>e</sub>; S = Σ<sub>e</sub> (ρ<sub>e</sub><sup>q<sub>w</sub></sup> s<sub>e</sub>)<sup>p</sup>, q<sub>w</sub>: density weight exponent",
         )
 
         def box(text, center, width, fill=PANEL, stroke=PANEL_STROKE):
