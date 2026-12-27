@@ -35,7 +35,7 @@
     .version-row label { font-weight:600; }
     .version-row select { font:inherit; padding:.35rem 2rem .35rem .7rem; border:1px solid #cbd5e1; border-radius:8px; background:#fff; color:var(--ink); }
     .version-row .hint { color:var(--muted); font-size:.9rem; }
-    .cards { display:grid; grid-template-columns:repeat(3, 1fr); gap:1.1rem; }
+    .cards { display:grid; grid-template-columns:repeat(4, 1fr); gap:1.1rem; }
     .card { display:block; padding:1.3rem 1.4rem; border:1px solid var(--line); border-radius:12px; background:var(--soft);
             color:var(--ink); text-decoration:none; transition:border-color .15s, box-shadow .15s; }
     .card:hover, .card:focus-visible { border-color:var(--accent); box-shadow:0 4px 18px rgba(7,94,69,.12); }
@@ -45,6 +45,9 @@
     .card p { margin:0; color:var(--muted); font-size:.95rem; }
     .card[aria-disabled="true"] { opacity:.5; pointer-events:none; }
     footer { max-width:1040px; margin:0 auto; padding:1.5rem; border-top:1px solid var(--line); color:var(--muted); font-size:.85rem; }
+    @media (max-width: 1000px) and (min-width: 821px) {
+      .cards { grid-template-columns:repeat(2, 1fr); }
+    }
     @media (max-width: 820px) {
       .hero { grid-template-columns:1fr; gap:1.5rem; }
       .cards { grid-template-columns:1fr; }
@@ -88,7 +91,7 @@
         <option value="stable">stable (latest release)</option>
         <option value="dev">dev (unreleased)</option>
       </select>
-      <span class="hint" id="version-hint">The three links below open this version.</span>
+      <span class="hint" id="version-hint">The links below open this version.</span>
     </div>
 
     <nav class="cards" aria-label="Documentation">
@@ -103,6 +106,10 @@
       <a class="card" id="link-book" href="stable/book/">
         <h2>Theory book <span class="arrow" aria-hidden="true">→</span></h2>
         <p>The methods behind the package, from finite elements to optimizers, with figures and animations.</p>
+      </a>
+      <a class="card" id="link-source" href="https://github.com/JuliaTopOpt/TopOpt.jl">
+        <h2>Source code <span class="arrow" aria-hidden="true">→</span></h2>
+        <p>The package on GitHub: code, issues and pull requests, at the selected version.</p>
       </a>
     </nav>
   </main>
@@ -132,9 +139,17 @@
       var v = select.value;
       var item = info && info[v];
       point(v, item ? item.book : true);
+      pointSource(v);
       var url = new URL(location.href);
       if (v === "stable") url.searchParams.delete("v"); else url.searchParams.set("v", v);
       history.replaceState(null, "", url);
+    }
+
+    var REPO = "https://github.com/JuliaTopOpt/TopOpt.jl";
+    var stableTag = null;
+    function pointSource(v) {
+      var tag = v === "dev" ? "master" : v === "stable" ? stableTag : v;
+      document.getElementById("link-source").href = tag ? REPO + "/tree/" + tag : REPO;
     }
 
     var info = null;
@@ -144,6 +159,7 @@
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
         if (!data) return;
+        stableTag = data.stable || null;
         info = { stable: { book: true }, dev: { book: true } };
         select.innerHTML = "";
         function add(value, label) {
