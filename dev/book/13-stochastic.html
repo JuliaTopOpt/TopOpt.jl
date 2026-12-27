@@ -68,7 +68,7 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-847a3a158921879617e88753e9c54843.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script src="site_libs/quarto-contrib/videojs/video.min.js"></script>
 <link href="site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
@@ -2210,7 +2210,7 @@ Valdebenito, M. A., and G. I. Schuëller. 2010. <span>“A Survey on Approaches 
         "Nine nodes, four cells, unit spacing. Drag a node up to raise φ (solid, φ > 0, blue) or down to lower it " +
         "(void, orange). Cut points sit where linear interpolation along an edge crosses zero; each cell's segment " +
         "joins its cut points, and a boundary point's tributary length is half the length of each segment that " +
-        "touches it, L_j = ½ Σ ℓ_s. The shading and the number in each cell is the area fraction α_e of the polygon " +
+        "touches it, \\(L_j=\\tfrac12\\sum_s \\ell_s\\). The shading and the number in each cell is the area fraction \\(\\alpha_e\\) of the polygon " +
         "formed by the cell's solid corners and its cut points. Saddle cells (alternating signs) are resolved by the " +
         "sign of the corner sum: if it is non-negative the two solid corners are joined.");
       var phi = [-0.6, -0.2, 0.3, -0.3, 0.4, 0.7, 0.2, 0.8, 0.9];   // node (i,j) at index j*3+i, j from the bottom
@@ -2286,8 +2286,8 @@ Valdebenito, M. A., and G. I. Schuëller. 2010. <span>“A Survey on Approaches 
         }
         var A = 0; for (cj = 0; cj < 2; cj++) for (ci = 0; ci < 2; ci++) A += cellGeom(ci, cj).area;
         read.innerHTML = "boundary points: " + pts.length + " &nbsp; segments: " + allSegs.length +
-          "<br>Σ L_j = " + pts.reduce(function (a, q) { return a + q.L; }, 0).toFixed(3) + " = total length " + tot.toFixed(3) +
-          "<br>solid area Σ α_e = " + A.toFixed(3) + " of 4";
+          "<br>Σ L<sub>j</sub> = " + pts.reduce(function (a, q) { return a + q.L; }, 0).toFixed(3) + " = total length " + tot.toFixed(3) +
+          "<br>solid area Σ α<sub>e</sub> = " + A.toFixed(3) + " of 4";
       }
       function nodeAt(ev) { var r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, y = (ev.clientY - r.top) * H / r.height;
         for (var j = 0; j < 3; j++) for (var i = 0; i < 3; i++) if (Math.hypot(x - px(i), y - py(j)) < 18) return j * 3 + i; return -1; }
@@ -2310,11 +2310,11 @@ Valdebenito, M. A., and G. I. Schuëller. 2010. <span>“A Survey on Approaches 
       var cvW = el("canvas", {}, c2);
       var read = el("div", { class: "tw-read" }, c2);
       el("div", { class: "tw-note" }, div,
-        "Six samples φ_{i−2} … φ_{i+3} give the five differences v_1 … v_5 of the book's formulas (v_1 = φ_{i+3} − φ_{i+2}, " +
-        "…, v_5 = φ_{i−1} − φ_{i−2}). Each of the three candidate stencils uses three consecutive differences; S_k measures how " +
+        "Six samples \\(\\varphi_{i-2},\\dots,\\varphi_{i+3}\\) give the five differences \\(v_1,\\dots,v_5\\) of the book's formulas (\\(v_1=\\varphi_{i+3}-\\varphi_{i+2}\\), " +
+        "…, \\(v_5=\\varphi_{i-1}-\\varphi_{i-2}\\)). Each of the three candidate stencils uses three consecutive differences; \\(S_k\\) measures how " +
         "much its data bends. Drag the samples. On smooth data the weights sit near the linear weights 0.1, 0.6, 0.3 " +
         "(fifth-order accuracy); put a kink inside a stencil and its weight collapses toward 0, so the derivative is " +
-        "taken from the smooth side. ε = 10⁻⁶ as in the text.");
+        "taken from the smooth side. \\(\\varepsilon=10^{-6}\\) as in the text.");
       var phi = [0, 0.15, 0.4, 0.75, 1.2, 1.75], drag = -1;   // samples at x = i-2 ... i+3
       var W = 460, H = 280, L = 40, R = 16, T = 16, B = 34;
       cv.width = W; cv.height = H;
@@ -2349,12 +2349,12 @@ Valdebenito, M. A., and G. I. Schuëller. 2010. <span>“A Survey on Approaches 
         ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath();
         phi.forEach(function (v, k) { if (k === 0) ctx.moveTo(X(k), Y(v)); else ctx.lineTo(X(k), Y(v)); }); ctx.stroke();
         phi.forEach(function (v, k) { ctx.fillStyle = k === 2 ? ORANGE : BLUE; ctx.beginPath(); ctx.arc(X(k), Y(v), 7, 0, 2 * Math.PI); ctx.fill(); });
-        var Pw = plotXY(cvW, { x: [0.5, 3.5], y: [0, 1], xt: [1, 2, 3], yt: [0, 0.5, 1], xlabel: "stencil k", ylabel: "weight w_k", H: 180 });
+        var Pw = plotXY(cvW, { x: [0.5, 3.5], y: [0, 1], xt: [1, 2, 3], yt: [0, 0.5, 1], xlabel: "stencil k", ylabel: "weight wₖ", H: 180 });
         [0.1, 0.6, 0.3].forEach(function (d, k) { Pw.bar(k + 1, r.w[k], 0.5, cols[k]); Pw.tick(k + 1, d, 0.6, MUTED); });
         function f(x) { return Math.abs(x) < 1e-3 || Math.abs(x) >= 1e4 ? x.toExponential(1) : x.toFixed(3); }
         read.innerHTML = "S = (" + r.S.map(f).join(", ") + ")<br>w = (" + r.w.map(function (x) { return x.toFixed(3); }).join(", ") +
-          ") &nbsp; linear: (0.1, 0.6, 0.3)<br>candidates q_k = (" + r.q.map(function (x) { return x.toFixed(3); }).join(", ") +
-          ")<br>reconstructed D = Σ w_k q_k = " + r.D.toFixed(4);
+          ") &nbsp; linear: (0.1, 0.6, 0.3)<br>candidates q<sub>k</sub> = (" + r.q.map(function (x) { return x.toFixed(3); }).join(", ") +
+          ")<br>reconstructed D = Σ w<sub>k</sub> q<sub>k</sub> = " + r.D.toFixed(4);
       }
       function at(ev) { var b = cv.getBoundingClientRect(), x = (ev.clientX - b.left) * W / b.width, y = (ev.clientY - b.top) * H / b.height;
         for (var k = 0; k < 6; k++) if (Math.abs(x - X(k)) < 16 && Math.abs(y - Y(phi[k])) < 20) return k; return -1; }
@@ -2375,10 +2375,10 @@ Valdebenito, M. A., and G. I. Schuëller. 2010. <span>“A Survey on Approaches 
       var s = slider(c1, "", -2, 1, 0.01, Math.log2(0.5));
       var read = el("div", { class: "tw-read" }, c1);
       el("div", { class: "tw-note" }, div,
-        "Nine nodes at unit spacing h = 1. Drag the nodal values (top). Middle: H_b(φ_h) = ½(1 + tanh(φ_h/b)) with its two " +
-        "Gauss samples per cell (dots) and their mean α_e (bars). Bottom: the nodal sensitivity ∂(Σ_e α_e)/∂φ_a = " +
-        "Σ_e Σ_q w_q H_b′(φ_h(x_q)) N_a(x_q). Only nodes next to a zero crossing get a noticeable derivative; " +
-        "shrinking b sharpens the boundary and makes the derivative vanish even faster away from it.");
+        "Nine nodes at unit spacing \\(h=1\\). Drag the nodal values (top). Middle: \\(H_b(\\varphi_h)=\\tfrac12\\bigl(1+\\tanh(\\varphi_h/b)\\bigr)\\) with its two " +
+        "Gauss samples per cell (dots) and their mean \\(\\alpha_e\\) (bars). Bottom: the nodal sensitivity \\(\\partial\\bigl(\\sum_e\\alpha_e\\bigr)/\\partial\\varphi_a=" +
+        "\\sum_e\\sum_q w_q\\,H_b'\\bigl(\\varphi_h(x_q)\\bigr)\\,N_a(x_q)\\). Only nodes next to a zero crossing get a noticeable derivative; " +
+        "shrinking \\(b\\) sharpens the boundary and makes the derivative vanish even faster away from it.");
       var phi = [-1.6, -0.9, -0.3, 0.4, 1.1, 0.9, 0.2, -0.5, -1.3], nn = phi.length, ne = nn - 1, drag = -1;
       var W = 600, H = 460, L = 48, R = 14;
       cv.width = W; cv.height = H;
@@ -2394,8 +2394,8 @@ Valdebenito, M. A., and G. I. Schuëller. 2010. <span>“A Survey on Approaches 
         s.label.textContent = "bandwidth b = " + b.toFixed(2) + " h";
         ctx.clearRect(0, 0, W, H);
         ctx.font = "12px sans-serif"; ctx.fillStyle = MUTED; ctx.textAlign = "left";
-        ctx.fillText("nodal φ and φ_h", 4, top[0] + 2); ctx.fillText("H_b(φ_h), Gauss samples, α_e", 4, mid[0] - 4);
-        ctx.fillText("∂(Σα)/∂φ_a", 4, bot[0] - 6);
+        ctx.fillText("nodal φ and φₕ", 4, top[0] + 2); ctx.fillText("smoothed Heaviside of φₕ, Gauss samples, αₑ", 4, mid[0] - 4);
+        ctx.fillText("∂(Σα)/∂φₐ", 4, bot[0] - 6);
         ctx.strokeStyle = GRID; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(L, Yt(0)); ctx.lineTo(W - R, Yt(0)); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(L, Ym(0)); ctx.lineTo(W - R, Ym(0)); ctx.moveTo(L, Ym(1)); ctx.lineTo(W - R, Ym(1)); ctx.stroke();
@@ -2423,7 +2423,7 @@ Valdebenito, M. A., and G. I. Schuëller. 2010. <span>“A Survey on Approaches 
           ctx.fillStyle = TEAL; ctx.fillRect(X(k) - 8, bot[1] - hgt, 16, hgt); });
         phi.forEach(function (v, k) { ctx.fillStyle = v > 0 ? BLUE : ORANGE; ctx.beginPath(); ctx.arc(X(k), Yt(v), 7, 0, 2 * Math.PI); ctx.fill(); });
         var big = sens.filter(function (v) { return v > 0.01 * smax; }).length;
-        read.innerHTML = "Σ α_e = " + A.toFixed(3) + " (solid length) &nbsp; largest nodal derivative " + smax.toFixed(3) +
+        read.innerHTML = "Σ α<sub>e</sub> = " + A.toFixed(3) + " (solid length) &nbsp; largest nodal derivative " + smax.toFixed(3) +
           "<br>nodes with derivative above 1% of the largest: " + big + " of " + nn;
       }
       function at(ev) { var r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, y = (ev.clientY - r.top) * H / r.height;
@@ -2442,15 +2442,24 @@ Valdebenito, M. A., and G. I. Schuëller. 2010. <span>“A Survey on Approaches 
       el("div", { class: "tw-title" }, div, "Stress aggregation: how p, γ and N change the estimate of the maximum");
       var row = el("div", { class: "tw-row" }, div);
       var c1 = el("div", { class: "tw-col tw-wide" }, row), c2 = el("div", { class: "tw-col" }, row);
-      var cv = el("canvas", {}, c1), cvG = el("canvas", {}, c1);
+      var cv = el("canvas", {}, c1);
+      var leg = el("div", { class: "tw-legend" }, c1);
+      [["p-norm", BLUE, ""], ["p-mean", BLUE, "6 4"], ["KS", ORANGE, ""], ["KS lower", ORANGE, "6 4"], ["true max", INK, "2 3"]].forEach(function (q) {
+        var it = el("span", { style: "display:inline-flex;align-items:center;gap:6px;margin-right:16px;white-space:nowrap" }, leg);
+        it.innerHTML = '<svg width="30" height="10" aria-hidden="true"><line x1="1" y1="5" x2="29" y2="5" stroke="' + q[1] +
+          '" stroke-width="2.5"' + (q[2] ? ' stroke-dasharray="' + q[2] + '"' : "") + '/></svg>';
+        el("span", {}, it, q[0]);
+      });
+      leg.style.cssText = "font-size:0.9em;color:#334155;margin:4px 0 14px 8px;line-height:1.9";
+      var cvG = el("canvas", {}, c1);
       var sp = slider(c2, "", 1, 64, 1, 8), sg = slider(c2, "", 1, 100, 1, 10), sN = slider(c2, "", 0, 4, 1, 0);
       var read = el("div", { class: "tw-read" }, c2);
       el("div", { class: "tw-note" }, div,
-        "Twelve fixed normalized element stresses s_e (max 1.0); the N slider repeats the whole set 1, 2, 4, 8 or 16 " +
-        "times, which leaves the true maximum unchanged. The p-norm ‖s‖_p overestimates the max by up to N^{1/p}, " +
-        "the p-mean ‖s‖_p/N^{1/p} underestimates it, KS overestimates by at most (log N)/γ, and the lower-bound KS " +
-        "(KS − (log N)/γ) underestimates it. The bottom plot is the gradient weight each element receives: s^{p−1}-" +
-        "weighted for the p-norm, a softmax for KS. Large p or γ concentrates the gradient on the worst element.");
+        "Twelve fixed normalized element stresses \\(s_e\\) (maximum 1.0); the \\(N\\) slider repeats the whole set 1, 2, 4, 8 or 16 " +
+        "times, which leaves the true maximum unchanged. The p-norm \\(\\|s\\|_p\\) overestimates the maximum by up to a factor \\(N^{1/p}\\), " +
+        "the p-mean \\(\\|s\\|_p/N^{1/p}\\) underestimates it, KS overestimates it by at most \\((\\log N)/\\gamma\\), and the lower-bound KS " +
+        "\\(\\mathrm{KS}-(\\log N)/\\gamma\\) underestimates it. The bottom plot is the gradient weight each element receives: proportional to \\(s_e^{\\,p-1}\\) " +
+        "for the p-norm, a softmax for KS. Large \\(p\\) or \\(\\gamma\\) concentrates the gradient on the worst element.");
       var base = [1.0, 0.93, 0.88, 0.8, 0.71, 0.66, 0.55, 0.47, 0.4, 0.31, 0.22, 0.1];
       function update() {
         var p = +sp.input.value, gm = +sg.input.value, rep = Math.pow(2, +sN.input.value), s = [];
@@ -2460,20 +2469,19 @@ Valdebenito, M. A., and G. I. Schuëller. 2010. <span>“A Survey on Approaches 
         sN.label.textContent = "number of elements N = " + N;
         var sumP = s.reduce(function (a, v) { return a + Math.pow(v, p); }, 0), pn = Math.pow(sumP, 1 / p), pm = pn / Math.pow(N, 1 / p);
         var sumE = s.reduce(function (a, v) { return a + Math.exp(gm * (v - mx)); }, 0), ks = mx + Math.log(sumE) / gm, ksl = ks - Math.log(N) / gm;
-        var ymax = Math.max(1.2, pn * 1.08, ks * 1.08);
+        var ymax = Math.max(1.3, pn * 1.12, ks * 1.12);
         var P = plotXY(cv, { x: [0, base.length], y: [0, ymax], xt: [], yt: niceTicks(ymax), xlabel: "elements (one copy of the set)", ylabel: "stress", W: 460, H: 230 });
         base.forEach(function (v, k) { P.bar(k + 0.5, v, 0.7, GRID); });
         [[pn, BLUE, "p-norm"], [pm, BLUE, "p-mean"], [ks, ORANGE, "KS"], [ksl, ORANGE, "KS lower"], [mx, INK, "max"]].forEach(function (q, k) {
-          P.hline(q[0], q[1], k === 1 || k === 3 ? [6, 4] : (k === 4 ? [2, 3] : []));
-          P.label([12, 12, 9.4, 9.4, 6.8][k] - 0.1, q[0] + (k % 2 === 0 ? 0.03 : -0.07) * ymax, q[2], q[1], "right");
+          P.hline(q[0], q[1], k === 1 || k === 3 ? [6, 4] : (k === 4 ? [2, 3] : []));   // named in the legend below the plot
         });
         var wp = base.map(function (v) { return Math.pow(v, p - 1); }), we = base.map(function (v) { return Math.exp(gm * (v - mx)); });
         var sp1 = wp.reduce(function (a, v) { return a + v; }, 0), se1 = we.reduce(function (a, v) { return a + v; }, 0);
         var G = plotXY(cvG, { x: [0, base.length], y: [0, 1], xt: [], yt: [0, 0.5, 1], xlabel: "gradient weight per element (normalized within one copy)", ylabel: "weight", W: 460, H: 170 });
         base.forEach(function (v, k) { G.bar(k + 0.32, wp[k] / sp1, 0.32, BLUE); G.bar(k + 0.68, we[k] / se1, 0.32, ORANGE); });
-        read.innerHTML = "true max: 1.000<br>p-norm: " + pn.toFixed(3) + " (bound N^{1/p} = " + Math.pow(N, 1 / p).toFixed(3) + ")" +
-          "<br>p-mean: " + pm.toFixed(3) + "<br>KS: " + ks.toFixed(3) + " (bound 1 + log N/γ = " + (1 + Math.log(N) / gm).toFixed(3) + ")" +
-          "<br>KS lower: " + ksl.toFixed(3) + "<br>blue bars: p-norm weights; orange: KS softmax";
+        read.innerHTML = "true max: 1.000<br>p-norm: " + pn.toFixed(3) + " (bound N<sup>1/p</sup> = " + Math.pow(N, 1 / p).toFixed(3) + ")" +
+          "<br>p-mean: " + pm.toFixed(3) + "<br>KS: " + ks.toFixed(3) + " (bound 1 + (log N)/γ = " + (1 + Math.log(N) / gm).toFixed(3) + ")" +
+          "<br>KS lower: " + ksl.toFixed(3) + "<br>bottom plot: blue = p-norm weights, orange = KS softmax";
       }
       [sp, sg, sN].forEach(function (q) { q.input.addEventListener("input", update); });
       update();
@@ -2488,7 +2496,7 @@ Valdebenito, M. A., and G. I. Schuëller. 2010. <span>“A Survey on Approaches 
       el("div", { class: "tw-note" }, c2, "fraction simplex (m₁, m₂, m₃)"); var cvT = el("canvas", {}, c2);
       var read = el("div", { class: "tw-read" }, c2);
       el("div", { class: "tw-note" }, div,
-        "The map of the text with n_m = 3: z₁ = logistic(y₁ − log 2), z₂ = logistic(y₂), m₁ = z₁, m₂ = (1 − z₁) z₂, " +
+        "The map of the text with \\(n_m=3\\): z₁ = logistic(y₁ − log 2), z₂ = logistic(y₂), m₁ = z₁, m₂ = (1 − z₁) z₂, " +
         "m₃ = (1 − z₁)(1 − z₂). The grid lines of y-space (left) are drawn with their images (right). y = 0 maps to the " +
         "centroid (⅓, ⅓, ⅓). Large |y| saturates the logistic functions and pushes the image to an edge or a vertex, " +
         "where the map becomes flat: there the gradient with respect to y is tiny. The map is not symmetric in the " +
