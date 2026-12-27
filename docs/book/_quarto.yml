@@ -111,12 +111,14 @@ format:
     canonical-url: true
     image: preview.png
     include-in-header:
+      - toc-early.html
       - umami.html
       - mobile-nav.html
       - seo.html
     include-after-body:
       - review-loader.html
       - cite-widget.html
+      - stable-edit-link.html
       - toc-widget.html
       - video-widget.html
       - widgets.html

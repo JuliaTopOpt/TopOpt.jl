@@ -215,6 +215,10 @@ class ExplicitImplicit(Scene):
         g3.add(poly([c3(0, 0), c3(1.05, 1.05 / cs)], MUTED, 2.0, dashed=True))
         g3.add(*[Dot(c3(r["h"], r["dt_cr"]), radius=0.07, color=ORANGE) for r in crit])
         t3 = tl_lines([r"critical step $\Delta t_{\mathrm{cr}}$ (dots)", r"against $h/c$ (dashed)"], 14).move_to([4.6, 1.6, 0])
+        for tb, cx in ((t1, -4.6), (t2, 0.0), (t3, 4.6)):   # text block at the panel top, inside the panel
+            if tb.width > 4.15:
+                tb.scale_to_fit_width(4.15)
+            tb.move_to([cx, 1.95 - tb.height / 2, 0])
         self.add(head, *P, a1, g1, t1, a2, g2, t2, a3, g3, t3)
 
 
@@ -227,22 +231,22 @@ class NLDynamics(Scene):
         P = [rounded_panel([x, -0.6], 4.55, 5.5) for x in (-4.6, 0.0, 4.6)]
         bb = n["beam"]
         tend = 2 * bb["T1"]
-        c1, a1 = make_plot_axes((-6.65, -2.85), 3.75, 3.9, (0, tend), (-6.5, 0.5), [0, 300, 600], [-6, -4, -2, 0],
-                                x_label=r"time $t$", y_label=r"tip deflection")
+        c1, a1 = make_plot_axes((-5.95, -2.85), 3.35, 3.2, (0, tend), (-6.5, 0.5), [0, 300, 600], [-6, -4, -2, 0],
+                                x_label=r"time $t$", y_label=r"tip deflection", y_label_buff=0.62)
         g1 = VGroup(poly([c1(t, y) for t, y in zip(bb["t"], bb["y_lin"])], MUTED, 3.0),
                     poly([c1(t, y) for t, y in zip(bb["t"], bb["y_nl"])], BLUE, 3.6),
                     DashedLine(c1(0, bb["static_nl"]), c1(tend, bb["static_nl"]), color=BLUE, stroke_width=1.6, dash_length=0.08),
                     DashedLine(c1(0, bb["static_lin"]), c1(tend, bb["static_lin"]), color=MUTED, stroke_width=1.6, dash_length=0.08))
         t1 = tl_lines([r"cantilever, step load at the tip", rf"nonlinear: swings to ${min(bb['y_nl']):.2f}$",
-                       rf"linear: swings to ${min(bb['y_lin']):.2f}$", r"dashed: static deflections"], 14).move_to([-4.6, 1.55, 0])
+                       rf"linear: swings to ${min(bb['y_lin']):.2f}$", r"dashed: static deflections"], 14)
         t1[1].set_color(BLUE)
         t1[2].set_color(MUTED)
         tr = n["truss"]
         v = np.array(tr["v_path"])
         lam = np.array(tr["lambda_path"])
         h = tr["h"]
-        c2, a2 = make_plot_axes((-1.95, -2.85), 3.75, 3.9, (0, 2.2 * h), (-1.0, 1.0), [0, h, 2 * h], [-1.0, -0.5, 0, 0.5, 1.0],
-                                xtick_labels=["0", "h", "2h"], x_label=r"apex deflection $v$", y_label=r"load factor $\lambda$")
+        c2, a2 = make_plot_axes((-1.35, -2.85), 3.35, 3.2, (0, 2.2 * h), (-1.0, 1.0), [0, h, 2 * h], [-1.0, -0.5, 0, 0.5, 1.0],
+                                xtick_labels=["0", "h", "2h"], x_label=r"apex deflection $v$", y_label=r"load factor $\lambda$", y_label_buff=0.72)
         ld = tr["lambda_dyn"]
         U = np.concatenate([[0], np.cumsum(0.5 * (lam[1:] + lam[:-1]) * np.diff(v))])
         vstar = v[1:][np.argmax(U[1:] / v[1:])]
@@ -255,19 +259,22 @@ class NLDynamics(Scene):
                     DashedLine(c2(0, tr["lambda_lim"]), c2(2.2 * h, tr["lambda_lim"]), color=MUTED, stroke_width=1.6, dash_length=0.08),
                     DashedLine(c2(0, ld), c2(2.2 * h, ld), color=ORANGE, stroke_width=1.6, dash_length=0.08))
         t2 = tl_lines([r"two-bar truss, static path", rf"static limit: $\lambda_{{\lim}}={tr['lambda_lim']:.3f}$",
-                       rf"sudden load snaps at $\lambda_{{\mathrm{{dyn}}}}={ld:.3f}$", r"shaded area $=$ rectangle: work $=$ barrier"], 14
-                      ).move_to([0.0, 1.55, 0])
+                       rf"sudden load snaps at $\lambda_{{\mathrm{{dyn}}}}={ld:.3f}$", r"shaded area $=$ rectangle", r"(work of the load $=$ barrier)"], 14)
         t2[2].set_color(ORANGE)
-        c3, a3 = make_plot_axes((2.55, -2.85), 3.75, 3.9, (0, 3 * tr["T0"]), (0, 3 * h), [0, 20, 40], [0, h, 2 * h, 3 * h],
-                                ytick_labels=["0", "h", "2h", "3h"], x_label=r"time $t$", y_label=None)
+        c3, a3 = make_plot_axes((3.25, -2.85), 3.35, 3.2, (0, 3 * tr["T0"]), (0, 3 * h), [0, 20, 40], [0, h, 2 * h, 3 * h],
+                                ytick_labels=["0", "h", "2h", "3h"], x_label=r"time $t$", y_label=r"apex deflection $v$", y_label_buff=0.62)
         g3 = VGroup(DashedLine(c3(0, h), c3(3 * tr["T0"], h), color=GRID, stroke_width=1.5))
         for key, col in (("below", BLUE), ("above", ORANGE)):
             r = tr["runs"][key]
             g3.add(poly([c3(t, y) for t, y in zip(r["t"], r["v"])], col, 3.0))
         t3 = tl_lines([r"apex deflection after a sudden load", rf"$0.95\,\lambda_{{\mathrm{{dyn}}}}$: stays near the top",
-                       rf"$1.05\,\lambda_{{\mathrm{{dyn}}}}$: snaps through and back"], 14).move_to([4.6, 1.6, 0])
+                       rf"$1.05\,\lambda_{{\mathrm{{dyn}}}}$: snaps through and back"], 14)
         t3[1].set_color(BLUE)
         t3[2].set_color(ORANGE)
+        for tb, cx in ((t1, -4.6), (t2, 0.0), (t3, 4.6)):   # text block at the panel top, inside the panel
+            if tb.width > 4.15:
+                tb.scale_to_fit_width(4.15)
+            tb.move_to([cx, 1.95 - tb.height / 2, 0])
         self.add(head, *P, a1, g1, t1, a2, g2, t2, a3, g3, t3)
 
 

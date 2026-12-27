@@ -487,6 +487,7 @@ class VCycleStatic(Scene):
             c2p, ax = make_plot_axes((cx - W / 2 + 0.55, cy - H / 2 + 0.45), W - 0.85, H - 1.45, (0, 1), (-1.5, 1.5),
                                      [0, 1], [-1, 0, 1], tick_font=17)
             g.add(ax, VMobject(color=BLUE, stroke_width=3).set_points_as_corners([c2p(a, b) for a, b in zip(xs, err)]))
+            g.add(M("<i>x</i>", 18, MUTED).next_to(c2p(1, -1.5), RIGHT, buff=0.08))   # position along the bar
             if dots is not None:
                 g.add(*[Dot(c2p(a, b), radius=0.045, color=ORANGE) for a, b in zip(xc, dots)])
             g.add(T(title, 21, INK, BOLD).move_to([cx, cy + H / 2 - 0.3, 0]),
