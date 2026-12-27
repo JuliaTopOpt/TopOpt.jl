@@ -22,10 +22,10 @@ if [ "${RECOMPUTE:-0}" = 1 ] || [ ! -f "$HERE/julia_out/void.json" ]; then
 fi
 
 render_static() {
-    local name="$1" scene="$2"
+    local name="$1" scene="$2" src="${3:-figures.py}"
     local media="$MEDIA/static-$scene"
     "$MANIM_BIN" -qm -r "$RESOLUTION" -s --media_dir "$media" \
-        -o "$scene" "$HERE/figures.py" "$scene"
+        -o "$scene" "$HERE/$src" "$scene"
     local png
     png="$(find "$media/images" -name "$scene.png" -print -quit)"
     cp "$png" "$OUT/$name.png"
@@ -52,6 +52,7 @@ render_anim buckling_energy_landscape BucklingEnergyLandscape
 render_static toggle_stability ToggleStability
 render_static psd_cone PSDCone
 render_static q4_column_check Q4ColumnCheck
+render_static buckling_sdp_run BucklingSDPRun sdp_run.py
 render_static eigenvalue_crossing EigenvalueCrossing
 render_static lobpcg_ladder LOBPCGLadder
 render_static spurious_void_modes SpuriousVoidModes

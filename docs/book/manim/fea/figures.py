@@ -1773,28 +1773,39 @@ class GalerkinTests(Scene):
         sup = _hatch_wall(c2p(0, -0.6)[0], c2p(0, -0.6)[1], c2p(0, 0.6)[1])
         vlab = TL(r"$v_h=\sum_i c_i\,N_i$", 21, PURPLE).move_to([-4.6, 1.75, 0])
         note = TL(r"node 0 is fixed: no test function there", 15, MUTED).move_to([-3.4, -3.05, 0])
-        # right: the system, row by row
+        # right: the assembled system, one coloured row per test function
         right = rounded_panel([3.55, -0.45], 6.7, 5.6)
-        K = [[2, -1, 0, 0], [-1, 2, -1, 0], [0, -1, 2, -1], [0, 0, -1, 1]]
+        K = [["2", "-1", "0", "0"], ["-1", "2", "-1", "0"], ["0", "-1", "2", "-1"], ["0", "0", "-1", "1"]]
         f = ["1", "1", "1", r"\tfrac12"]
+        top = TL(r"Testing with $N_i$ gives row $i$ of $K\,u=f$", 18, INK, BOLD).move_to([3.55, 2.02, 0])
+        defs = TL(r"$K_{ij}=a(N_j,N_i)=\int EA\,N_j'\,N_i'\,dx$, \quad $f_i=\ell(N_i)=\int q\,N_i\,dx$", 16).move_to([3.55, 1.55, 0])
+        dy, x0 = 0.5, 3.55
+        ys = [0.55 - k * dy for k in range(4)]
+        kx = [x0 - 1.1 + 0.56 * j for j in range(4)]
+        ux, ex, fx = x0 + 1.45, x0 + 1.95, x0 + 2.45
         rows = VGroup()
         for i in range(4):
-            tint = Rectangle(width=6.2, height=0.62, fill_color=cols[i], fill_opacity=0.10, stroke_width=0)
-            lab = TL(rf"test with $N_{i + 1}$:", 17, cols[i])
-            ent = TX(r"\begin{matrix}" + "&".join(str(k) for k in K[i]) + r"\end{matrix}", 21)
-            eqs = TX(rf"u\;=\;{f[i]}", 21)
-            row = VGroup(lab, ent, eqs).arrange(RIGHT, buff=0.35)
-            tint.move_to(row)
-            rows.add(VGroup(tint, row))
-        rows.arrange(DOWN, buff=0.12).move_to([3.55, 0.15, 0])
-        for r in rows:
-            r[1][1].move_to([4.05, r[1][1].get_center()[1], 0])
-            r[1][0].next_to(r[1][1], LEFT, buff=0.35)
-            r[1][2].next_to(r[1][1], RIGHT, buff=0.35)
-        top = TL(r"row $i$ of $Ku=f$:\; $K_{ij}=a(N_j,N_i)$,\; $f_i=\ell(N_i)$", 18).move_to([3.55, 1.85, 0])
-        bottom = _tl_lines([r"bar: $EA=1$, elements of length 1, $q=1$",
-                            r"a row for node 0 would contain the unknown reaction"], 15, MUTED).move_to([3.55, -2.75, 0])
-        self.add(head, left, ax, g, sup, vlab, note, right, top, rows, bottom)
+            rows.add(Rectangle(width=6.3, height=0.44, fill_color=cols[i], fill_opacity=0.12, stroke_width=0).move_to([x0, ys[i], 0]))
+            rows.add(TX(rf"N_{i + 1}", 20, cols[i]).move_to([x0 - 2.35, ys[i], 0]))
+            for j in range(4):
+                rows.add(TX(K[i][j].replace("-", "-"), 20).move_to([kx[j], ys[i], 0]))
+            rows.add(TX(rf"u_{i + 1}", 20).move_to([ux, ys[i], 0]))
+            rows.add(TX(f[i], 20).move_to([fx, ys[i], 0]))
+        rows.add(TX("=", 22).move_to([ex, (ys[0] + ys[3]) / 2, 0]))
+
+        def bracket(xl, xr):
+            yt, yb, t = ys[0] + 0.27, ys[3] - 0.27, 0.08
+            return VGroup(VMobject(color=INK, stroke_width=2).set_points_as_corners([[xl + t, yt, 0], [xl, yt, 0], [xl, yb, 0], [xl + t, yb, 0]]),
+                          VMobject(color=INK, stroke_width=2).set_points_as_corners([[xr - t, yt, 0], [xr, yt, 0], [xr, yb, 0], [xr - t, yb, 0]]))
+        rows.add(bracket(kx[0] - 0.32, kx[3] + 0.3), bracket(ux - 0.3, ux + 0.3), bracket(fx - 0.25, fx + 0.25))
+        rows.add(TL("test with", 16, MUTED).move_to([x0 - 2.35, ys[0] + 0.5, 0]), TL("K", 16, MUTED).move_to([(kx[1] + kx[2]) / 2, ys[0] + 0.5, 0]), TL("u", 16, MUTED).move_to([ux, ys[0] + 0.5, 0]),
+                 TL("f", 16, MUTED).move_to([fx, ys[0] + 0.5, 0]))
+        bottom = _tl_lines([r"diagonal 2: $N_i$ spans two elements, each gives $1\cdot1$",
+                            r"$-1$: neighbours share one element, $(+1)(-1)=-1$",
+                            r"0: the hats do not overlap",
+                            r"last row: $N_4$ is half a hat, so $K_{44}=1$, $f_4=\tfrac12$",
+                            r"($EA=1$, elements of length 1, load $q=1$)"], 16, MUTED, buff=0.08).move_to([3.55, -2.25, 0])
+        self.add(head, left, ax, g, sup, vlab, note, right, top, defs, rows, bottom)
 
 
 class QuadratureExactness(Scene):

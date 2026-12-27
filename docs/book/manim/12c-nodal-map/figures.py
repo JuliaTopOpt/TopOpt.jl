@@ -443,13 +443,13 @@ class PullbackNumbers(Scene):
             "2 × 2 cells sharing the centre node a, b = h/2; J is linear in α with cotangents ᾱ<sub>e</sub> = ∂J/∂α<sub>e</sub>",
         )
         out = VGroup()
-        sz = 1.75
+        sz = 1.6
         for k, (ttl, sub) in enumerate([("Forward: nudge φ<sub>a</sub>", "column a of A: ∂α<sub>e</sub>/∂φ<sub>a</sub>"),
                                         ("Reverse: gather the cotangents", "g<sub>a</sub> = Σ<sub>e</sub> ᾱ<sub>e</sub> ∂α<sub>e</sub>/∂φ<sub>a</sub>")]):
             cx = -3.6 + 7.2 * k
             out.add(rounded_panel([cx, -0.45, 0], 6.6, 5.3))
-            out.add(M(ttl, 18, INK, BOLD).move_to([cx, 1.9, 0]))
-            out.add(M(sub, 15, MUTED).move_to([cx, 1.55, 0]))
+            out.add(M(ttl, 18, INK, BOLD).move_to([cx, 1.95, 0]))
+            out.add(M(sub, 16, MUTED).move_to([cx, 1.6, 0]))
             org = np.array([cx - sz, -2.2, 0])
             P = lambda i, j, org=org: org + np.array([i * sz, j * sz, 0])
             for j in range(2):
@@ -457,25 +457,27 @@ class PullbackNumbers(Scene):
                     sq = Square(side_length=sz, stroke_color=INK, stroke_width=1.5, fill_color=interpolate_color(ManimColor("#FEF3C7"), ManimColor("#BFDBFE"), a0[j, i]), fill_opacity=1).move_to(P(i + 0.5, j + 0.5))
                     out.add(sq)
                     if k == 0:
-                        out.add(M(f"α = {a0[j, i]:.3f}", 13, INK).move_to(P(i + 0.5, j + 0.62)))
-                        out.add(M(f"∂α/∂φ<sub>a</sub> = {A_an[j, i]:.3f}", 12, BLUE, BOLD).move_to(P(i + 0.5, j + 0.32)))
+                        out.add(M(f"α = {a0[j, i]:.3f}", 16, INK).move_to(P(i + 0.5, j + 0.72)))
+                        out.add(VGroup(M("∂α/∂φ<sub>a</sub>", 16, BLUE, BOLD), M(f"= {A_an[j, i]:.3f}", 16, BLUE, BOLD)).arrange(DOWN, buff=0.05).move_to(P(i + 0.5, j + 0.36)))
                     else:
-                        out.add(M(f"ᾱ = {abar[j, i]:+.1f}", 13, ROSE, BOLD).move_to(P(i + 0.5, j + 0.62)))
-                        out.add(M(f"× {A_an[j, i]:.3f}", 13, INK).move_to(P(i + 0.5 + (0.1 if i else -0.1), j + 0.32)))
+                        far = 0.66 if j == 1 else 0.34  # keep the text on the side away from the centre node
+                        out.add(M(f"ᾱ = {abar[j, i]:+.1f}", 16, ROSE, BOLD).move_to(P(i + 0.5, j + far + 0.13)))
+                        out.add(M(f"× {A_an[j, i]:.3f}", 16, INK).move_to(P(i + 0.5, j + far - 0.13)))
                         c = P(i + 0.5, j + 0.5)
                         # arrow tips stop short of the node so the "a" and nodal-value labels stay clear
-                        out.add(arrow(c + 0.42 * (P(1, 1) - c), P(1, 1) + 0.45 * (c - P(1, 1)) / np.linalg.norm(c - P(1, 1)), color=TEAL, stroke_width=3, tip_length=0.1))
+                        out.add(arrow(c + 0.2 * (P(1, 1) - c), P(1, 1) + 0.45 * (c - P(1, 1)) / np.linalg.norm(c - P(1, 1)), color=TEAL, stroke_width=3, tip_length=0.1))
             for j in range(3):
                 for i in range(3):
-                    out.add(T(f"{phi[j, i]:+.1f}", 12, BLUE if phi[j, i] > 0 else AMBER, BOLD).move_to(P(i, j) + np.array([-0.2, -0.15, 0])))
+                    out.add(T(f"{phi[j, i]:+.1f}", 16, BLUE if phi[j, i] > 0 else AMBER, BOLD).move_to(P(i, j) + np.array([-0.3 if i < 2 else 0.3, -0.18 if j < 2 else 0.18, 0])))
             out.add(Dot(P(1, 1), radius=0.09, color=ORANGE))
             out.add(T("a", 16, ORANGE, BOLD).move_to(P(1, 1) + np.array([0.18, 0.18, 0])))
-        out.add(M(f"Σ<sub>e</sub> ∂α<sub>e</sub>/∂φ<sub>a</sub> = {A_an.sum():.3f}; finite-difference check: max error {abs(A_col - A_an).max():.1e}", 13.5, INK).move_to([-3.6, -2.8, 0]))
-        out.add(M(f"g<sub>a</sub> = {g_c:.4f}   (finite difference of J: {g_fd:.4f})", 16, TEAL, BOLD).move_to([3.6, -2.8, 0]))
+        out.add(VGroup(M(f"Σ<sub>e</sub> ∂α<sub>e</sub>/∂φ<sub>a</sub> = {A_an.sum():.3f}", 16, INK),
+                       M(f"finite-difference check: max error {abs(A_col - A_an).max():.1e}", 16, MUTED)).arrange(DOWN, buff=0.05).move_to([-3.6, -2.8, 0]))
+        out.add(VGroup(M(f"g<sub>a</sub> = {g_c:.4f}", 16, TEAL, BOLD), M(f"finite difference of J: {g_fd:.4f}", 16, MUTED)).arrange(DOWN, buff=0.05).move_to([3.6, -2.8, 0]))
         notes = VGroup(
-            M("Nodal values are printed at the grid nodes (blue +, amber −).", 14, MUTED),
-            M("Reverse mode never forms A: it multiplies each cell's cotangent by its local entries and adds them at the node.", 14, MUTED),
-        ).arrange(DOWN, buff=0.07).move_to([0, -3.6, 0])
+            M("Numbers at the grid nodes: nodal values φ (blue +, amber −). Cell colour: α (amber 0 → blue 1).", 16, MUTED),
+            M("Reverse mode never forms A: it multiplies each cell's cotangent by its local entry and adds the products at the node.", 16, MUTED),
+        ).arrange(DOWN, buff=0.06).move_to([0, -3.6, 0])
         self.add(head, out, notes)
 
 

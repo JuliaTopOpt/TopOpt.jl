@@ -570,7 +570,7 @@ class CQFailures(Scene):
         self.add(fr, Dot(c2p(0, 0), radius=0.08, color=INK))
         self.add(vec(c2p, (0, 0), (-1, 0), BLUE, 0.9), vec(c2p, (0, 0), (1, 0), BLUE, 0.9))
         self.add(vec(c2p, (0, 0), (0, -1), ORANGE, 0.9))
-        self.add(M("∇g<sub>1</sub>", 15, BLUE).move_to(c2p(-1.2, 0.35)), M("∇f<sub>2</sub>", 15, BLUE).move_to(c2p(1.2, 0.35)))
+        self.add(M("∇g<sub>1</sub>", 15, BLUE).move_to(c2p(-1.2, 0.35)), M("∇g<sub>2</sub>", 15, BLUE).move_to(c2p(1.2, 0.35)))
         self.add(M("−∇J", 15, ORANGE).move_to(c2p(0.5, -1.1)))
         # (c) cusp: min -x1, x2 <= (1-x1)^3, x2 >= 0
         c2p, fr = mini_panel((xs[2], y0), size, ((-0.2, 1.4), (-0.6, 1.0)))
@@ -663,7 +663,7 @@ class ConvexNonconvex(Scene):
         self.camera.background_color = BG
         self.add(header("Penalization makes the design problem nonconvex",
                         "two bars in parallel carry one load, k = ρ<sub>1</sub><sup>p</sup> + 0.8 ρ<sub>2</sub><sup>p</sup>, compliance c = 1/k, volume ρ<sub>1</sub> + ρ<sub>2</sub> = 1 (computed)"))
-        c2p, ax = make_plot_axes((-6.2, -2.2), 4.2, 4.2, (0, 1), (0, 1), [0, 0.5, 1], [0, 0.5, 1], x_label="ρ<sub>1</sub>", y_label="ρ<sub>2</sub>", tick_font=13, label_font=16, y_label_buff=0.5)
+        c2p, ax = make_plot_axes((-6.2, -2.2), 4.2, 4.2, (0, 1), (0, 1), [0, 0.5, 1], [0, 0.5, 1], x_label="ρ<sub>1</sub>", y_label="ρ<sub>2</sub>", tick_font=13, label_font=16, y_label_buff=0.7)
         R1, R2 = np.meshgrid(np.linspace(0.02, 1, 160), np.linspace(0.02, 1, 160))
         C = 1 / (R1 ** 3 + 0.8 * R2 ** 3)
         img = field_image(np.flipud(np.log10(C)), 4.2, (c2p(0.5, 0.5)[0], c2p(0.5, 0.5)[1]), vmin=0, vmax=3, frame=False, scale=1)
@@ -725,13 +725,14 @@ class OptimizerZoo(Scene):
         err = [np.linalg.norm(p - xs_) for p in mma]
         k5 = next(i for i, e in enumerate(err) if e < 1e-3)
         specs = [
-            ("SQP (ℓ₁ merit)", sqp, PURPLE, ["exact Hessian,", f"{len(sqp) - 1} steps to 10⁻⁸"]),
-            ("MMA87", mma, BLUE, ["convex subproblem per step;", f"error below 10⁻³ after {k5} steps"]),
-            ("log-barrier IPM", bar, TEAL, ["2 Newton steps per μ, μ ← 0.3μ", "faint teal: central path"]),
-            ("augmented Lagrangian", al, ORANGE, ["fixed r = 2; outer iterates", "approach from outside"]),
-            ("quadratic penalty", pen, ROSE, ["r = 1 … 1000; approaches", "from outside as r grows"]),
+            ("SQP (ℓ₁ merit)", sqp, PURPLE, ["exact Hessian;", f"{len(sqp) - 1} steps to 10⁻⁸"]),
+            ("MMA87", mma, BLUE, ["convex model per step;", f"error < 10⁻³ after {k5}"]),
+            ("log-barrier IPM", bar, TEAL, ["μ ← 0.3μ; faint teal:", "the central path"]),
+            ("augmented Lagrangian", al, ORANGE, ["fixed r = 2;", "comes from outside"]),
+            ("quadratic penalty", pen, ROSE, ["r = 1 … 1000;", "comes from outside"]),
         ]
-        cy = 0.55
+        cy = 0.75
+        size = 2.2
         for (title, P, col, note), cx in zip(specs, cols):
             c2p, fr = mini_panel((cx, cy), size, lim)
             self.add(zoo_background(c2p, lim))
@@ -740,14 +741,22 @@ class OptimizerZoo(Scene):
             self.add(path_mob(c2p, P, col))
             self.add(Dot(c2p(*xs_), radius=0.06, color=INK), fr)
             self.add(M(title, 16, INK, BOLD).move_to([cx, cy + size / 2 + 0.22, 0]))
-            nt = VGroup(*[M(t, 13, MUTED) for t in note]).arrange(DOWN, buff=0.06)
-            self.add(nt.next_to([cx, cy - size / 2, 0], DOWN, buff=0.14))
+            nt = VGroup(*[M(t, 16, MUTED) for t in note]).arrange(DOWN, buff=0.06)
+            self.add(nt.next_to([cx, cy - size / 2, 0], DOWN, buff=0.12))
+        key = VGroup(
+            VGroup(Square(0.22, fill_color=BLUE, fill_opacity=0.15, stroke_width=0), M("feasible set", 16, MUTED)).arrange(RIGHT, buff=0.1),
+            VGroup(Dot(radius=0.06, color=INK), M("optimum x*", 16, MUTED)).arrange(RIGHT, buff=0.1),
+            VGroup(Dot(radius=0.045, color=MUTED), M("unconstrained minimum", 16, MUTED)).arrange(RIGHT, buff=0.1),
+            VGroup(Line(ORIGIN, RIGHT * 0.4, color=GRID, stroke_width=2), M("objective contours", 16, MUTED)).arrange(RIGHT, buff=0.1),
+            M("lower-left dot: start x⁰", 16, MUTED),
+        ).arrange(RIGHT, buff=0.45).move_to([0, -1.62, 0])
+        self.add(key)
         txt = VGroup(
             M(f"All five reach x* = ({xs_[0]:.4f}, {xs_[1]:.4f}) with multiplier λ* = {lam_:.4f}.", 17, INK),
             M("SQP and MMA move along feasible or nearly feasible points; the barrier method stays strictly inside;", 17, INK),
             M(f"the augmented Lagrangian and the penalty come from outside. AL recovers λ = {lams[-1]:.4f} at a fixed r,", 17, INK),
             M(f"while the pure penalty still violates g by {OD.g(pen[-1]):.1e} at r = 1000.", 17, INK),
-        ).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([0, -2.75, 0])
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([0, -2.85, 0])
         self.add(txt)
 
 

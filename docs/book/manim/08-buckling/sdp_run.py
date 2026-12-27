@@ -62,7 +62,7 @@ class BucklingSDPRun(Scene):
     def construct(self):
         self.camera.background_color = BG
         self.add(header("Buckling-constrained truss and one SDP barrier run",
-                        "TopOpt.jl truss of the buckling tutorial, V = 0.5; SDPBarrierAlg with Ipopt (computed)"))
+                        "TopOpt.jl truss of the buckling tutorial, V = 0.5; c = required load factor; SDPBarrierAlg + Ipopt (computed)"))
         r1, r5 = DATA["runs"]["1.0"], DATA["runs"]["5.0"]
         co = r1["compliance_only"]
         designs = [
@@ -72,8 +72,9 @@ class BucklingSDPRun(Scene):
         ]
         for k, (dsg, title, note) in enumerate(designs):
             self.add(truss(dsg, (-3.55, 1.55 - 2.05 * k), 0.68, title, note))
-        self.add(M("<span foreground='#E11D48'>red</span>: critical buckling mode (scaled); dashed: members with x &lt; 0.005",
-                   14, MUTED).move_to([-3.55, -3.7, 0]))
+        self.add(VGroup(M("black: bars, width ∝ area; dashed: x &lt; 0.005", 16, MUTED),
+                        M("<span foreground='#E11D48'>red</span>: buckling mode; <span foreground='#EA580C'>orange</span>: load; ▶ supports", 16, MUTED)
+                        ).arrange(DOWN, buff=0.04).move_to([-3.55, -3.62, 0]))
 
         # right: barrier stages
         st1, st5 = r1["stages"], r5["stages"]
@@ -82,7 +83,7 @@ class BucklingSDPRun(Scene):
         f1 = np.array([s["compliance"] for s in st1]) * 1e3
         f5 = np.array([s["compliance"] for s in st5]) * 1e3
         c2a, axa = make_plot_axes((x0, 1.25), w, h, (1, 20), (5.9, 8.1), [1, 5, 10, 15, 20], [6, 7, 8],
-                                  x_label=None, y_label="compliance ×10³", y_label_buff=0.7, tick_font=13, label_font=15)
+                                  x_label=None, ytick_labels=["0.006", "0.007", "0.008"], y_label="compliance", y_label_buff=0.95, tick_font=13, label_font=15)
         self.add(axa, polyline(c2a, k1, f1, BLUE, 2.6), polyline(c2a, k1, f5, PURPLE, 2.6))
         l1 = np.array([s["lambda_cr"] for s in st1])
         l5 = np.array([s["lambda_cr"] for s in st5])
@@ -96,7 +97,7 @@ class BucklingSDPRun(Scene):
         c2c, axc = make_plot_axes((x0, -2.95), w, h, (1, 20), (-11, 0), [1, 5, 10, 15, 20], [-10, -5, 0],
                                   ytick_labels=["10⁻¹⁰", "10⁻⁵", "1"],
                                   x_label="barrier stage (coefficient 10<sup>1−k</sup>)", y_label="λ<sub>min</sub>(S)",
-                                  y_label_buff=0.7, tick_font=13, label_font=15)
+                                  y_label_buff=1.05, tick_font=13, label_font=15)
         self.add(axc)
         for m, col in ((m1, BLUE), (m5, PURPLE)):
             lg = np.log10(np.clip(np.abs(m), 1e-11, None))
@@ -104,12 +105,12 @@ class BucklingSDPRun(Scene):
             self.add(polyline(c2c, k1[pos], lg[pos], col, 2.6))
             for k, v in zip(k1[~pos], lg[~pos]):
                 self.add(Cross(scale_factor=0.07, stroke_color=ROSE, stroke_width=3).move_to(c2c(k, v)))
-        self.add(M("× negative: infeasible", 13, ROSE).move_to(c2c(16.5, -0.8)))
+        self.add(M("× c = 5 run: λ<sub>min</sub>(S) &lt; 0 (infeasible)", 16, ROSE).move_to(c2c(14.2, 1.7)))
         key = VGroup(
-            VGroup(Line(ORIGIN, RIGHT * 0.35, color=BLUE, stroke_width=3), T("c = 1", 14, INK)).arrange(RIGHT, buff=0.1),
-            VGroup(Line(ORIGIN, RIGHT * 0.35, color=PURPLE, stroke_width=3), T("c = 5", 14, INK)).arrange(RIGHT, buff=0.1),
+            VGroup(Line(ORIGIN, RIGHT * 0.35, color=BLUE, stroke_width=3), T("c = 1 run", 16, INK)).arrange(RIGHT, buff=0.1),
+            VGroup(Line(ORIGIN, RIGHT * 0.35, color=PURPLE, stroke_width=3), T("c = 5 run", 16, INK)).arrange(RIGHT, buff=0.1),
         ).arrange(RIGHT, buff=0.4).move_to(c2a(14, 7.6))
         self.add(key)
         for st, col in ((r1["sdp_optimal_stage"], BLUE), (r5["sdp_optimal_stage"], PURPLE)):
             self.add(Dot(c2b(st, l1[st - 1] if col == BLUE else l5[st - 1]), radius=0.06, color=col))
-        self.add(M("dots: stage returned", 13, MUTED).move_to(c2b(16, 11.5)))
+        self.add(M("dashed: target c; dot: returned", 16, MUTED).move_to(c2b(15.0, 11.8)))

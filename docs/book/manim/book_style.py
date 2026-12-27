@@ -664,6 +664,67 @@ def _layout_problems(scene, tol=0.02):
     return out
 
 
+# Animation check (BOOK_ANIM_CHECK=1): one play() should change one region of the
+# frame. Changes in two places far apart cannot both be followed by a viewer.
+def _leaf_state(scene):
+    st = {}
+    for top in scene.mobjects:
+        for m in top.family_members_with_points():
+            pts = m.points
+            try:
+                look = str(m.get_fill_color()) + str(m.get_fill_opacity()) + str(m.get_stroke_opacity())
+            except Exception:
+                look = str(getattr(m, "pixel_array", np.zeros(1)).sum()) if hasattr(m, "pixel_array") else ""
+            st[id(m)] = (m, hash(pts.tobytes()) if len(pts) else 0, look,
+                         m.get_corner(DL)[:2].copy(), m.get_corner(UR)[:2].copy())
+    return st
+
+
+def _report_distant_changes(scene, before, after, gap=3.0):
+    boxes = []
+    for k, (m, h, c, lo, hi) in after.items():
+        old = before.get(k)
+        if old is None or old[1] != h or old[2] != c:
+            boxes.append([lo[0], lo[1], hi[0], hi[1]])
+    for k, (m, h, c, lo, hi) in before.items():
+        if k not in after:
+            boxes.append([lo[0], lo[1], hi[0], hi[1]])
+    fw, fh = config.frame_width, config.frame_height
+    boxes = [b for b in boxes if (b[2] - b[0]) < 0.8 * fw or (b[3] - b[1]) < 0.8 * fh]
+    if not boxes:
+        return
+    # merge boxes closer than 1 unit into clusters
+    clusters = []
+    for b in boxes:
+        b = list(b)
+        merged = True
+        while merged:
+            merged = False
+            for c in clusters:
+                if b[0] - 1 < c[2] and c[0] - 1 < b[2] and b[1] - 1 < c[3] and c[1] - 1 < b[3]:
+                    b = [min(b[0], c[0]), min(b[1], c[1]), max(b[2], c[2]), max(b[3], c[3])]
+                    clusters.remove(c)
+                    merged = True
+                    break
+        clusters.append(b)
+    if len(clusters) < 2:
+        return
+    def dist(p, q):
+        dx = max(0, max(p[0], q[0]) - min(p[2], q[2]))
+        dy = max(0, max(p[1], q[1]) - min(p[3], q[3]))
+        return (dx * dx + dy * dy) ** 0.5
+    far = max(dist(p, q) for i, p in enumerate(clusters) for q in clusters[i + 1:])
+    if far > gap:
+        n = scene.__dict__.setdefault("_book_play_no", 0)
+        desc = "; ".join(f"({(c[0] + c[2]) / 2:.1f},{(c[1] + c[3]) / 2:.1f}) {c[2] - c[0]:.1f}x{c[3] - c[1]:.1f}" for c in clusters)
+        line = f"[anim] {type(scene).__name__}: play #{n} changes {len(clusters)} regions up to {far:.1f} apart: {desc}"
+        print(line)
+        rep = os.environ.get("BOOK_LAYOUT_REPORT")
+        if rep:
+            with open(rep, "a") as fh:
+                fh.write(line + "\n")
+
+
 try:
     from manim.manager import Manager as _Manager
 
@@ -692,7 +753,18 @@ try:
         _orig_play = Scene.play
 
         def _play_with_check(self, *a, **k):
+            try:
+                before = _leaf_state(self) if os.environ.get("BOOK_ANIM_CHECK") else None
+            except Exception as err:
+                print(f"[anim] check failed: {err}")
+                before = None
             r = _orig_play(self, *a, **k)
+            self.__dict__["_book_play_no"] = self.__dict__.get("_book_play_no", 0) + 1
+            if before is not None:
+                try:
+                    _report_distant_changes(self, before, _leaf_state(self))
+                except Exception as err:
+                    print(f"[anim] check failed: {err}")
             try:
                 probs = _layout_problems(self)
             except Exception:
