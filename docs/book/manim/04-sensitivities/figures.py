@@ -392,8 +392,8 @@ class HutchinsonProbes(Scene):
         maps = d["maps"]; ex = d["exact_map"]
         vmax = np.abs(ex).max()
         w = 2.9  # images 1.45 tall, so the labels above them stay clear
-        self.add(M("exact sensitivity Σᵢ ∂cᵢ/∂ρₑ (24 solves)", 16, INK).move_to([3.9, 2.52, 0]))
-        self.add(field_image(-ex, w, (3.9, 1.55), log=True, vmin=np.log10(vmax) - 3, vmax=np.log10(vmax)))
+        self.add(M("exact sensitivity Σᵢ ∂cᵢ/∂ρₑ (24 solves)", 16, INK).move_to([3.9, 2.42, 0]))
+        self.add(field_image(-ex, w, (3.9, 1.48), log=True, vmin=np.log10(vmax) - 3, vmax=np.log10(vmax)))
         lab = M("probe estimate, n<sub>v</sub> = 1", 16, INK).move_to([3.9, 0.52, 0])
         self.add(lab)
         img = field_image(-maps[1], w, (3.9, -0.48), log=True, vmin=np.log10(vmax) - 3, vmax=np.log10(vmax))

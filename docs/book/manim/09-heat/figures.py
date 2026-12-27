@@ -276,8 +276,8 @@ class HeatBenchmarks(Scene):
             x, T = d[f"x_{key}"], d[f"T_{key}"]
             w = 4.6
             self.add(T_(title, cx))
-            dimg = field_image(x, density_color, w).move_to([cx, 0.78, 0])
-            timg = field_image(T / T.max(), heat, w).move_to([cx, -2.0, 0])
+            dimg = field_image(x, density_color, w).move_to([cx, 0.66, 0])
+            timg = field_image(T / T.max(), heat, w).move_to([cx, -2.06, 0])
             self.add(dimg, timg)
             self.add(M(top, 15, ORANGE).next_to(dimg, UP, buff=0.05))
             self.add(M(left, 14, ORANGE if left.startswith("T") else MUTED).rotate(PI / 2).next_to(dimg, LEFT, buff=0.06))
@@ -292,7 +292,7 @@ class HeatBenchmarks(Scene):
 
 
 def T_(title, cx):
-    return T(title, 20, INK, BOLD).move_to([cx, 2.56, 0])
+    return T(title, 20, INK, BOLD).move_to([cx, 2.4, 0])
 
 class DesignDependentConvection(Scene):
     def construct(self):

@@ -552,7 +552,7 @@ class FormMonteCarlo(Scene):
         self.add(M("failure", 12, ROSE).move_to(c1(2.2, 1.5)))
         # panel 2: u-space
         self.add(T("standard normal space u", 16, INK, BOLD).move_to([0, 1.95, 0]))
-        c2, a2 = make_plot_axes(origin=(-1.35, -2.15), width=3.3, height=3.3, xlim=(-1, 4), ylim=(-3, 2),
+        c2, a2 = make_plot_axes(origin=(-1.22, -1.98), width=3.15, height=3.15, xlim=(-1, 4), ylim=(-3, 2),
                                 xticks=[0, 2, 4], yticks=[-2, 0, 2], x_label="u<sub>1</sub> (load)", y_label="u<sub>2</sub> (resistance)",
                                 tick_font=11, label_font=13, x_label_buff=0.46, y_label_buff=0.45)
         self.add(a2)
@@ -584,7 +584,7 @@ class FormMonteCarlo(Scene):
         self.add(Line(c2(0, 0), c2(*us), color=ROSE, stroke_width=3), Dot(c2(*us), radius=0.06, color=ROSE))
         self.add(M(rf"$\beta = \|u^*\| = {beta:.3f}$", 13, ROSE, BOLD).move_to(c2(1.85, 1.65))
                  .add_background_rectangle(color=PANEL, opacity=1, buff=0.04))  # left of the limit-state curve
-        self.add(M("orange: HL-RF iterates from u = 0\ndashed teal: tangent plane at u*", 11, MUTED).move_to([0, -2.99, 0]))
+        self.add(M("orange: HL-RF iterates from u = 0\ndashed teal: tangent plane at u*", 11, MUTED).move_to([0, -2.95, 0]))
         # panel 3: Monte Carlo convergence
         self.add(T("Monte Carlo versus FORM", 16, INK, BOLD).move_to([4.45, 1.95, 0]))
         n, pm = d["mc_n"], d["mc_p"]

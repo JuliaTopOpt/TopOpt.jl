@@ -609,7 +609,7 @@ class WeakModes(Scene):
                  ("hinge", "island on a one-node hinge")]
         cols = {"shadow": BLUE, "island": ORANGE, "hinge": PURPLE}
         cell = 0.135
-        tops = [2.45, 0.35, -1.75]
+        tops = [2.32, 0.27, -1.78]
         ox = -6.4
         tr = ValueTracker(lx[0])   # drives the deformed meshes (left)
         tr2 = ValueTracker(lx[0])  # drives the compliance curves and their readout (right)
