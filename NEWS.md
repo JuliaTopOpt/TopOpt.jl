@@ -1,5 +1,23 @@
 # Release notes
 
+## 0.18.4
+
+Documentation-only release: no changes to the package code.
+
+### Documentation
+
+- Theory book, figures and animations reviewed so that each one reads
+  without its caption:
+  - every symbol, colour and line style is keyed or labelled in the figure;
+  - axis labels never sit on their tick labels;
+  - animations change one region at a time, and readouts update after the
+    motion stops;
+  - each video's poster (its final frame) shows the point of the animation.
+- Video controls sit below the video and nothing is drawn over its content.
+- The design-representation discussion mentions isogeometric analysis and
+  says how it differs from density, level-set and feature-mapping methods;
+  it is out of scope for the book for now.
+
 ## 0.18.3
 
 ### New features
