@@ -791,15 +791,23 @@ class DualitySweep(Scene):
         self.wait(0.5)
         self.play(lt.animate.set_value(1.0), run_time=2.5, rate_func=linear)
         note1 = M("λ = 1: x(λ) = 0.5 is infeasible, yet d = 0.75 ≤ f* is a valid lower bound", 16, MUTED).move_to([0, -3.6, 0])
+        lab.suspend_updating()  # readout is static while the note changes
         self.play(FadeIn(note1), run_time=0.6); self.wait(3.5)
+        lab.resume_updating()
         self.play(lt.animate.set_value(2.0), run_time=2.5, rate_func=linear)
         note2 = M("λ* = 2: the minimizer of L is x = 1, feasible, and d(λ*) = f* = 1: no duality gap", 16, BLUE).move_to([0, -3.6, 0])
+        lab.suspend_updating()  # readout is static while the note changes
         self.play(FadeOut(note1), FadeIn(note2), run_time=0.6); self.wait(4.0)
+        lab.resume_updating()
         self.play(lt.animate.set_value(3.6), run_time=2.5, rate_func=linear)
         note3 = M("too high a price pushes x past the bound and the bound weakens again", 16, MUTED).move_to([0, -3.6, 0])
+        lab.suspend_updating()  # readout is static while the note changes
         self.play(FadeOut(note2), FadeIn(note3), run_time=0.6); self.wait(3.2)
+        lab.resume_updating()
         self.play(lt.animate.set_value(2.0), run_time=1.6)
+        lab.suspend_updating()  # readout is static while the note changes
         self.play(FadeOut(note3), FadeIn(note2.copy()), run_time=0.6)
+        lab.resume_updating()
         self.wait(4.0)
 
 

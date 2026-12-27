@@ -518,14 +518,21 @@ class EulerColumn(Scene):
             g = VGroup(VMobject(color=BLUE, stroke_width=9).set_points_smoothly(pts))
             g.add(arrow(base + np.array([0, H + 0.9, 0]), base + np.array([0, H + 0.08, 0]), ORANGE, 3 + 3 * c / lam, 0.18))
             g.add(M(f"c = {c:.2f}", 17, ORANGE).move_to(base + np.array([0.9, H + 0.55, 0])))
-            g.add(Dot(c2p(c, w / lam0), radius=0.08, color=BLUE))
             return g
+
+        tr2 = ValueTracker(0)  # the plot follows after the column has been loaded
+
+        def plot_dot():
+            k = int(tr2.get_value())
+            return Dot(c2p(cs[k], res[k][0] / lam0), radius=0.08, color=BLUE)
 
         self.add(Triangle(color=INK, fill_opacity=1).scale(0.15).move_to(base + np.array([0, -0.15, 0])),
                  Triangle(color=INK, fill_opacity=1).scale(0.15).rotate(PI).move_to(base + np.array([0, H + 0.15 - 0.3, 0]) + np.array([0, 0.3, 0])))
         curve = VMobject(color=BLUE, stroke_width=3).set_points_as_corners([c2p(c, w / lam0) for c, (w, _) in zip(cs, res)])
-        self.add(always_redraw(col_shape))
-        self.play(Create(curve), tr.animate.set_value(len(cs) - 1), run_time=6, rate_func=linear)
+        self.add(always_redraw(col_shape), always_redraw(plot_dot))
+        # one region at a time: load the column (left), then trace its smallest eigenvalue (right)
+        self.play(tr.animate.set_value(len(cs) - 1), run_time=4, rate_func=linear)
+        self.play(Create(curve), tr2.animate.set_value(len(cs) - 1), run_time=4, rate_func=linear)
         self.add(M("At c = λ<sub>cr</sub> a sideways shape costs no energy:", 16, INK).move_to([3.4, 2.35, 0]))
         self.add(M("K + cK<sub>σ</sub> is singular and the column buckles.", 16, INK).move_to([3.4, 2.02, 0]))
         self.wait(7.0)

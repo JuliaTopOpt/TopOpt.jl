@@ -707,18 +707,19 @@ class FillInElimination(Scene):
         steps = list(range(N))
         chunk = 4
         self.wait(2.0)  # let the reader take in the two empty patterns first
-        for k0 in range(0, N, chunk):
-            anims = []
-            for key in centers:
-                byk, x0, y0 = fills[key]
+        # one panel at a time: the whole natural-order elimination, then nested dissection
+        for key in centers:
+            byk, x0, y0 = fills[key]
+            for k0 in range(0, N, chunk):
                 new = VGroup(*[Square(side_length=s * 0.95, stroke_width=0, fill_color=PURPLE, fill_opacity=1)
                                .move_to([x0 + (j + 0.5) * s, y0 - (i + 0.5) * s, 0])
                                for kk in steps[k0:k0 + chunk] for i, j in byk.get(kk, [])])
                 cnt = sum(len(byk.get(kk, [])) for kk in steps[:k0 + chunk])
                 if len(new):
-                    anims.append(FadeIn(new))
-                anims.append(counters[key].animate.set_value(cnt))
-            self.play(*anims, run_time=0.35)
+                    self.play(FadeIn(new), run_time=0.3)
+                # the counter updates after the new fill has appeared
+                self.play(counters[key].animate.set_value(cnt), run_time=0.15)
+            self.wait(1.5)
         self.play(FadeIn(M(f"Same matrix, same solution. Natural order: {tot['natural']} fill entries; "
                            f"nested dissection: {tot['nd']} ({100 * (1 - tot['nd'] / tot['natural']):.0f}% fewer).",
                            17, INK).move_to([0, -3.35, 0])), run_time=0.8)

@@ -611,7 +611,8 @@ class WeakModes(Scene):
         cell = 0.135
         tops = [2.45, 0.35, -1.75]
         ox = -6.4
-        tr = ValueTracker(lx[0])
+        tr = ValueTracker(lx[0])   # drives the deformed meshes (left)
+        tr2 = ValueTracker(lx[0])  # drives the compliance curves and their readout (right)
 
         def u_at(name):
             t = tr.get_value()
@@ -658,7 +659,7 @@ class WeakModes(Scene):
             self.add(VMobject().set_points_smoothly(pts).set_stroke(cols[name], 2, opacity=0.25))
 
             def live(name=name, lc=lc):
-                t = tr.get_value()
+                t = tr2.get_value()
                 k = max(2, int(np.searchsorted(-lx, -t)) + 1)
                 k = min(k, len(lx))
                 xs = list(-lx[:k])
@@ -671,11 +672,16 @@ class WeakModes(Scene):
                 return VGroup(line, Dot(c2p(xs[-1], ys[-1]), color=cols[name], radius=0.08))
 
             self.add(always_redraw(live))
-        readout = always_redraw(lambda: M(f"x<sub>min</sub> = 10<sup>{tr.get_value():.1f}</sup>", 24, INK,
+        readout = always_redraw(lambda: M(f"x<sub>min</sub> = 10<sup>{tr2.get_value():.1f}</sup>", 24, INK,
                                           BOLD).move_to(c2p(2.0, 4.7)))
         self.add(readout)
         self.wait(1.5)
-        self.play(tr.animate.set_value(lx[-1]), run_time=8, rate_func=linear)
+        # one region at a time: first the compliance curves (right), then the shapes (left)
+        self.play(tr2.animate.set_value(lx[-1]), run_time=6, rate_func=linear)
+        self.wait(1.0)
+        snote = M(f"shapes as x<sub>min</sub> goes from 10<sup>{lx[0]:.0f}</sup> to 10<sup>{lx[-1]:.0f}</sup>", 17, MUTED).move_to([-4.3, -3.65, 0])
+        self.play(FadeIn(snote), run_time=0.5)
+        self.play(tr.animate.set_value(lx[-1]), run_time=5, rate_func=linear)
         self.add(M("each case: c grows like 1/x<sub>min</sub>; the deformation\nconcentrates in the part held only by void",
                    17, INK).move_to([3.4, -3.65, 0]))
         self.wait(6.5)

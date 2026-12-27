@@ -573,15 +573,16 @@ class StrainModes(Scene):
         self.add(rounded_panel(panel_c, panel_w, 4.4))
 
         def readout():
+            # final values only: the panel appears after the shape has stopped moving,
+            # so the eye never has to follow the square and the numbers at once
             g = VGroup(
                 M(mode["label"], 21, INK, BOLD),
-                *[M(t, 18, INK) for t in mode["lines"](tr.get_value())],
+                *[M(t, 18, INK) for t in mode["lines"](1.0)],
             ).arrange(DOWN, buff=0.2)
             if g.width > panel_w - 0.5:  # keep every line inside the panel
                 g.scale_to_fit_width(panel_w - 0.5)
             return g.move_to(panel_c)
 
-        self.add(always_redraw(readout))
         e, g_, nu = 0.4, 0.35, 0.3
         acts = [
             ("ε<sub>xx</sub>: stretch along x", np.array([[1 + e, 0], [0, 1]]), False,
@@ -602,15 +603,17 @@ class StrainModes(Scene):
                         f"height 1 → {1 - nu * e * t:.3f}: the bar thins as it stretches",
                         f"ν = −ε<sub>yy</sub>/ε<sub>xx</sub> = {nu}"]),
         ]
-        for label, F, load, lines in acts:
+        for k, (label, F, load, lines) in enumerate(acts):
             mode["F"], mode["label"], mode["lines"], mode["load"] = F, label, lines, load
             tr.set_value(0)
             self.play(tr.animate.set_value(1), run_time=2.0, rate_func=smooth)
+            panel_text = readout()
+            self.play(FadeIn(panel_text), run_time=0.6)
             self.wait(4.0)  # time to read the panel before the next mode replaces it
-            self.play(tr.animate.set_value(0), run_time=0.8)
-        mode["F"], mode["label"], mode["lines"], mode["load"] = acts[-1][1], acts[-1][0], acts[-1][3], True
-        self.play(tr.animate.set_value(1), run_time=1.0)
-        self.wait(4.0)
+            if k < len(acts) - 1:
+                self.play(FadeOut(panel_text), run_time=0.5)
+                self.play(tr.animate.set_value(0), run_time=0.8)
+        self.wait(1.0)
 
 
 def _iso_box(origin, w, h, d, fill, stroke=INK):
@@ -1264,7 +1267,8 @@ class AssemblyScatter(Scene):
         glabels = VGroup(*[M(f"{i + 1}", 15, MUTED).move_to(gpos(i, -1) + LEFT * 0.1) for i in range(3)],
                          *[M(f"{i + 1}", 15, MUTED).move_to(gpos(3, i) + UP * 0.1) for i in range(3)])
         gtitle = T("global K (3×3)", 18, INK, BOLD).move_to(gc + UP * 1.85)
-        self.play(FadeIn(table), FadeIn(grid), FadeIn(glabels), FadeIn(gtitle), run_time=0.8)
+        self.play(FadeIn(table), run_time=0.6)
+        self.play(FadeIn(grid), FadeIn(glabels), FadeIn(gtitle), run_time=0.7)
         vals = [[1, -1], [-1, 1]]
         acc = np.zeros((3, 3))
         texts = {}
@@ -1276,7 +1280,8 @@ class AssemblyScatter(Scene):
                     sq = Square(cs * 0.94, stroke_color=cols[e], fill_color=cols[e], fill_opacity=0.15).move_to(lc + [(b - 0.5) * cs, (0.5 - a) * cs, 0])
                     local.add(VGroup(sq, TX(str(vals[a][b]), 22, cols[e]).move_to(sq)))
             ltitle = M(f"element {e} stiffness (local 2×2)", 16, cols[e], BOLD).next_to(local, UP, buff=0.2)
-            self.play(FadeIn(local), FadeIn(ltitle), table[e].animate.scale(1.15), run_time=0.6)
+            self.play(table[e].animate.scale(1.15), run_time=0.4)
+            self.play(FadeIn(local), FadeIn(ltitle), run_time=0.5)
             moves, news = [], []
             for a in range(2):
                 for b in range(2):
@@ -1298,7 +1303,8 @@ class AssemblyScatter(Scene):
                         texts[(r, c)] = tot
                     else:
                         texts[(r, c)] = local[2 * a + b]
-            self.play(table[e].animate.scale(1 / 1.15), FadeOut(ltitle), run_time=0.3)
+            self.play(FadeOut(ltitle), run_time=0.2)
+            self.play(table[e].animate.scale(1 / 1.15), run_time=0.3)
         zeros = VGroup(*[TX("0", 22, MUTED).move_to(gpos(r, c)) for r, c in ((0, 2), (2, 0))])
         self.play(FadeIn(zeros), run_time=0.4)
         self.wait(2.5)
@@ -1330,7 +1336,8 @@ class AssemblyScatter(Scene):
         spos = lambda r, c: so + np.array([c * sc, -r * sc, 0])
         frame = Rectangle(width=nd * sc, height=nd * sc, stroke_color=GRID, stroke_width=1.5).move_to(spos(8.5, 8.5))
         stitle = T("global K (18×18)", 18, INK, BOLD).next_to(frame, UP, buff=0.12)
-        self.play(FadeIn(mesh), FadeIn(nlab), FadeIn(mtitle), FadeIn(frame), FadeIn(stitle), run_time=0.8)
+        self.play(FadeIn(mesh), FadeIn(nlab), FadeIn(mtitle), run_time=0.6)
+        self.play(FadeIn(frame), FadeIn(stitle), run_time=0.6)
         count = np.zeros((nd, nd), int)
         cells = {}
         info = M(" ", 15)
@@ -1338,7 +1345,8 @@ class AssemblyScatter(Scene):
             dofs = [d for a in n for d in (2 * a, 2 * a + 1)]
             hl = mesh[e].copy().set_fill(ecol[e], 0.35)
             new_info = M(f"element {e + 1}: nodes {[a + 1 for a in n]} → DOFs {[d + 1 for d in dofs]}", 14, ecol[e]).move_to([0, -3.3, 0])
-            self.play(FadeIn(hl), ReplacementTransform(info, new_info), run_time=0.4)
+            self.play(FadeIn(hl), run_time=0.3)
+            self.play(ReplacementTransform(info, new_info), run_time=0.4)
             info = new_info
             anims = []
             for r in dofs:
