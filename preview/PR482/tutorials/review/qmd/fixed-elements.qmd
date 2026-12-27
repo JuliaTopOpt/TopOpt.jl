@@ -1,0 +1,132 @@
+---
+title: "Fixed Element Regions with FixedElementProjectorFun"
+toc: true
+---
+
+> **Theory:** [The Standard Problem](../book/01-problem.html) (design domain and passive regions) and [Filters and Projections](../book/03-filters.html#composition-order) (composition order). Prerequisite: [SIMP](simp.html).
+
+## Description
+
+Many practical designs reserve parts of the domain: a solid region where a load is applied or a bolt sits, a void region that must stay empty for access, or a keep-out zone near another component. `FixedElementProjectorFun` maps *free* design variables to a *full* density vector in which selected elements are pinned to solid (`black`, density 1) or void (`white`, density 0), so the optimizer only varies the remaining elements.
+
+This tutorial fixes a solid support column and a solid load column on a cantilever, carves a keep-out hole, and then answers the question every real use raises: in which order should the density filter and the fixed regions be applied?
+
+[← Back to tutorials](index.html)
+
+## Setup
+
+```{julia}
+#| output: false
+include("_tutorial_helpers.jl")
+tutorial_setup()
+```
+
+## Define the problem and the fixed regions
+
+```{julia}
+#| output: false
+E, ν, f = 1.0, 0.3, 1.0
+nels = (40, 20)
+problem = PointLoadCantilever(nels, (1.0, 1.0), E, ν, f)
+nel = getncells(problem)
+
+# Select cells by the coordinates of their centroids, not by index arithmetic.
+black_cells = vcat(
+    cells_in_box(problem, (0, 1), (0, 20)),    # support column at x ∈ [0, 1]
+    cells_in_box(problem, (39, 40), (0, 20)),  # load column at the free end, x ∈ [39, 40]
+)
+white_cells = cells_in_box(problem, (24, 34), (12, 20))  # keep-out hole, upper right
+
+projector = get_fixed_element_projector(problem, black_cells, white_cells)
+nfree = get_free_variable_count(projector)
+```
+
+`cells_in_box` (from the tutorial helpers) returns the cells whose centroid lies in the given x and y ranges. Selecting by coordinates is safer than computing indices like `(row − 1)·nx + col`: that formula assumes a particular cell ordering of the mesh generator, which is not guaranteed in general (the level-set chapter builds a centroid-based permutation for the same reason; see [Grid ordering and permutation to Ferrite cells](../book/12b-boundary-evolution.html#grid-ordering-and-permutation-to-ferrite-cells)).
+
+The projector throws an `ArgumentError` if an element is listed as both black and white, or if the free-variable vector has the wrong length.
+
+```{julia}
+#| label: fig-fixed-mask
+#| fig-cap: "What is pinned: fixed solid (black), fixed void (orange) and free elements (gray). The load acts at mid-height of the right edge; the left edge is clamped."
+code = zeros(nel)
+code[projector.black] .= 1
+code[projector.white] .= 2
+fig = Figure(; size=(600, 320))
+design_axis!(fig[1, 1], problem, code; colormap=cgrad([:lightgray, :black, :darkorange]; categorical=true), colorrange=(0, 2))
+png(fig)
+```
+
+## Volume accounting
+
+The volume constraint counts *all* material, including the fixed solid. The fixed regions therefore consume part of the budget before the optimizer starts:
+
+```{julia}
+V = 0.4
+solver = FEASolver(DirectSolver, problem; xmin=0.001, penalty=PowerPenaltyFun(3.0))
+comp = ComplianceFun(solver)
+vol = VolumeFun(solver)
+nb, nw = count(projector.black), count(projector.white)
+println("fixed solid: $nb elements = ", round(nb / nel; digits=3), " of the domain")
+println("fixed void:  $nw elements, free: $nfree")
+println("budget left for free elements: ", round(V - nb / nel; digits=3), " of the domain")
+println("effective target on the free elements: ", round((V * nel - nb) / nfree; digits=3))
+```
+
+All elements have the same area here, so counts are volumes. With 10% of the domain already solid, the free elements may only be about 37% full on average to meet V = 0.4.
+
+## Filter and fixed regions: the order matters
+
+Without a filter, SIMP with p = 3 on bilinear elements produces checkerboards, so a filter is needed. There are two ways to combine it with the projector:
+
+- **fix, then filter**: `ρ = filt(projector(x))`. The fixed values enter the filter, which blurs them: density bleeds into the keep-out hole and the solid columns get gray edges.
+- **fix, filter, then pin again**: overwrite the fixed elements once more after filtering. The fixed regions are exact; the free elements next to them still feel them through the filter.
+
+```{julia}
+#| output: false
+filt = DensityFilterFun(solver; rmin=2.0)
+isfree = Float64.(projector.free)
+isblack = Float64.(projector.black)
+pin(ρ) = isfree .* ρ .+ isblack   # free: keep; black: 1; white: 0
+
+phys_bleed = x -> filt(PseudoDensities(projector(x)))
+phys_exact = x -> PseudoDensities(pin(filt(PseudoDensities(projector(x))).x))
+
+function solve(phys; rec=Returns(nothing))
+    model = Model(x -> comp(phys(x)))
+    addvar!(model, zeros(nfree), ones(nfree))
+    add_ineq_constraint!(model, x -> vol(phys(x)) - V)
+    x0 = fill((V * nel - nb) / nfree, nfree)
+    r = optimize(model, MMA87(), x0; options=MMAOptions(; verbose=false, maxiter=200, tol=Tolerance(; kkt=1e-4, f=1e-4)), callback=rec)
+    return phys(r.minimizer).x, comp(phys(r.minimizer))
+end
+```
+
+`pin` uses masks instead of indexing, so Zygote differentiates it without special rules: the gradient with respect to the pinned entries is zero, exactly as for the projector itself.
+
+```{julia}
+ρ_bleed, c_bleed = solve(phys_bleed)
+rec = Recorder(x -> comp(phys_exact(x)), x -> vol(phys_exact(x)))   # history of the pinned run
+ρ_exact, c_exact = solve(phys_exact; rec=rec)
+for (name, ρ, c) in (("fix → filter", ρ_bleed, c_bleed), ("fix → filter → pin", ρ_exact, c_exact))
+    println(rpad(name, 20), "compliance ", round(c; digits=2),
+        ", max ρ in hole ", round(maximum(ρ[projector.white]); digits=3),
+        ", min ρ in solid ", round(minimum(ρ[projector.black]); digits=3))
+end
+design_strip(problem, [ρ_bleed, ρ_exact], ["fix → filter", "fix → filter → pin"]; ncols=2, width=900)
+```
+
+With fix → filter the hole is no longer empty: elements inside its edge get densities well above zero, and the analysis counts their stiffness and volume. With the extra pinning step the hole is exactly void and the columns exactly solid. **Recommendation:** pin after filtering whenever the fixed regions are requirements (a keep-out zone, a bolt pad). The price is a sharp jump at the region boundary instead of the filter's smooth transition, which is what the requirement asks for anyway. If a projection is used as well (see [Projected Density Filter](projected_filter.html)), apply filter → projection → pin.
+
+```{julia}
+#| label: fig-fixed-overview
+#| fig-cap: "The fix → filter → pin run. Top: the problem, the compliance (log scale) and the volume fraction per MMA iteration. Bottom: the physical density at four iterations. The fixed hole and columns are exact from the first iteration on; only the free elements evolve."
+run_overview(problem, rec; physical=x -> phys_exact(x).x, fname="compliance", gname="volume fraction", fscale=log10)
+```
+
+Gradients flow only through the free elements in both versions: the projector's `rrule` returns zero cotangent for black and white elements, so the fixed regions never change.
+
+## Try this
+
+- **Move the hole down to y ∈ [4, 12]** so that it cuts the natural load path; the design has to route members around both sides.
+- **Remove the load column** (keep only the support) and see how the optimizer spreads the load introduction itself.
+- **Set `V = 0.08`.** The fixed solid alone uses 5% of the domain (printed above), so only 3% is left for the free elements.
