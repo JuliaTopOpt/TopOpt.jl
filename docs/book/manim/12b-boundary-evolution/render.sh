@@ -38,8 +38,8 @@ render_static marching_squares_boundary MarchingSquaresBoundary
 render_static sensitivity_mapping_variants SensitivityMappingVariants
 render_static velocity_newton_clamp VelocityNewtonClamp
 render_static upwind_cfl UpwindCFL
-RESOLUTION=1600,1112 render_static weno_upwind_stencil WenoUpwindStencilStatic
-"$HERE/../trim_png.sh" "$OUT/weno_upwind_stencil.png"
+RESOLUTION=3200,2224 render_static weno_upwind_stencil WenoUpwindStencilStatic
+"$HERE/../trim_png.sh" "$OUT/weno_upwind_stencil.png" 80
 render_static marching_squares_cases MarchingSquaresCases
 render_static initial_signed_distance InitialSignedDistance
 render_static newton_iterates NewtonIterates
