@@ -425,7 +425,7 @@ class TrustRegionVelocity(Scene):
         sol = Dot(c2q(lstar, target), color=ROSE, radius=0.08)
         sl = M(f"λ* = {lstar:.2f}\ngives ΔA = {target}", 14, ROSE, BOLD).next_to(c2q(lstar, target), UR, buff=0.15)  # above the dashed line, right of the curve
         flat = TL(r"flat ends: every point clipped at $\pm v_{\max}$", 13, MUTED).move_to(c2q(1.25, 3.1))
-        ttl = T("target ΔA", 13, ROSE).next_to(c2q(-2.4, target), UP, buff=0.06).shift(RIGHT * 0.35)
+        ttl = T("target ΔA", 16, ROSE).next_to(c2q(3.0, target), DOWN, buff=0.08, aligned_edge=RIGHT)
         self.add(head, lp, lt, box, axes, boxlab, curves, note_l, rp, rt, axes2, acurve, tline, ttl, sol, sl, flat)
 
 
@@ -517,7 +517,7 @@ class MetricDirections(Scene):
                     p1 = c2(a + off, v[a])
                     bars.add(Line(p0, p1, color=colr, stroke_width=5))
         bl = VGroup(legend_row("b = h/2", ORANGE, font_size=13), legend_row("b = 2h", TEAL, font_size=13)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to(c2(4.0, 0.85))
-        sl2 = M("g<sub>φ</sub> = Aᵀ g<sub>α</sub>, smeared over the band", 13, ORANGE).move_to([0, 1.25, 0])
+        sl2 = M("chain rule to the nodes: g<sub>φ</sub> = Aᵀ g<sub>α</sub>", 13, ORANGE).move_to([0, 1.25, 0])
         # panel 3: H1 smoothing: solve (1 - l^2 d^2/dx^2) v = delta
         c3, a3 = make_plot_axes(origin=(2.75, -2.1), width=4.0, height=2.7, xlim=(0, 20), ylim=(0, 1.1),
                                 xticks=[0, 10, 20], yticks=[0, 1], ytick_labels=["0", ""], x_label="x / h",

@@ -457,6 +457,8 @@ class CapsuleCombine(Scene):
                 self.add(_capsule_outline(xc, xc[4], to_scene, AXIS, stroke_width=1.4, dashed=True))
             x0 = origin[0] + (col + 0.5) * cs
             self.add(Line([x0, origin[1], 0], [x0, origin[1] + ny * cs, 0], color=colr, stroke_width=3))
+            if k == 0:
+                self.add(T("line: the slice x = 44.5, plotted below", 15, MUTED).move_to([cx, -0.55, 0]))
             self.add(T(titles[key], 19, colr, BOLD).move_to([cx, origin[1] + ny * cs + 0.38, 0]))
 
         # slice plot

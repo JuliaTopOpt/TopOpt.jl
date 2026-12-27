@@ -389,7 +389,7 @@ class ScaleAndProjection(Scene):
         L.add(M("moving it: a hidden degree of freedom (flattening φ creates gray).", 13, MUTED).move_to([-3.55, -3.25, 0]))
         c2q, ax2 = make_plot_axes(origin=(0.95, -2.1), width=5.4, height=2.4, xlim=(0, 1), ylim=(0, 1.05),
                                   xticks=[0, 0.25, 0.5, 0.75, 1], yticks=[0, 0.5, 1], x_label="input ρ (density) or ½ + t (signed distance)",
-                                  y_label="output", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.5)
+                                  y_label="output", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.7)
         R = VGroup(ax2, M("H<sub>b</sub> versus density projections (β = 8)", 17, INK, BOLD).move_to([3.55, 1.9, 0]))
         beta, eta = 8.0, 0.5
         guest = lambda r: 1 - np.exp(-beta * r) + r * np.exp(-beta)
@@ -398,7 +398,7 @@ class ScaleAndProjection(Scene):
         R.add(plot_curve(c2q, wls, (0, 1), TEAL, 3.2))
         R.add(plot_curve(c2q, lambda r: H_b(r - 0.5, 1 / beta), (0, 1), BLUE, 3.0, dashed=True, num_dashes=30))
         R.add(VGroup(legend_row("Guest: 1 − e<sup>−βρ</sup> + ρe<sup>−β</sup>", AMBER), legend_row("tanh projection, η = ½", TEAL),
-                     legend_row("H<sub>b</sub>(ρ − ½), b = 1/β", BLUE, dashed=True)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to([3.55, 0.95, 0]))
+                     legend_row("H<sub>b</sub>(ρ − ½), b = 1/β (lies on the tanh curve)", BLUE, dashed=True)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to([3.55, 0.95, 0]))
         R.add(M("Same tanh shape, different job: H<sub>b</sub> turns a signed distance into", 13, MUTED).move_to([3.55, -2.95, 0]))
         R.add(M("an area fraction; projections push a filtered density toward 0 or 1.", 13, MUTED).move_to([3.55, -3.25, 0]))
         self.add(head, lp, rp, L, R)
