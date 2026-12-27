@@ -40,5 +40,6 @@ format:
     include-in-header:
       - umami.html
       - seo.html
+      - ../book/stable-edit-link.html
     include-before-body: review-banner.html
     include-after-body: review-loader.html
