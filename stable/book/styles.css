@@ -470,7 +470,18 @@ body {
   overflow: visible;
   margin-bottom: 3em;
 }
+/* Nothing is drawn over the frame: no big play button in the middle (the
+   play button in the bar, or a click on the video, starts playback), and the
+   bar shows before the first play too, not only after it. */
+.quarto-video .video-js .vjs-big-play-button {
+  display: none !important;
+}
+/* in fullscreen there is no space below the frame: keep the bar on screen */
+.quarto-video .video-js.vjs-fullscreen .vjs-control-bar {
+  bottom: 0;
+}
 .quarto-video .video-js .vjs-control-bar {
+  display: flex !important;
   bottom: -3em;
   opacity: 1 !important;
   visibility: visible !important;

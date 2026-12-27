@@ -695,6 +695,7 @@ Figure&nbsp;40.1: A visual index of seven terms. Checkerboard: a <span class="ma
 <li><strong>Hutchinson estimator</strong>: a random-probe estimator of the trace (the sum of diagonal entries) of a matrix, <span class="math inline">\(\operatorname{tr}(A)\approx\frac1N\sum v_k^{\mathsf T}Av_k\)</span>, using random <span class="math inline">\(\pm1\)</span> (Rademacher) probe vectors <span class="math inline">\(v_k\)</span>; used to estimate mean compliance from fewer linear solves than there are scenarios (<a href="./13-stochastic.html">Stochastic</a>).</li>
 <li><strong>InpStiffness</strong>: TopOpt.jl problem constructor that parses an Abaqus <code>.inp</code> finite-element mesh file into a stiffness problem (<a href="./fea.html">FEA</a>, <a href="./01-problem.html">Standard Problem</a>, <a href="./15-examples.html">Examples</a>).</li>
 <li><strong>Interface width and narrow band</strong>: two different level-set parameters that are easy to confuse. The <strong>interface width</strong> <span class="math inline">\(b\)</span> (keyword <code>interface_width</code> of <code>SignedDistanceDensityMap</code> and <code>LevelSetAreaFractionsFun</code>) is a physical length: the width of the smooth solid-to-void transition <span class="math inline">\(H_b(t)=\tfrac12(1+\tanh(t/b))\)</span> in the nodal map, with default half the smallest cell size. The <strong>narrow band</strong> (in cells, keyword <code>narrow_band_cells</code> of the boundary-evolution drivers, default 6) is bookkeeping: only grid nodes with <span class="math inline">\(|\phi|\)</span> below this many cells are updated and reinitialized, and nodes near its edge (“mines”) trigger reinitialization. Changing <span class="math inline">\(b\)</span> changes the optimization problem; changing <code>narrow_band_cells</code> only changes the cost and robustness of the level-set update (<a href="./12b-boundary-evolution.html">Boundary Evolution</a>, <a href="./12c-nodal-map.html">Nodal Map</a>).</li>
+<li><strong>Isogeometric analysis (IGA)</strong>: finite-element analysis whose basis functions are the B-splines or NURBS that describe the CAD geometry, so the geometry is exact and the basis is smoother than Lagrange elements. It changes the analysis, not just the design description, and is out of scope for this book for now (<a href="./01-problem.html">The Standard Problem</a>).</li>
 <li><strong>Isoparametric element</strong>: an element whose geometry is mapped from a reference element with the same shape functions used for the unknowns; integrals are evaluated on the reference element using the Jacobian determinant (<a href="./fea.html">FEA</a>).</li>
 <li><strong>Jacobian</strong>: a word with two meanings in this book. (1) The derivative matrix <span class="math inline">\(\partial y/\partial x\)</span> of a vector function, for example the constraint Jacobian in optimization. (2) In finite elements, the matrix of the isoparametric map from the reference element to the physical element, whose determinant <span class="math inline">\(\det J\)</span> scales integrals. Objectives such as <span class="math inline">\(J_\sigma\)</span> are unrelated scalar functions that happen to share the letter (<a href="./fea.html">FEA</a>, <a href="./05-optimizers.html">Optimality</a>).</li>
 <li><strong>Juniper / branch-and-bound</strong>: a mixed-integer nonlinear optimizer that branches on integer variables (a search tree that fixes integer choices and prunes branches that cannot improve the objective) and solves continuous relaxations (problems with integer variables temporarily allowed to vary continuously) with Ipopt; used for exact binary truss examples (<a href="./05f-algorithms-practice.html">Other Algorithms</a>, <a href="./10-truss.html">Truss</a>).</li>
@@ -898,8 +899,8 @@ Sigmund, Ole. 2007. <span>“Morphology-Based Black and White Filters for Topolo
   var BOOK = "Topology Optimization with TopOpt.jl";
   var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
   var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
-  var VERSION = "0.18.3";
-  var BOOK_ROOT = SITE + "/v0.18.3/book/";
+  var VERSION = "0.18.4";
+  var BOOK_ROOT = SITE + "/v0.18.4/book/";
 
   var fab = document.getElementById("cite-fab");
   var panel = document.getElementById("cite-panel");
@@ -1043,31 +1044,56 @@ Sigmund, Ole. 2007. <span>“Morphology-Based Black and White Filters for Topolo
   });
 })();
 </script>
-<!-- Stable/released book only: a link to the same page of the dev book, where
-     problems can be reported and edits suggested with the review tools.
-     Shown only when the URL is .../stable/book/... or .../vX.Y.Z/book/...,
-     so dev, PR-preview and local builds are unaffected. -->
+<!-- Stable/released book only: a "Feedback" link at the bottom of every page,
+     to the same page of the dev book, where problems can be reported and edits
+     suggested with the review tools. Shown only when the URL is
+     .../stable/book/... or .../vX.Y.Z/book/..., so dev, PR-preview and local
+     builds are unaffected. It sits after the page content, not over it. -->
 <style>
-#dev-edit-link{position:fixed;right:1.2rem;bottom:4.4rem;z-index:1000;display:none;align-items:center;gap:7px;padding:11px 15px;border:1px solid #cbd5e1;border-radius:999px;background:#fff;color:#0f172a;font:600 14px/1 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-decoration:none;box-shadow:0 8px 22px rgba(15,23,42,.16);transition:transform 120ms ease,box-shadow 120ms ease}
-#dev-edit-link:hover{transform:translateY(-1px);box-shadow:0 12px 28px rgba(15,23,42,.22);color:#0f172a}
+#dev-edit-link-box{margin:3rem 0 1rem;padding:1.1rem 1.3rem;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;color:#334155;font-size:.92rem;line-height:1.5}
+#dev-edit-link-box .fb-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:.5rem}
+#dev-edit-link-box .fb-title{font-weight:700;font-size:1.05rem;color:#0f172a}
+#dev-edit-link{display:inline-flex;align-items:center;padding:8px 16px;border:1px solid #075e45;border-radius:999px;background:#075e45;color:#fff;font:600 14px/1 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-decoration:none}
+#dev-edit-link:hover{background:#064e3a;color:#fff}
 #dev-edit-link:focus-visible{outline:3px solid #075e45;outline-offset:2px}
-@media print{#dev-edit-link{display:none!important}}
+#dev-edit-link-box p{margin:0 0 .4rem}
+#dev-edit-link-box ol{margin:0;padding-left:1.4rem}
+#dev-edit-link-box li{margin:.15rem 0}
+@media print{#dev-edit-link-box{display:none!important}}
 </style>
 <script>
 (function () {
   function install() {
     var m = location.pathname.match(/^(.*\/)(stable|v\d[^\/]*)\/book\/(.*)$/);
     if (!m || document.getElementById("dev-edit-link")) return;
-    var a = document.createElement("a");
-    a.id = "dev-edit-link";
+    var main = document.getElementById("quarto-document-content") || document.querySelector("main");
+    if (!main) return;
+    var box = document.createElement("div");
+    box.id = "dev-edit-link-box";
+    box.setAttribute("role", "note");
+    box.setAttribute("aria-label", "Feedback");
+    box.innerHTML =
+      '<div class="fb-head"><span class="fb-title">Feedback</span>' +
+      '<a id="dev-edit-link">Give feedback on this page \u2192</a></div>' +
+      '<p>You are reading a released version of the book. Feedback is collected on the ' +
+      '<strong>development version</strong>, the latest unreleased text, which the button ' +
+      'opens at this same page. Its wording may differ slightly from this release.</p>' +
+      '<p>How to use it:</p><ol>' +
+      '<li>On the development page, click the green <strong>Review</strong> button at the bottom right.</li>' +
+      '<li>Sign in with GitHub when asked (a free GitHub account is needed).</li>' +
+      '<li>In the review window, highlight the passage in the page source that your comment is about.</li>' +
+      '<li>To report a problem, choose <strong>Create GitHub issue</strong> and describe it. ' +
+      'To suggest a fix, edit the source text and choose <strong>Create draft pull request</strong>.</li>' +
+      '<li>Click <strong>Confirm &amp; submit</strong>. The authors are notified on GitHub.</li></ol>';
+    var a = box.querySelector("#dev-edit-link");
     a.href = m[1] + "dev/book/" + m[3] + location.hash;
-    a.textContent = "Suggest an edit or report a problem";
-    a.title = "Open this page in the development version of the book, which has the review tools";
-    a.style.display = "inline-flex";
+    a.title = "Opens this page in the development version of the book, which has the Review button";
     window.addEventListener("hashchange", function () {
       a.href = m[1] + "dev/book/" + m[3] + location.hash;
     });
-    document.body.appendChild(a);
+    // after the page content, before the chapter navigation links
+    var nav = main.querySelector("nav.page-navigation");
+    if (nav) main.insertBefore(box, nav); else main.appendChild(box);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", install);
   else install();

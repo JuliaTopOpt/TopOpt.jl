@@ -625,7 +625,8 @@ window.Quarto = {
   <li><a href="#sharp-boundary-evolution-level-set-representation" id="toc-sharp-boundary-evolution-level-set-representation" class="nav-link" data-scroll-target="#sharp-boundary-evolution-level-set-representation"><span class="header-section-number">6.2.2</span> Sharp boundary-evolution level-set representation</a></li>
   <li><a href="#differentiable-nodal-level-set-representation" id="toc-differentiable-nodal-level-set-representation" class="nav-link" data-scroll-target="#differentiable-nodal-level-set-representation"><span class="header-section-number">6.2.3</span> Differentiable nodal level-set representation</a></li>
   <li><a href="#feature-mapping-representations" id="toc-feature-mapping-representations" class="nav-link" data-scroll-target="#feature-mapping-representations"><span class="header-section-number">6.2.4</span> Feature-mapping representations</a></li>
-  <li><a href="#comparing-the-representations" id="toc-comparing-the-representations" class="nav-link" data-scroll-target="#comparing-the-representations"><span class="header-section-number">6.2.5</span> Comparing the representations</a></li>
+  <li><a href="#isogeometric-analysis-out-of-scope-for-now" id="toc-isogeometric-analysis-out-of-scope-for-now" class="nav-link" data-scroll-target="#isogeometric-analysis-out-of-scope-for-now"><span class="header-section-number">6.2.5</span> Isogeometric analysis (out of scope for now)</a></li>
+  <li><a href="#comparing-the-representations" id="toc-comparing-the-representations" class="nav-link" data-scroll-target="#comparing-the-representations"><span class="header-section-number">6.2.6</span> Comparing the representations</a></li>
   </ul></li>
   <li><a href="#sizing-shape-and-topology-optimization" id="toc-sizing-shape-and-topology-optimization" class="nav-link" data-scroll-target="#sizing-shape-and-topology-optimization"><span class="header-section-number">6.3</span> Sizing, shape, and topology optimization</a></li>
   <li><a href="#the-standard-problem-minimum-compliance" id="toc-the-standard-problem-minimum-compliance" class="nav-link" data-scroll-target="#the-standard-problem-minimum-compliance"><span class="header-section-number">6.4</span> The standard problem: minimum compliance</a>
@@ -724,7 +725,7 @@ Figure&nbsp;6.2: One iteration of density-based topology optimization. The forwa
 </section>
 <section id="density-and-level-set-representations-from-the-start" class="level2" data-number="6.2">
 <h2 data-number="6.2" class="anchored" data-anchor-id="density-and-level-set-representations-from-the-start"><span class="header-section-number">6.2</span> Density and level-set representations from the start</h2>
-<p>The first design decision is not the optimizer or the penalty; it is <strong>how the material distribution is represented</strong>. TopOpt.jl supports two fundamental representations, element densities and level sets, and the rest of the book treats them as peers. A third family, feature mapping, describes the design by a few geometric primitives and is introduced at the end of this section.</p>
+<p>The first design decision is not the optimizer or the penalty; it is <strong>how the material distribution is represented</strong>. TopOpt.jl supports two fundamental representations, element densities and level sets, and the rest of the book treats them as peers. A third family, feature mapping, describes the design by a few geometric primitives and is introduced at the end of this section. Isogeometric analysis, which changes the analysis rather than the design description, is outlined after it but is out of scope for this book for now.</p>
 <section id="density-representation" class="level3" data-number="6.2.1">
 <h3 data-number="6.2.1" class="anchored" data-anchor-id="density-representation"><span class="header-section-number">6.2.1</span> Density representation</h3>
 <p>In a density representation, the design is a vector of element densities <span class="math inline">\(\rho_e\)</span>, each between 0 (void) and 1 (solid). The physical stiffness uses an interpolation factor <span class="math inline">\(g(\rho_e)\)</span> that multiplies the solid element stiffness. The most common choice is SIMP (Solid Isotropic Material with Penalization), a power law such as <span class="math inline">\(g(\rho)=\rho^p\)</span> with <span class="math inline">\(p&gt;1\)</span> (often with a small floor <span class="math inline">\(x_{\min}&gt;0\)</span> so void retains a tiny stiffness); other penalty functions serve the same purpose. The volume is the sum of element volumes times their densities. The finite-element mesh stays fixed; material is created or removed by changing element densities, and filters and projections control the minimum length scale and grayness (the amount of intermediate density between 0 and 1). The density can also be interpreted as a replacement (“ersatz”) area fraction <span class="math inline">\(\alpha_e\)</span> when the geometry is obtained by cutting elements with a level set (a scalar function whose zero contour marks the boundary, introduced below) or another boundary representation.</p>
@@ -771,8 +772,19 @@ H_b(t)=\frac{1}{2}\left(1+\tanh\frac{t}{b}\right),
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="fu">constr</span>(x) <span class="op">=</span> <span class="fu">vol</span>(<span class="fu">rep</span>(x)) <span class="op">-</span> <span class="fl">0.4</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The <a href="./feature-mapping.html">Feature Mapping</a> part develops these maps and compares all three families on one problem.</p>
 </section>
-<section id="comparing-the-representations" class="level3" data-number="6.2.5">
-<h3 data-number="6.2.5" class="anchored" data-anchor-id="comparing-the-representations"><span class="header-section-number">6.2.5</span> Comparing the representations</h3>
+<section id="isogeometric-analysis-out-of-scope-for-now" class="level3" data-number="6.2.5">
+<h3 data-number="6.2.5" class="anchored" data-anchor-id="isogeometric-analysis-out-of-scope-for-now"><span class="header-section-number">6.2.5</span> Isogeometric analysis (out of scope for now)</h3>
+<p>Isogeometric analysis (IGA) <span class="citation" data-cites="HughesCottrellBazilevs2005">(<a href="references.html#ref-HughesCottrellBazilevs2005" role="doc-biblioref">Hughes et al. 2005</a>)</span> builds the analysis from the same B-spline or NURBS functions that a CAD system uses to describe the geometry. The displacement is expanded in those spline basis functions, and the unknowns sit on the spline’s control points instead of on the nodes of a finite-element mesh. In isogeometric topology optimization the design field, a density or a level-set function, is usually also stored on the control points and interpolated with the same splines <span class="citation" data-cites="HassaniKhanzadiTavakkoli2012 SeoKimYoun2010">(<a href="references.html#ref-HassaniKhanzadiTavakkoli2012" role="doc-biblioref">Hassani et al. 2012</a>; <a href="references.html#ref-SeoKimYoun2010" role="doc-biblioref">Seo et al. 2010</a>)</span>.</p>
+<p>IGA differs from everything else in this section in what it changes. The density, level-set and feature-mapping representations change only how the <em>design</em> is described, and all of them end as element densities on a fixed grid of Lagrange finite elements (the elements of <a href="./fea.html">Finite-Element Analysis</a>). IGA changes the <em>analysis</em> itself:</p>
+<ul>
+<li>the geometry is represented exactly by the CAD model, with no separate meshing step that approximates it;</li>
+<li>the basis functions of degree <span class="math inline">\(p\)</span> are <span class="math inline">\(C^{p-1}\)</span>-continuous across element boundaries, while Lagrange elements are only <span class="math inline">\(C^0\)</span>, so displacements, strains and the design field are smoother, and the accuracy per unknown is often higher;</li>
+<li>each basis function spans several elements, so the stiffness matrix has wider rows and refinement works by knot insertion and degree elevation rather than by remeshing.</li>
+</ul>
+<p>TopOpt.jl’s solvers are built on Ferrite’s Lagrange elements, and this book does not cover IGA for now. The ideas of the later chapters (penalization, filtering, sensitivities through the adjoint, optimizers) carry over, but the element routines, the assembly and the mapping from design to stiffness would all change.</p>
+</section>
+<section id="comparing-the-representations" class="level3" data-number="6.2.6">
+<h3 data-number="6.2.6" class="anchored" data-anchor-id="comparing-the-representations"><span class="header-section-number">6.2.6</span> Comparing the representations</h3>
 <p>The three views trade different costs and strengths:</p>
 <ul>
 <li><strong>Density + SIMP</strong> has one variable per element, simple box bounds, a smooth differentiable objective, and mature continuation and filtering schemes. Continuation gradually changes a parameter such as the penalty exponent during optimization to steer the optimizer toward better designs. It needs penalization and projection to avoid gray (intermediate-density) material, and topology changes happen when densities cross 0/1.</li>
@@ -1593,8 +1605,14 @@ Guo, Xu, Weisheng Zhang, and Wenliang Zhong. 2014. <span>“Doing Topology Optim
 <div id="ref-HasoferLind1974" class="csl-entry" role="listitem">
 Hasofer, Abraham M., and Nathan C. Lind. 1974. <span>“Exact and Invariant Second-Moment Code Format.”</span> <em>Journal of the Engineering Mechanics Division</em> 100 (1): 111–21. <a href="https://doi.org/10.1061/JMCEA3.0001848">https://doi.org/10.1061/JMCEA3.0001848</a>.
 </div>
+<div id="ref-HassaniKhanzadiTavakkoli2012" class="csl-entry" role="listitem">
+Hassani, Behrooz, Mostafa Khanzadi, and S. Mehdi Tavakkoli. 2012. <span>“An Isogeometrical Approach to Structural Topology Optimization by Optimality Criteria.”</span> <em>Structural and Multidisciplinary Optimization</em> 45 (2): 223–33. <a href="https://doi.org/10.1007/s00158-011-0680-5">https://doi.org/10.1007/s00158-011-0680-5</a>.
+</div>
 <div id="ref-HuangXie2010" class="csl-entry" role="listitem">
 Huang, Xiaodong, and Yi-Min Xie. 2010. <span>“A Further Review of ESO Type Methods for Topology Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 41 (5): 671–83. <a href="https://doi.org/10.1007/s00158-010-0487-9">https://doi.org/10.1007/s00158-010-0487-9</a>.
+</div>
+<div id="ref-HughesCottrellBazilevs2005" class="csl-entry" role="listitem">
+Hughes, Thomas J. R., J. Austin Cottrell, and Yuri Bazilevs. 2005. <span>“Isogeometric Analysis: <span>CAD</span>, Finite Elements, <span>NURBS</span>, Exact Geometry and Mesh Refinement.”</span> <em>Computer Methods in Applied Mechanics and Engineering</em> 194 (39–41): 4135–95. <a href="https://doi.org/10.1016/j.cma.2004.10.008">https://doi.org/10.1016/j.cma.2004.10.008</a>.
 </div>
 <div id="ref-LiuYiLiShen2008" class="csl-entry" role="listitem">
 Liu, Xia, Wei-Jian Yi, Q. S. Li, and Pu-Sheng Shen. 2008. <span>“Genetic Evolutionary Structural Optimization.”</span> <em>Journal of Constructional Steel Research</em> 64 (3): 305–11. <a href="https://doi.org/10.1016/j.jcsr.2007.08.002">https://doi.org/10.1016/j.jcsr.2007.08.002</a>.
@@ -1607,6 +1625,9 @@ Qian, Xiaoping. 2013. <span>“Topology Optimization in b-Spline Space.”</span
 </div>
 <div id="ref-Rozvany2008" class="csl-entry" role="listitem">
 Rozvany, George I. N. 2008. <span>“A Critical Review of Established Methods of Structural Topology Optimization.”</span> <em>Structural and Multidisciplinary Optimization</em> 37 (3): 217–37. <a href="https://doi.org/10.1007/s00158-007-0217-0">https://doi.org/10.1007/s00158-007-0217-0</a>.
+</div>
+<div id="ref-SeoKimYoun2010" class="csl-entry" role="listitem">
+Seo, Yu-Deok, Hyun-Jung Kim, and Sung-Kie Youn. 2010. <span>“Isogeometric Topology Optimization Using Trimmed Spline Surfaces.”</span> <em>Computer Methods in Applied Mechanics and Engineering</em> 199 (49–52): 3270–96. <a href="https://doi.org/10.1016/j.cma.2010.06.033">https://doi.org/10.1016/j.cma.2010.06.033</a>.
 </div>
 <div id="ref-Sigmund2001" class="csl-entry" role="listitem">
 Sigmund, Ole. 2001. <span>“A 99 Line Topology Optimization Code Written in <span>Matlab</span>.”</span> <em>Structural and Multidisciplinary Optimization</em> 21 (2): 120–27. <a href="https://doi.org/10.1007/s001580050176">https://doi.org/10.1007/s001580050176</a>.
@@ -1702,8 +1723,8 @@ Zhou, M., and G. I. N. Rozvany. 2001. <span>“On the Validity of <span>ESO</spa
   var BOOK = "Topology Optimization with TopOpt.jl";
   var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
   var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
-  var VERSION = "0.18.3";
-  var BOOK_ROOT = SITE + "/v0.18.3/book/";
+  var VERSION = "0.18.4";
+  var BOOK_ROOT = SITE + "/v0.18.4/book/";
 
   var fab = document.getElementById("cite-fab");
   var panel = document.getElementById("cite-panel");
@@ -1847,31 +1868,56 @@ Zhou, M., and G. I. N. Rozvany. 2001. <span>“On the Validity of <span>ESO</spa
   });
 })();
 </script>
-<!-- Stable/released book only: a link to the same page of the dev book, where
-     problems can be reported and edits suggested with the review tools.
-     Shown only when the URL is .../stable/book/... or .../vX.Y.Z/book/...,
-     so dev, PR-preview and local builds are unaffected. -->
+<!-- Stable/released book only: a "Feedback" link at the bottom of every page,
+     to the same page of the dev book, where problems can be reported and edits
+     suggested with the review tools. Shown only when the URL is
+     .../stable/book/... or .../vX.Y.Z/book/..., so dev, PR-preview and local
+     builds are unaffected. It sits after the page content, not over it. -->
 <style>
-#dev-edit-link{position:fixed;right:1.2rem;bottom:4.4rem;z-index:1000;display:none;align-items:center;gap:7px;padding:11px 15px;border:1px solid #cbd5e1;border-radius:999px;background:#fff;color:#0f172a;font:600 14px/1 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-decoration:none;box-shadow:0 8px 22px rgba(15,23,42,.16);transition:transform 120ms ease,box-shadow 120ms ease}
-#dev-edit-link:hover{transform:translateY(-1px);box-shadow:0 12px 28px rgba(15,23,42,.22);color:#0f172a}
+#dev-edit-link-box{margin:3rem 0 1rem;padding:1.1rem 1.3rem;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;color:#334155;font-size:.92rem;line-height:1.5}
+#dev-edit-link-box .fb-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:.5rem}
+#dev-edit-link-box .fb-title{font-weight:700;font-size:1.05rem;color:#0f172a}
+#dev-edit-link{display:inline-flex;align-items:center;padding:8px 16px;border:1px solid #075e45;border-radius:999px;background:#075e45;color:#fff;font:600 14px/1 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-decoration:none}
+#dev-edit-link:hover{background:#064e3a;color:#fff}
 #dev-edit-link:focus-visible{outline:3px solid #075e45;outline-offset:2px}
-@media print{#dev-edit-link{display:none!important}}
+#dev-edit-link-box p{margin:0 0 .4rem}
+#dev-edit-link-box ol{margin:0;padding-left:1.4rem}
+#dev-edit-link-box li{margin:.15rem 0}
+@media print{#dev-edit-link-box{display:none!important}}
 </style>
 <script>
 (function () {
   function install() {
     var m = location.pathname.match(/^(.*\/)(stable|v\d[^\/]*)\/book\/(.*)$/);
     if (!m || document.getElementById("dev-edit-link")) return;
-    var a = document.createElement("a");
-    a.id = "dev-edit-link";
+    var main = document.getElementById("quarto-document-content") || document.querySelector("main");
+    if (!main) return;
+    var box = document.createElement("div");
+    box.id = "dev-edit-link-box";
+    box.setAttribute("role", "note");
+    box.setAttribute("aria-label", "Feedback");
+    box.innerHTML =
+      '<div class="fb-head"><span class="fb-title">Feedback</span>' +
+      '<a id="dev-edit-link">Give feedback on this page \u2192</a></div>' +
+      '<p>You are reading a released version of the book. Feedback is collected on the ' +
+      '<strong>development version</strong>, the latest unreleased text, which the button ' +
+      'opens at this same page. Its wording may differ slightly from this release.</p>' +
+      '<p>How to use it:</p><ol>' +
+      '<li>On the development page, click the green <strong>Review</strong> button at the bottom right.</li>' +
+      '<li>Sign in with GitHub when asked (a free GitHub account is needed).</li>' +
+      '<li>In the review window, highlight the passage in the page source that your comment is about.</li>' +
+      '<li>To report a problem, choose <strong>Create GitHub issue</strong> and describe it. ' +
+      'To suggest a fix, edit the source text and choose <strong>Create draft pull request</strong>.</li>' +
+      '<li>Click <strong>Confirm &amp; submit</strong>. The authors are notified on GitHub.</li></ol>';
+    var a = box.querySelector("#dev-edit-link");
     a.href = m[1] + "dev/book/" + m[3] + location.hash;
-    a.textContent = "Suggest an edit or report a problem";
-    a.title = "Open this page in the development version of the book, which has the review tools";
-    a.style.display = "inline-flex";
+    a.title = "Opens this page in the development version of the book, which has the Review button";
     window.addEventListener("hashchange", function () {
       a.href = m[1] + "dev/book/" + m[3] + location.hash;
     });
-    document.body.appendChild(a);
+    // after the page content, before the chapter navigation links
+    var nav = main.querySelector("nav.page-navigation");
+    if (nav) main.insertBefore(box, nav); else main.appendChild(box);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", install);
   else install();
