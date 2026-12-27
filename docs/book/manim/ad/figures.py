@@ -23,58 +23,6 @@ def node(center, lines, width=2.5, height=1.25, fill=PANEL, stroke=PANEL_STROKE)
     return VGroup(bg, txt)
 
 
-class ComputationalGraph(Scene):
-    def construct(self):
-        self.camera.background_color = BG
-        x = 2.0
-        a, b = x ** 2, np.sin(x)
-        fval = a * b
-        fbar = 1.0
-        abar, bbar = b * fbar, a * fbar
-        xa, xb = 2 * x * abar, np.cos(x) * bbar
-        xbar = xa + xb
-        self.add(header("Forward and reverse mode on the same function",
-                        "f(x) = x² sin x at x = 2. "
-                        "<span foreground='#2563EB'>Blue: values, left to right.</span> "
-                        "<span foreground='#EA580C'>Orange: cotangents, right to left.</span>"))
-        px, pa, pb, pf = (-5.0, 0.2), (-0.6, 1.8), (-0.6, -1.4), (4.2, 0.2)
-        nx = node(px, [M("x", 24, INK, BOLD), M("x = 2", 18, BLUE), M(f"x̄ = {xbar:.4f}", 18, ORANGE, BOLD)],
-                  width=2.5, height=1.45, fill=AMBER_BG, stroke=AMBER_STROKE)
-        na = node(pa, [M("a = x²", 22, INK, BOLD), M(f"a = {a:.4f}", 18, BLUE), M(f"ā = ∂f/∂a = {abar:.4f}", 18, ORANGE)],
-                  width=3.0, height=1.45)
-        nb = node(pb, [M("b = sin x", 22, INK, BOLD), M(f"b = {b:.4f}", 18, BLUE), M(f"b̄ = ∂f/∂b = {bbar:.4f}", 18, ORANGE)],
-                  width=3.0, height=1.45)
-        nf = node(pf, [M("f = a·b", 22, INK, BOLD), M(f"f = {fval:.4f}", 18, BLUE), M("f̄ = 1  (seed)", 18, ORANGE)],
-                  width=2.7, height=1.45)
-        self.add(nx, na, nb, nf)
-
-        def edge(p, q, shift, color, label, lpos):
-            p = np.array([p[0], p[1], 0]) + shift
-            q = np.array([q[0], q[1], 0]) + shift
-            ar = arrow(p, q, color, 4, 0.16)
-            self.add(ar, M(label, 16, color).move_to(ar.point_from_proportion(0.5) + lpos))
-
-        # forward edges (blue) and reverse edges (orange), each with its local partial
-        up, dn = np.array([0, 0.14, 0]), np.array([0, -0.14, 0])
-        edge((-3.75, 0.65), (-2.1, 1.7), up, BLUE, "square", np.array([-0.35, 0.3, 0]))
-        edge((-2.1, 1.5), (-3.75, 0.45), dn, ORANGE, f"× ∂a/∂x = 2x = {2 * x:.0f}", np.array([0.75, -0.42, 0]))
-        edge((-3.75, -0.25), (-2.1, -1.3), dn, BLUE, "sin", np.array([-0.4, -0.3, 0]))
-        edge((-2.1, -1.1), (-3.75, -0.05), up, ORANGE, f"× ∂b/∂x = cos x = {np.cos(x):.4f}", np.array([1.05, 0.42, 0]))
-        edge((0.9, 1.7), (2.85, 0.65), up, BLUE, "multiply", np.array([0.3, 0.3, 0]))
-        edge((2.85, 0.45), (0.9, 1.5), dn, ORANGE, f"× ∂f/∂a = b = {b:.4f}", np.array([-0.45, -0.45, 0]))
-        edge((0.9, -1.3), (2.85, -0.25), dn, BLUE, "multiply", np.array([0.3, -0.3, 0]))
-        edge((2.85, -0.05), (0.9, -1.1), up, ORANGE, f"× ∂f/∂b = a = {a:.0f}", np.array([-0.35, 0.45, 0]))
-
-        box_c = (0, -3.05)
-        self.add(rounded_panel(box_c, 12.6, 1.25, fill=AMBER_BG, stroke=AMBER_STROKE))
-        self.add(VGroup(
-            M(f"x feeds two operations, so its cotangent is the <b>sum</b> of both paths:  "
-              f"x̄ = 2x·ā + cos x·b̄ = {xa:.4f} + ({xb:.4f}) = <b>{xbar:.4f}</b>", 17, INK),
-            M("Forward mode with a dual number gives the same 1.9726. With many inputs, one reverse sweep "
-              "gives ∂f/∂x<sub>i</sub> for all of them.", 15, MUTED),
-        ).arrange(DOWN, buff=0.12).move_to([box_c[0], box_c[1], 0]))
-
-
 def jac_grid(center, m, n, size, hl_col=None, hl_row=None, color=BLUE):
     g = VGroup()
     cx, cy = center

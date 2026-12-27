@@ -8,6 +8,8 @@ this module.
 
 from __future__ import annotations
 
+import os
+
 import numpy as np
 from manim import *
 
@@ -37,7 +39,7 @@ FONT = "Noto Sans"
 
 # Smallest font size T and M produce. 0 (no floor) except while a Storyboard
 # scene is being built, where small labels would be unreadable in print.
-FONT_FLOOR = 0
+FONT_FLOOR = BASE_FONT_FLOOR = int(os.environ.get("BOOK_FONT_FLOOR", "0"))
 
 
 # Labels that contain mathematics (sub/superscripts, Greek letters, operators,
@@ -87,7 +89,7 @@ _TEX_PREAMBLE = r"""\documentclass[12pt]{article}
 \usepackage{xcolor}
 \usepackage{unicode-math}
 \setmainfont{Noto Sans}[BoldFont={Noto Sans},BoldFeatures={RawFeature={axis={wght=700}}}]
-\setmathfont{Latin Modern Math}
+\setmathfont{Latin Modern Math}[Scale=1.12]
 \usepackage[active,tightpage]{preview}
 \begin{document}\begin{preview}\mbox{%s}\end{preview}\end{document}
 """
@@ -123,6 +125,7 @@ def TL(label, size=22, color=INK, weight=NORMAL):
     Scaled so that its text matches T() of the same size. Use it for every label that
     contains mathematics, e.g. TL(r"$\Gamma_D$: $u=\bar u$").
     """
+    size = max(size, FONT_FLOOR)
     body = rf"\textbf{{{label}}}" if weight == BOLD else label
     mob = SVGMobject(str(_tex_svg(body)), height=None, stroke_width=0, fill_opacity=1)
     if size not in _TEX_SCALE:  # match the height of a capital M in both systems
@@ -135,6 +138,7 @@ def TL(label, size=22, color=INK, weight=NORMAL):
         for sub in mob.family_members_with_points():
             if sub.get_fill_color().to_hex().upper() in ("#000000",):
                 sub.set_fill(color, opacity=1)
+    mob._book_label, mob._book_text = True, label
     return mob
 
 
@@ -384,7 +388,7 @@ class Storyboard(Scene):
     def setup(self):
         global FONT_FLOOR
         super().setup()
-        FONT_FLOOR = self.story_font_floor
+        FONT_FLOOR = max(self.story_font_floor, BASE_FONT_FLOOR)
         self._story = []
         self._story_ids = set()
 
@@ -458,7 +462,7 @@ class FinalFrame(Scene):
     def setup(self):
         global FONT_FLOOR
         super().setup()
-        FONT_FLOOR = self.final_font_floor
+        FONT_FLOOR = max(self.final_font_floor, BASE_FONT_FLOOR)
 
     def wait(self, *args, **kwargs):
         return None
@@ -547,3 +551,71 @@ def snake_positions(n, cols, x_span=12.6, y_top=1.2, row_gap=2.2, reverse_odd=Tr
             c = cols - 1 - c
         out.append(np.array([-x_span / 2 + c * dx, y_top - r * row_gap, 0.0]))
     return out
+
+
+# ---------------------------------------------------------------------------
+# Layout check: after a scene is built, report labels that leave the frame or
+# cross the border of the panel they sit in (e.g. after a font-size change).
+# Reports go to stdout and, if BOOK_LAYOUT_REPORT is set, to that file.
+
+def _label_leaves(mob):
+    for m in mob.get_family():
+        if isinstance(m, (Text, MarkupText)) or (isinstance(m, SVGMobject) and getattr(m, "_book_label", False)):
+            yield m
+
+
+def _layout_problems(scene, tol=0.02):
+    fw, fh = config.frame_width / 2, config.frame_height / 2
+    labels, panels, seen = [], [], set()
+    for top in scene.mobjects:
+        for m in top.get_family():
+            if id(m) in seen:
+                continue
+            seen.add(id(m))
+            # cards and panels, not the small plates drawn behind single labels
+            if isinstance(m, RoundedRectangle) and m.get_fill_opacity() > 0 and m.width > 2.0 and m.height > 1.2:
+                panels.append(m)
+        labels.extend(l for l in _label_leaves(top) if l.family_members_with_points())
+    out = []
+    for l in labels:
+        x0, y0 = l.get_corner(DL)[:2]
+        x1, y1 = l.get_corner(UR)[:2]
+        name = getattr(l, "_book_text", None) or getattr(l, "text", "") or type(l).__name__
+        if x0 < -fw + tol or x1 > fw - tol or y0 < -fh + tol or y1 > fh - tol:
+            out.append(f"off-frame: {name[:70]!r}")
+            continue
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        for p in panels:
+            px0, py0 = p.get_corner(DL)[:2]
+            px1, py1 = p.get_corner(UR)[:2]
+            m = 0.06  # labels need this much room inside a panel border
+            if px0 < cx < px1 and py0 < cy < py1 and (x0 < px0 + m or x1 > px1 - m or y0 < py0 + m or y1 > py1 - m):
+                out.append(f"crosses panel: {name[:70]!r}")
+                break
+    return out
+
+
+try:
+    from manim.manager import Manager as _Manager
+
+    if not getattr(_Manager, "_book_layout_patched", False):
+        _orig_construct = _Manager.construct
+
+        def _construct_with_check(self):
+            _orig_construct(self)
+            try:
+                probs = _layout_problems(self.scene)
+            except Exception as err:  # never fail a render on the check
+                probs = [f"check failed: {err}"]
+            if probs:
+                lines = [f"[layout] {type(self.scene).__name__}: {p}" for p in probs]
+                print("\n".join(lines))
+                rep = os.environ.get("BOOK_LAYOUT_REPORT")
+                if rep:
+                    with open(rep, "a") as fh:
+                        fh.write("\n".join(lines) + "\n")
+
+        _Manager.construct = _construct_with_check
+        _Manager._book_layout_patched = True
+except ImportError:
+    pass

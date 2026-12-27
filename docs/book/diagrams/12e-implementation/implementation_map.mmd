@@ -1,23 +1,23 @@
-flowchart LR
+flowchart TB
     subgraph NM["Nodal map"]
-        direction TB
+        direction LR
         SD["SignedDistanceDensityMap"] --> PD["PseudoDensities"]
     end
-    subgraph SH["Shared FEA and functions"]
-        direction TB
+    subgraph SH["Shared FEA"]
+        direction LR
         FEA["StiffnessTopOptProblem,<br/>FEASolver"]
         FUN["ComplianceFun, VolumeFun,<br/>StressPNormFun, ..."]
     end
     subgraph OL["TopOpt.OpenLSTO"]
-        direction TB
+        direction LR
         OLG["level-set mesh, FMM, WENO,<br/>hole nucleation, boundary"]
         OLF["own FEA and sensitivities"]
         OLR["OpenLSTO.LevelSetResult"]
         OLG --> OLR
         OLF --> OLR
     end
-    subgraph LS["TopOpt.LevelSet drivers"]
-        direction TB
+    subgraph LS["TopOpt.LevelSet"]
+        direction LR
         SA["LevelSetSensitivityAnalysis(3D)"]
         D2["compliance_minimization<br/>stress_minimization"]
         D3["compliance_minimization_3d"]
@@ -29,6 +29,18 @@ flowchart LR
     NM --> SH
     SH --> LS
     OL ==> LS
+    classDef nodal fill:#EFF6FF,stroke:#1D4ED8,color:#0F172A
+    classDef shared fill:#F8FAFC,stroke:#334155,color:#0F172A
+    classDef olsto fill:#FFF7ED,stroke:#EA580C,color:#0F172A
+    classDef drv fill:#F0FDF4,stroke:#15803D,color:#0F172A
+    class SD,PD nodal
+    class FEA,FUN shared
+    class OLG,OLF,OLR olsto
+    class SA,D2,D3,R2,R3 drv
+    style NM fill:#F8FBFF,stroke:#93C5FD
+    style SH fill:#FAFAFA,stroke:#94A3B8
+    style OL fill:#FFFBF5,stroke:#FDBA74
+    style LS fill:#F7FEF9,stroke:#86EFAC
     click OLG href "https://github.com/JuliaTopOpt/TopOpt.jl/tree/master/src/OpenLSTO" _blank
     click OLF href "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/src/OpenLSTO/fea.jl" _blank
     click OLR href "https://github.com/JuliaTopOpt/TopOpt.jl/blob/master/src/OpenLSTO/optimiser.jl" _blank

@@ -45,7 +45,6 @@ render_static() {
     cp "$png" "$OUT/$name.png"
 }
 
-render_static eigen_modes EigenModes
 render_static eigen_mass_law EigenMassLaw
 render_anim two_mass_modes TwoMassModes
 render_anim eigen_modes_oscillating EigenModesOscillating

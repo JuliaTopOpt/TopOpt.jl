@@ -165,14 +165,10 @@ Both modes give the same 1.9726 (@fig-ad-graph). The difference appears only
 with many inputs: forward mode would need one pass per input, reverse mode
 still needs one.
 
-![The computational graph of $f=x^2\sin x$ at $x=2$. Blue: the forward pass computes values from left to right. Orange: the reverse pass starts from $\bar f=1$ and multiplies by each local partial derivative on the way back. Because $x$ feeds two operations, $\bar x$ is the sum of the two incoming contributions.](figures/ad/computational_graph.png){#fig-ad-graph}
-
-@fig-ad-passes runs both modes on the same graph, one step at a time.
-
-::: {#fig-ad-passes}
+::: {#fig-ad-graph}
 {{< video figures/ad/ad_passes.mp4 >}}
 
-**Forward mode, then reverse mode, on $f=x^2\sin x$ at $x=2$ (animation, 18 s).** Watch the blue dual numbers first: each step carries a value and an $\varepsilon$ part, and the $\varepsilon$ part of $f$ is $f'(2)=1.9726$. Then watch the orange cotangents. The reverse pass reuses the stored values $a$ and $b$, starts from $\bar f=1$ at the output, and the two contributions that reach $x$ add up to the same 1.9726.
+**The computational graph of $f=x^2\sin x$ at $x=2$, run in forward mode and then in reverse mode (animation, 18 s).** Because $x$ feeds two operations, $\bar x$ is the sum of two incoming contributions. Watch the blue dual numbers first: each step carries a value and an $\varepsilon$ part, and the $\varepsilon$ part of $f$ is $f'(2)=1.9726$. Then watch the orange cotangents. The reverse pass reuses the stored values $a$ and $b$, starts from $\bar f=1$ at the output, and the two contributions that reach $x$ add up to the same 1.9726.
 :::
 
 ::: {.callout-note}

@@ -64,27 +64,6 @@ def _cell_magnitude(cells, U):
     return np.array([m[c.astype(int) - 1].mean() for c in cells])
 
 
-class EigenModes(Scene):
-    def construct(self):
-        self.camera.background_color = BG
-        nodes, cells, S = _load("nodes.txt"), _load("cells.txt"), _summary()
-        self.add(header("The first three vibration modes of a cantilever",
-                        "solid 24 × 8 plane-stress cantilever, clamped on the left (computed with EigenfrequencyFun)"))
-        names = ["first bending", "second bending", "axial"]
-        for k, cx in zip(range(1, 4), (-4.6, 0.0, 4.6)):
-            U = _load(f"solid_mode{k}.txt")
-            mag = _cell_magnitude(cells, U)
-            fill = [soft_blue_color(0.15 + 0.85 * v / mag.max()) for v in mag]
-            panel = rounded_panel([cx, -0.35], 4.35, 4.6)
-            mesh = deformed_mesh(nodes, cells, U, fill, (cx - 0.05, -0.15), 3.5, (2.2, 2.2, 2.5)[k - 1])
-            t1 = T(f"mode {k}", 24, INK, BOLD).move_to([cx, 1.55, 0])
-            t2 = M(f"ω<sub>{k}</sub> = {S[f'solid_omega{k}']:.4f}", 22, BLUE).move_to([cx, -1.9, 0])
-            t3 = T(names[k - 1], 19, MUTED).move_to([cx, -2.35, 0])
-            self.add(panel, mesh, t1, t2, t3)
-        self.add(T("dashed: undeformed mesh;  colour: displacement magnitude;  shapes scaled for visibility",
-                   17, MUTED).move_to([0, -3.25, 0]))
-
-
 class EigenMassLaw(Scene):
     def construct(self):
         self.camera.background_color = BG
@@ -118,7 +97,7 @@ class EigenMassLaw(Scene):
 
 
 class EigenModesOscillating(Scene):
-    """The three cantilever modes of EigenModes, each oscillating at its own frequency."""
+    """The first three cantilever modes, each oscillating at its own frequency."""
 
     def construct(self):
         self.camera.background_color = BG

@@ -704,12 +704,12 @@ class HatFunctions(Scene):
                       M("half of element 1's shape function joined to", 17, INK),
                       M("the left half of element 2's.", 17, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.08)
         info.move_to([3.4, 1.55, 0])
-        left = VMobject(color=ORANGE, stroke_width=5).set_points_as_corners([c2p(1, 0), c2p(2, 1)])
-        right = VMobject(color=TEAL, stroke_width=5).set_points_as_corners([c2p(2, 1), c2p(3, 0)])
+        left = VMobject(color=ORANGE, stroke_width=5).set_points_as_corners([c2p(0, 0), c2p(1, 1)])
+        right = VMobject(color=TEAL, stroke_width=5).set_points_as_corners([c2p(1, 1), c2p(2, 0)])
         self.play(FadeIn(info), Create(left), run_time=0.9)
         self.play(Create(right), run_time=0.7)
         self.wait(0.8)
-        n2 = hat(2, 1.0, BLUE, 4)
+        n2 = hat(1, 1.0, BLUE, 4)  # node 2 sits at x = 1 (nodes are numbered from 1)
         self.play(Transform(VGroup(left, right), n2), run_time=0.8)
         self.wait(0.6)
         info2 = VGroup(M("2. u<sub>h</sub> = Σ N<sub>i</sub> d<sub>i</sub>: scale each hat (purple)", 17, INK),
@@ -731,6 +731,34 @@ class HatFunctions(Scene):
         info3.move_to([3.4, -1.5, 0]).align_to(info, LEFT)
         self.play(FadeIn(info3), run_time=0.6)
         self.wait(9.5)  # four lines of text to read before the loop restarts
+
+
+class HatFunctionsIntro(Scene):
+    """First look at hat functions: one per node of a 3-element bar, 1 at its node and 0 at the others."""
+
+    def construct(self):
+        self.camera.background_color = BG
+        head = header("Hat functions: one per node",
+                      "Bar on [0, 3] with 3 linear elements; nodes 1–4 at x = 0, 1, 2, 3")
+        self.add(head)
+        cols = [MUTED, BLUE, TEAL, ORANGE]
+        W = 3.3
+        for n in range(1, 5):
+            cx = -5.25 + (n - 1) * 3.5
+            self.add(rounded_panel([cx, -0.55], W, 4.6))
+            c2p, ax = make_plot_axes((cx - W / 2 + 0.45, -1.55), W - 0.8, 2.0, (0, 3), (0, 1.2), [0, 1, 2, 3], [0, 1],
+                                     x_label=None, y_label=None, tick_font=18, label_font=20)
+            xs = [0, 1, 2, 3]
+            ys = [1.0 if i == n - 1 else 0.0 for i in range(4)]
+            line = VMobject(color=cols[n - 1], stroke_width=6).set_points_as_corners([c2p(x, y) for x, y in zip(xs, ys)])
+            dots = VGroup(*[Dot(c2p(x, 0), radius=0.05, color=INK) for x in xs])
+            self.add(ax, line, dots, TL(rf"$N_{n}$", 26, cols[n - 1], BOLD).move_to([cx, 1.25, 0]))
+            note = "at the support" if n == 1 else ("free end" if n == 4 else "interior node")
+            self.add(T(note, 18, MUTED).move_to([cx, -2.45, 0]))
+        self.add(VGroup(
+            M("Each hat is 1 at its own node, 0 at every other node, and linear in between.", 20, INK),
+            M("It has kinks, so its derivative jumps; the weak form allows that.", 20, INK),
+        ).arrange(DOWN, buff=0.1).move_to([0, -3.35, 0]))
 
 
 class HatFunctionsStatic(Scene):
@@ -761,9 +789,10 @@ class HatFunctionsStatic(Scene):
                        ["Node 2's hat N<sub>2</sub> joins the right half of",
                         "element 1's shape function (orange) to the",
                         "left half of element 2's (teal)."], (0, 1.2), [0, 1])
-        p1.add(VMobject(color=ORANGE, stroke_width=6).set_points_as_corners([c1(1, 0), c1(2, 1)]),
-               VMobject(color=TEAL, stroke_width=6).set_points_as_corners([c1(2, 1), c1(3, 0)]),
-               on_bg(M("N<sub>2</sub>", 22, INK, BOLD).next_to(c1(2, 1), UP, buff=0.12)))
+        # node 2 sits at x = 1 (nodes are numbered from 1, node 1 at the support)
+        p1.add(VMobject(color=ORANGE, stroke_width=6).set_points_as_corners([c1(0, 0), c1(1, 1)]),
+               VMobject(color=TEAL, stroke_width=6).set_points_as_corners([c1(1, 1), c1(2, 0)]),
+               on_bg(M("N<sub>2</sub>", 22, INK, BOLD).next_to(c1(1, 1), UP, buff=0.12)))
         p2, c2 = panel(W / 2 + 0.2, "2 · u<sub>h</sub> = Σ N<sub>i</sub> d<sub>i</sub>",
                        ["Each hat (purple) is scaled by its nodal value.",
                         "u<sub>h</sub> (blue) matches u (dashed) at the nodes;",
@@ -1879,141 +1908,181 @@ class ConvergenceRates(Scene):
         self.add(head, nb, nl)
 
 
-class TestFunctionBump(Scene):
-    """What a test function sees: a wrong guess, the exact solution, and the Galerkin solution (TopOpt.jl)."""
+class _TestFunctionBase(Scene):
+    """Shared layout of the three test-function videos: residual plot, test function, meter, inset of u."""
+
+    title = ""
+    subtitle = r"Bar: $EA=1$, $L=3$, $q=1$, fixed at $x=0$, free at $x=L$;\; residual $r=-(EA\,u')'-q$"
+
+    def setup_plot(self):
+        self.camera.background_color = BG
+        self.bar = bar = _load("weakform_bar.json")
+        self.L = bar["L"]
+        self.k = (np.pi / 6) ** 2
+        head = header(self.title, TL(self.subtitle, 20, MUTED))
+        panel = rounded_panel([-1.65, -0.62], 9.7, 5.55)
+        self.c2p, ax = make_plot_axes((-5.95, -3.0), 8.4, 4.3, (0, 3), (-1.25, 1.25), [0, 1, 2, 3], [-1, 0, 1],
+                                      x_label=None, y_label=None)
+        c2p = self.c2p
+        zero = DashedLine(c2p(0, 0), c2p(3, 0), color=GRID, stroke_width=1.5, dash_length=0.08)
+        xlab = TL(r"$x$", 18, MUTED).next_to(c2p(3, 0), DOWN + RIGHT, buff=0.08)
+        side = rounded_panel([5.15, -0.62], 3.55, 5.55)
+        self.i2p, iax = make_plot_axes((3.75, -0.1), 2.8, 1.55, (0, 3), (0, 5), [0, 3], [0, 5], tick_font=12,
+                                       x_label=None, y_label=None)
+        self.xs = xs = np.linspace(0, self.L, 301)
+        self.exact = 3 * xs - xs ** 2 / 2
+        iex = DashedVMobject(VMobject(color=INK, stroke_width=2).set_points_smoothly(
+            [self.i2p(x, y) for x, y in zip(xs, self.exact)]), num_dashes=30)
+        ilab = VGroup(TL(r"$u$ (blue) and", 16, MUTED), TL(r"the exact $u$ (dashed)", 16, MUTED)).arrange(DOWN, buff=0.06).move_to([5.15, 1.75, 0])
+        legend = VGroup(
+            VGroup(Line(ORIGIN, RIGHT * 0.4, color=ORANGE, stroke_width=4), TL(r"residual $r(x)$", 16, ORANGE)).arrange(RIGHT, buff=0.12),
+            VGroup(Line(ORIGIN, RIGHT * 0.4, color=PURPLE, stroke_width=4), TL(r"test function $v(x)$", 16, PURPLE)).arrange(RIGHT, buff=0.12),
+            VGroup(Square(0.25, fill_color=GREEN, fill_opacity=0.35, stroke_width=0), TL(r"$r\,v>0$", 16, GREEN)).arrange(RIGHT, buff=0.12),
+            VGroup(Square(0.25, fill_color=ROSE, fill_opacity=0.35, stroke_width=0), TL(r"$r\,v<0$", 16, ROSE)).arrange(RIGHT, buff=0.12),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([5.15, -2.3, 0])
+        self.add(head, panel, ax, zero, xlab, side, iax, iex, ilab, legend)
+        self.state = {"r": lambda x: 0 * x, "spikes": [], "u": self.exact, "v": lambda x: 0 * x, "spike_labels": False}
+        self.c = ValueTracker(0.5)
+        rr, vv, ro, uu = (always_redraw(self.draw_r), always_redraw(self.draw_v),
+                          always_redraw(self.draw_readout), always_redraw(self.draw_u))
+        self.add(rr, vv, ro, uu)
+
+    def bump(self, x, cc, w=0.45):
+        t = (x - cc) / w
+        return np.where(np.abs(t) < 1, (1 - t ** 2) ** 2, 0.0)
+
+    def integral(self):
+        st, xs = self.state, self.xs
+        val = np.trapezoid(st["r"](xs) * st["v"](xs), xs)
+        for xp, sp in st["spikes"]:
+            val += sp * float(st["v"](np.array([xp]))[0])
+        return val
+
+    def draw_r(self):
+        st, c2p, xs = self.state, self.c2p, self.xs
+        g = VGroup(VMobject(color=ORANGE, stroke_width=4).set_points_as_corners(
+            [c2p(x, y) for x, y in zip(xs, st["r"](xs))]))
+        for xp, sp in st["spikes"]:
+            g.add(Arrow(c2p(xp, 0), c2p(xp, sp), buff=0, color=ORANGE, stroke_width=5,
+                        max_tip_length_to_length_ratio=0.25))
+        return g
+
+    def draw_v(self):
+        st, c2p, xs = self.state, self.c2p, self.xs
+        v = st["v"](xs)
+        prod = st["r"](xs) * v
+        g = VGroup()
+        for sign, col in ((1, GREEN), (-1, ROSE)):
+            yy = np.where(sign * prod > 0, prod, 0.0)
+            if np.max(np.abs(yy)) > 1e-9:
+                pts = [c2p(x, y) for x, y in zip(xs, yy)] + [c2p(xs[-1], 0), c2p(xs[0], 0)]
+                g.add(Polygon(*pts, fill_color=col, fill_opacity=0.35, stroke_width=0))
+        g.add(VMobject(color=PURPLE, stroke_width=4).set_points_as_corners([c2p(x, y) for x, y in zip(xs, v)]))
+        return g
+
+    def draw_readout(self):
+        val = self.integral()
+        col = INK if abs(val) < 5e-4 else (GREEN if val > 0 else ROSE)
+        txt = "0.000" if abs(val) < 5e-4 else f"{val:+.3f}"
+        return VGroup(TL(r"$\int_0^L r\,v\,dx\;=$", 22), T(txt, 24, col, BOLD)).arrange(RIGHT, buff=0.15).move_to([5.15, -0.95, 0])
+
+    def draw_u(self):
+        return VMobject(color=BLUE, stroke_width=3).set_points_as_corners(
+            [self.i2p(x, y) for x, y in zip(self.xs, self.state["u"])])
+
+    def caption(self, text, color=INK, y=1.82, size=20):
+        t = TL(text, size, color)
+        if t.width > 9.4:
+            t.scale_to_fit_width(9.4)
+        return t.move_to([-1.65, y, 0])
+
+
+class TestFunctionWrongGuess(_TestFunctionBase):
+    """Video 1: a wrong guess has a residual, and a test function detects it."""
+
+    title = "A test function detects a wrong guess"
 
     def construct(self):
-        self.camera.background_color = BG
-        bar = _load("weakform_bar.json")
-        L = bar["L"]
-        k = (np.pi / 6) ** 2
-        head = header("A test function measures the residual where it is placed",
-                      TL(r"Bar: $EA=1$, $L=3$, $q=1$, fixed at $x=0$, free at $x=L$;\; residual $r=-(EA\,u')'-q$", 20, MUTED))
-        panel = rounded_panel([-1.55, -0.62], 9.9, 5.55)
-        c2p, ax = make_plot_axes((-5.95, -3.0), 8.6, 4.3, (0, 3), (-1.25, 1.25), [0, 1, 2, 3], [-1, 0, 1],
-                                 x_label=None, y_label=None)
-        zero = DashedLine(c2p(0, 0), c2p(3, 0), color=GRID, stroke_width=1.5, dash_length=0.08)
-        xlab = TL(r"$x$", 18, MUTED).next_to(c2p(3, 0), RIGHT, buff=0.12)
-        side = rounded_panel([5.05, -0.62], 3.7, 5.55)
-        # inset: the candidate displacement against the exact one
-        i2p, iax = make_plot_axes((3.55, -0.05), 3.0, 1.9, (0, 3), (0, 5), [0, 3], [0, 5], tick_font=12,
-                                  x_label=None, y_label=None)
-        xs = np.linspace(0, L, 301)
-        exact = 3 * xs - xs ** 2 / 2
-        iex = DashedVMobject(VMobject(color=INK, stroke_width=2).set_points_smoothly(
-            [i2p(x, y) for x, y in zip(xs, exact)]), num_dashes=30)
-        ilab = TL(r"$u$ (blue) against the exact $u$ (dashed)", 13, MUTED).move_to([5.05, 2.05, 0])
-        legend = VGroup(
-            VGroup(Line(ORIGIN, RIGHT * 0.4, color=ORANGE, stroke_width=4), TL(r"residual $r(x)$", 15, ORANGE)).arrange(RIGHT, buff=0.12),
-            VGroup(Line(ORIGIN, RIGHT * 0.4, color=PURPLE, stroke_width=4), TL(r"test function $v(x)$", 15, PURPLE)).arrange(RIGHT, buff=0.12),
-            VGroup(Square(0.25, fill_color=GREEN, fill_opacity=0.35, stroke_width=0), TL(r"$r\,v>0$", 15, GREEN)).arrange(RIGHT, buff=0.12),
-            VGroup(Square(0.25, fill_color=ROSE, fill_opacity=0.35, stroke_width=0), TL(r"$r\,v<0$", 15, ROSE)).arrange(RIGHT, buff=0.12),
-        ).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([5.05, -1.85, 0])
-        self.add(head, panel, ax, zero, xlab, side, iax, iex, ilab, legend)
+        self.setup_plot()
+        st, L, k = self.state, self.L, self.k
+        st["r"] = lambda x: 4.5 * k * np.sin(np.pi * x / 6) - 1
+        st["u"] = 4.5 * np.sin(np.pi * self.xs / 6)
+        st["v"] = lambda x: self.bump(x, self.c.get_value())
+        a1 = self.caption(r"The guess $u=4.5\sin(\pi x/6)$ meets both end conditions, but $r\neq0$")
+        self.play(FadeIn(a1), run_time=0.8)
+        self.wait(1.5, frozen_frame=False)
+        a1b = self.caption(r"Slide a bump $v$ along the bar: the meter changes sign", PURPLE, y=1.35, size=18)
+        self.play(FadeIn(a1b), run_time=0.5)
+        self.play(self.c.animate.set_value(2.5), run_time=5.0, rate_func=linear)
+        self.wait(1.0, frozen_frame=False)
+        a2 = self.caption(r"Choose $v=\varphi\,r$ with $\varphi=x(L-x)$: every contribution is $\varphi\,r^2\ge0$")
+        a2b = self.caption(r"$\int\varphi\,r^2\,dx>0$, so this guess fails the weak form", GREEN, y=1.35, size=18)
+        st["v"] = lambda x: x * (L - x) * st["r"](x)
+        self.play(FadeOut(a1), FadeOut(a1b), FadeIn(a2), run_time=0.8)
+        self.play(FadeIn(a2b), run_time=0.6)
+        self.wait(5.0, frozen_frame=False)
 
-        state = {"r": lambda x: 0 * x, "spikes": [], "u": exact, "v": lambda x: 0 * x}
-        c = ValueTracker(0.5)
-        w = 0.45
 
-        def bump(x, cc):
-            t = (x - cc) / w
-            return np.where(np.abs(t) < 1, (1 - t ** 2) ** 2, 0.0)
+class TestFunctionExact(_TestFunctionBase):
+    """Video 2: the exact solution has zero residual; every test function gives zero."""
 
-        def integral():
-            v = state["v"](xs)
-            val = np.trapezoid(state["r"](xs) * v, xs)
-            for xp, s in state["spikes"]:
-                val += s * float(state["v"](np.array([xp]))[0])
-            return val
+    title = "The exact solution passes every test"
 
-        def draw_r():
-            g = VGroup(VMobject(color=ORANGE, stroke_width=4).set_points_as_corners(
-                [c2p(x, y) for x, y in zip(xs, state["r"](xs))]))
-            for xp, s in state["spikes"]:
-                g.add(Arrow(c2p(xp, 0), c2p(xp, s), buff=0, color=ORANGE, stroke_width=5,
-                            max_tip_length_to_length_ratio=0.25))
-            if state["spikes"]:
-                g.add(TL(r"force jumps $-[EA\,u_h']=1$", 14, ORANGE).next_to(c2p(1.0, 1.0), LEFT, buff=0.1),
-                      TL(r"$EA\,u_h'(L)-F=\tfrac12$", 14, ORANGE).next_to(c2p(3.0, 0.5), UP, buff=0.08).shift(LEFT * 0.35))
-            return g
+    def construct(self):
+        self.setup_plot()
+        st = self.state
+        st["r"] = lambda x: 0 * x
+        st["u"] = self.exact
+        st["v"] = lambda x: self.bump(x, self.c.get_value())
+        a3 = self.caption(r"The exact solution $u=3x-x^2/2$ has $r=0$ everywhere")
+        a3b = self.caption(r"whatever $v$ is, $\int r\,v\,dx=0$", INK, y=1.35, size=18)
+        self.play(FadeIn(a3), run_time=0.8)
+        self.play(FadeIn(a3b), run_time=0.5)
+        self.play(self.c.animate.set_value(2.5), run_time=4.0, rate_func=linear)
+        st["v"] = lambda x: 0.8 * np.sin(np.pi * x / 3) * np.cos(2.0 * x)
+        self.wait(2.0, frozen_frame=False)
+        st["v"] = lambda x: x * (self.L - x) / 2.25
+        self.wait(3.0, frozen_frame=False)
 
-        def draw_v():
-            v = state["v"](xs)
-            prod = state["r"](xs) * v
-            g = VGroup()
-            for sign, col in ((1, GREEN), (-1, ROSE)):
-                yy = np.where(sign * prod > 0, prod, 0.0)
-                if np.max(np.abs(yy)) > 1e-9:
-                    pts = [c2p(x, y) for x, y in zip(xs, yy)] + [c2p(xs[-1], 0), c2p(xs[0], 0)]
-                    g.add(Polygon(*pts, fill_color=col, fill_opacity=0.35, stroke_width=0))
-            g.add(VMobject(color=PURPLE, stroke_width=4).set_points_smoothly([c2p(x, y) for x, y in zip(xs, v)]))
-            return g
 
-        def draw_readout():
-            val = integral()
-            col = INK if abs(val) < 5e-4 else (GREEN if val > 0 else ROSE)
-            txt = "0.000" if abs(val) < 5e-4 else f"{val:+.3f}"
-            return VGroup(TL(r"$\int_0^L r\,v\,dx\;=$", 20), T(txt, 22, col, BOLD)).arrange(RIGHT, buff=0.15).move_to([5.05, -0.75, 0])
+class TestFunctionGalerkin(_TestFunctionBase):
+    """Video 3: the TopOpt.jl solution passes the hat tests of its free nodes, not a bump inside an element."""
 
-        def draw_u():
-            return VMobject(color=BLUE, stroke_width=3).set_points_as_corners(
-                [i2p(x, y) for x, y in zip(xs, state["u"])])
+    title = "The finite-element solution passes only the tests it can represent"
+    subtitle = r"Same bar, 3 linear elements (TopOpt.jl); nodes $1,\dots,4$ at $x=0,1,2,3$, node 1 fixed"
 
-        rr, vv, ro, uu = always_redraw(draw_r), always_redraw(draw_v), always_redraw(draw_readout), always_redraw(draw_u)
+    def construct(self):
+        self.setup_plot()
+        st, c2p, bar = self.state, self.c2p, self.bar
+        st["u"] = np.interp(self.xs, bar["x"], bar["u"])
+        st["r"] = lambda x: -np.ones_like(x)
+        st["spikes"] = [(1.0, 1.0), (2.0, 1.0), (3.0, 0.5)]
 
-        def act(text):
-            t = TL(text, 19, INK)
-            if t.width > 9.4:
-                t.scale_to_fit_width(9.4)
-            return t.move_to([-1.55, 1.82, 0])
+        def hat(node):  # global hat of node `node` (1-based), peak at x = node - 1
+            return lambda x: np.clip(1 - np.abs(x - (node - 1)), 0, None)
 
-        # Act 1: a wrong guess
-        state["r"] = lambda x: 4.5 * k * np.sin(np.pi * x / 6) - 1
-        state["u"] = 4.5 * np.sin(np.pi * xs / 6)
-        state["v"] = lambda x: bump(x, c.get_value())
-        a1 = act(r"\textbf{1. A wrong guess}, $u=4.5\sin(\pi x/6)$, meets both end conditions, but $r\neq0$")
-        self.add(rr, vv, ro, uu)
-        self.play(FadeIn(a1), run_time=0.6)
-        self.play(c.animate.set_value(2.5), run_time=4.5, rate_func=there_and_back_with_pause if False else linear)
-        self.wait(0.6, frozen_frame=False)
-        # Act 2: the test function phi * r
-        a2 = act(r"\textbf{2. Choose} $v=\varphi\,r$ with $\varphi=x(L-x)$: every contribution is $\varphi\,r^2\ge0$")
-        phi_scale = 1.0
-        state["v"] = lambda x: phi_scale * x * (L - x) * state["r"](x)
-        self.play(FadeOut(a1), FadeIn(a2), run_time=0.6)
-        self.wait(2.6, frozen_frame=False)
-        # Act 3: the exact solution
-        a3 = act(r"\textbf{3. The exact solution}, $u=3x-x^2/2$: $r=0$, and every test function gives zero")
-        state["r"] = lambda x: 0 * x
-        state["u"] = exact
-        c.set_value(0.5)
-        state["v"] = lambda x: bump(x, c.get_value())
-        self.play(FadeOut(a2), FadeIn(a3), run_time=0.6)
-        self.play(c.animate.set_value(2.5), run_time=3.0, rate_func=linear)
-        self.wait(0.5, frozen_frame=False)
-        # Act 4: the finite-element solution of TopOpt.jl
-        uh = np.interp(xs, bar["x"], bar["u"])
-        a4 = act(r"\textbf{4. The finite-element solution} (TopOpt.jl, 3 elements): $r=-1$ inside, plus jumps of the force at the nodes")
-        if a4.width > 9.5:
-            a4.scale_to_fit_width(9.5)
-        state["r"] = lambda x: -np.ones_like(x)
-        state["spikes"] = [(1.0, 1.0), (2.0, 1.0), (3.0, 0.5)]
-        state["u"] = uh
-
-        def hat(i):
-            return lambda x: np.clip(1 - np.abs(x - i), 0, None)
-
-        state["v"] = hat(1)
-        self.play(FadeOut(a3), FadeIn(a4), run_time=0.6)
-        note = TL(r"testing with the hats $N_1,N_2,N_3$: zero, exactly", 17, TEAL).move_to([-1.55, 1.35, 0])
-        self.play(FadeIn(note), run_time=0.4)
-        self.wait(1.2, frozen_frame=False)
-        state["v"] = hat(2)
-        self.wait(1.2, frozen_frame=False)
-        state["v"] = hat(3)
-        self.wait(1.4, frozen_frame=False)
-        note2 = TL(r"a bump inside an element: $-\int q\,v\,dx\neq0$; Galerkin never tested it", 17, ROSE).move_to([-1.55, 1.35, 0])
-        c.set_value(1.5)
-        state["v"] = lambda x: bump(x, c.get_value())
-        self.play(FadeOut(note), FadeIn(note2), run_time=0.5)
-        self.wait(2.8, frozen_frame=False)
+        a1 = self.caption(r"$u_h$ is linear in each element: $r=-1$ inside, force jumps at the nodes")
+        jumps = VGroup(TL(r"jump $1$", 16, ORANGE).next_to(c2p(1.0, 0.45), RIGHT, buff=0.1),
+                       TL(r"jump $1$", 16, ORANGE).next_to(c2p(2.0, 0.45), RIGHT, buff=0.1),
+                       TL(r"$EA\,u_h'(L)-F=\tfrac12$", 16, ORANGE).next_to(c2p(3.0, 0.22), LEFT, buff=0.12))
+        self.play(FadeIn(a1), FadeIn(jumps), run_time=0.8)
+        self.wait(2.5, frozen_frame=False)
+        # show the three test functions the method uses
+        ghosts = VGroup(*[DashedVMobject(VMobject(color=PURPLE, stroke_width=2).set_points_as_corners(
+            [c2p(x, y) for x, y in zip(self.xs, hat(n)(self.xs))]), num_dashes=28) for n in (2, 3, 4)])
+        names = VGroup(*[TL(rf"$N_{n}$", 18, PURPLE).next_to(c2p(n - 1, 1.0), UP, buff=0.12)
+                         for n in (2, 3, 4)])
+        a2 = self.caption(r"Galerkin tests with the hats $N_2,N_3,N_4$ of the free nodes")
+        self.play(FadeOut(a1), FadeIn(a2), Create(ghosts), FadeIn(names), run_time=1.0)
+        self.wait(1.0, frozen_frame=False)
+        a2b = self.caption(r"each hat test gives zero, exactly: these are the rows of $Ku=f$", TEAL, y=1.35, size=18)
+        self.play(FadeIn(a2b), run_time=0.5)
+        for n in (2, 3, 4):
+            st["v"] = hat(n)
+            self.wait(2.0, frozen_frame=False)
+        a3 = self.caption(r"A bump inside one element is not a sum of hats", ROSE)
+        a3b = self.caption(r"it sees $-\int q\,v\,dx\neq0$: Galerkin never tested it", ROSE, y=1.35, size=18)
+        self.c.set_value(1.5)
+        st["v"] = lambda x: self.bump(x, self.c.get_value(), w=0.4)
+        self.play(FadeOut(a2), FadeOut(a2b), FadeIn(a3), FadeIn(a3b), run_time=0.8)
+        self.wait(5.0, frozen_frame=False)

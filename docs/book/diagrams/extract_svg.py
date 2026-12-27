@@ -21,7 +21,11 @@ svg = svg.replace(old, new)
 svg = re.sub(r'(<svg[^>]*?)\s(width|height)="[^"]*"', r"\1", svg, count=2)
 svg = re.sub(r'(<svg[^>]*?)\s(width|height)="[^"]*"', r"\1", svg, count=1)
 svg = svg.replace("<svg ", '<svg width="100%" style="max-width: 900px; height: auto;" ', 1)
-svg = svg.replace("viewbox=", "viewBox=")
+# The HTML parser lowercased SVG's camelCase attributes; SVG is case-sensitive,
+# so e.g. "markerwidth" is ignored and arrowheads shrink to the default size.
+for _a in ("viewBox", "refX", "refY", "markerUnits", "markerWidth", "markerHeight",
+           "preserveAspectRatio", "gradientUnits", "patternUnits"):
+    svg = re.sub(r"(\s)" + _a.lower() + "=", r"\g<1>" + _a + "=", svg)
 
 
 def _fo_to_text(m):
@@ -59,7 +63,7 @@ svg = re.sub(
 )
 svg = svg.replace(
     "</style>",
-    "#" + new + " .map-label{font-family:\"trebuchet ms\",verdana,arial,sans-serif;font-size:16px;fill:#333;}</style>",
+    "#" + new + " .map-label{font-family:\"Noto Sans\",sans-serif;font-size:18px;fill:#0F172A;}</style>",
     1,
 )
 

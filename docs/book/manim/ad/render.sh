@@ -33,7 +33,6 @@ render_anim() {
     "${FFMPEG:-ffmpeg}" -loglevel error -y -sseof -0.5 -i "$mp4" -frames:v 1 "$OUT/${name}_poster.png"
 }
 
-render_static computational_graph ComputationalGraph
 render_anim ad_passes ADPasses
 render_static adjoint_pullback AdjointPullback
 render_static jacobian_columns_rows JacobianColumnsRows
