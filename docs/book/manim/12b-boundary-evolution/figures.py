@@ -878,7 +878,7 @@ class InitialSignedDistance(Scene):
         zero = Line(c2p(0, 0), c2p(40, 0), color=AXIS, stroke_width=1.2)
         leg = VGroup(legend_row("d<sub>D</sub> (outer edge, + inside)", BLUE, True), legend_row("d<sub>1</sub> (left hole)", AMBER, True),
                      legend_row("d<sub>2</sub> (middle hole)", PURPLE, True),
-                     legend_row("φ₀ = min(…)", ROSE)).arrange(RIGHT, buff=0.35).scale(0.8).move_to([0.0, -1.3, 0])
+                     legend_row("φ₀ = min(…)", ROSE)).arrange(RIGHT, buff=0.35).move_to([0.0, -1.3, 0])
         st = M("slice along y = 10 (teal dashed line); shaded = material", 13.5, MUTED).move_to([0, -1.62, 0])
         self.add(head, im, lines, cut, fr, lt, im2, bnd, fr2, rt, mat, axes, zero, curves, leg, st)
 
@@ -1123,7 +1123,7 @@ class VelocityExtension(Scene):
         out.add(VMobject().set_points_as_corners([c2p(a, b) for a, b in zip(rr[ok], Vidw[ok])]).set_stroke(ROSE, 3.5))
         out.add(DashedLine(c2p(5, -0.2), c2p(5, 1.5), color=INK, stroke_width=1.5, dash_length=0.06))
         out.add(T("Γ", 14, INK).move_to(c2p(5.2, 1.4)))
-        out.add(VGroup(legend_row("along normals", TEAL), legend_row("inverse distance", ROSE)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).scale(0.85).move_to([4.6, 2.0, 0]))
+        out.add(VGroup(legend_row("along normals", TEAL), legend_row("inverse distance", ROSE)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to([4.6, 2.0, 0]))
         cb_im = cmap_image(np.linspace(-1.4, 1.4, 64)[None, :].repeat(3, 0), -1.4, 1.4, cols).stretch_to_fit_width(3.0).stretch_to_fit_height(0.16).move_to([-2.3, -2.75, 0])
         out.add(cb_im, T("−1.4", 12, MUTED).next_to(cb_im, LEFT, buff=0.08), T("1.4", 12, MUTED).next_to(cb_im, RIGHT, buff=0.08),
                 M("V", 13, INK).next_to(cb_im, UP, buff=0.04))

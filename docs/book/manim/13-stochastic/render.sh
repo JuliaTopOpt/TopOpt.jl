@@ -43,8 +43,8 @@ render_anim() {
 
 render_static risk_measures RiskMeasures
 render_static form_pma_geometry FormPmaGeometry
-RESOLUTION=1600,1579 render_static exact_svd_compliance ExactSvdComplianceStatic
-"$HERE/../trim_png.sh" "$OUT/exact_svd_compliance.png"
+RESOLUTION=3200,3158 render_static exact_svd_compliance ExactSvdComplianceStatic
+"$HERE/../trim_png.sh" "$OUT/exact_svd_compliance.png" 80
 render_static estimator_choice EstimatorChoice
 render_static load_rank_spectrum LoadRankSpectrum
 render_static hutchinson_error HutchinsonError

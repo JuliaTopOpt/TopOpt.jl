@@ -319,11 +319,11 @@ class GaussStaircase(Scene):
         rp = rounded_panel([3.55, -0.5, 0], 6.75, 5.5)
         # left: H_b across the cell with the Gauss sample locations, interface at x0 = 0.35
         x0 = 0.35
-        c2p, ax = make_plot_axes(origin=(-5.95, -2.1), width=5.15, height=3.2, xlim=(-0.5, 1.5), ylim=(0, 1.05),
+        c2p, ax = make_plot_axes(origin=(-5.95, -1.4), width=5.15, height=2.75, xlim=(-0.5, 1.5), ylim=(0, 1.05),
                                  xticks=[-0.5, 0, 0.5, 1, 1.5], yticks=[0, 0.5, 1], x_label="x / h",
                                  y_label="H<sub>b</sub>(x₀ − x)", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.7)
         g = VGroup(ax)
-        g.add(Rectangle(width=c2p(1, 0)[0] - c2p(0, 0)[0], height=3.2, fill_color="#F1F5F9", fill_opacity=1,
+        g.add(Rectangle(width=c2p(1, 0)[0] - c2p(0, 0)[0], height=2.75, fill_color="#F1F5F9", fill_opacity=1,
                         stroke_width=0).move_to((c2p(0, 0) + c2p(1, 1.05)) / 2))
         g.add(ax.copy())
         for xq in (0.5 - GQ, 0.5 + GQ):
@@ -335,10 +335,10 @@ class GaussStaircase(Scene):
         g.add(DashedLine(c2p(x0, 0), c2p(x0, 1.05), color=ROSE, stroke_width=1.2, dash_length=0.04))
         g.add(M("x₀", 14, ROSE).move_to(c2p(x0, 1.12)))
         g.add(T("cell", 13, MUTED).move_to(c2p(0.5, 0.06)))
-        g.add(M("Gauss points at x = h/2 ± h/(2√3)", 14, MUTED).move_to([-3.55, -2.95, 0]))
+        g.add(M("Gauss points at x = h/2 ± h/(2√3)", 14, MUTED).move_to([-3.55, -2.5, 0]))
         g.add(T("What the Gauss points see (x₀ = 0.35h)", 18, INK, BOLD).move_to([-3.55, 1.9, 0]))
         # right: alpha vs x0
-        c2q, ax2 = make_plot_axes(origin=(0.95, -2.1), width=5.4, height=3.2, xlim=(-0.25, 1.25), ylim=(0, 1.05),
+        c2q, ax2 = make_plot_axes(origin=(0.95, -1.4), width=5.4, height=2.75, xlim=(-0.25, 1.25), ylim=(0, 1.05),
                                   xticks=[0, 0.5, 1], yticks=[0, 0.25, 0.5, 0.75, 1], x_label="interface position x₀ / h",
                                   y_label="α<sub>e</sub>", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.55)
         r = VGroup(ax2)
@@ -351,9 +351,12 @@ class GaussStaircase(Scene):
             inside = (xx >= 0) & (xx <= 1)
             errs[b] = max(abs(np.array(a)[inside] - xx[inside]))
         r.add(M("α<sub>e</sub> as the interface slides", 18, INK, BOLD).move_to([3.55, 1.9, 0]))
-        rows = [legend_row("geometric fraction x₀/h", PURPLE)]
-        rows += [legend_row(f"{lab}: max error {errs[b]:.2f}", col) for b, col, lab in bs]
-        r.add(VGroup(*rows).arrange(DOWN, aligned_edge=LEFT, buff=0.05).scale(0.7).move_to([4.85, -1.45, 0]))  # below every curve
+        short = {0.01: "b = 0.01h", 0.25: "b = h/4", 0.5: "b = h/2", 2.0: "b = 2h"}
+        rows = [legend_row("x₀/h (geometric)", PURPLE, font_size=16)]
+        rows += [legend_row(f"{short[b]}: {errs[b]:.2f}", col, font_size=16) for b, col, lab in bs]
+        rows.append(M("numbers: max error", 16, MUTED))
+        cols = VGroup(*[VGroup(*rows[i:i + 3]).arrange(DOWN, aligned_edge=LEFT, buff=0.08) for i in (0, 3)])
+        r.add(cols.arrange(RIGHT, aligned_edge=UP, buff=0.6).move_to([3.55, -2.62, 0]))  # under the axes, inside the panel
         notes = VGroup(
             M("As b → 0, α<sub>e</sub> becomes a staircase (values 0, ½, 1; an oblique interface can also give ¼, ¾) with zero slope between jumps.", 14, MUTED),
             M("b = 2h is smooth but far from the geometric fraction: the interface is spread over several cells.", 14, MUTED),
@@ -371,7 +374,7 @@ class ScaleAndProjection(Scene):
         lp = rounded_panel([-3.55, -0.65, 0], 6.85, 5.8)
         rp = rounded_panel([3.55, -0.65, 0], 6.85, 5.8)
         b = 0.5
-        c2p, ax = make_plot_axes(origin=(-5.95, -2.1), width=5.15, height=3.2, xlim=(-3, 3), ylim=(0, 1.05),
+        c2p, ax = make_plot_axes(origin=(-5.95, -2.1), width=5.15, height=2.55, xlim=(-3, 3), ylim=(0, 1.05),
                                  xticks=[-3, -2, -1, 0, 1, 2, 3], yticks=[0, 0.5, 1], x_label="x (cells), interface at x = 0",
                                  y_label="H<sub>b</sub>(φ)", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.7)
         L = VGroup(ax, T("Same Γ, φ = −x versus φ = −3x, b = h/2", 17, INK, BOLD).move_to([-3.55, 1.9, 0]))
@@ -379,10 +382,10 @@ class ScaleAndProjection(Scene):
         L.add(plot_curve(c2p, lambda x: H_b(-3 * x, b), (-3, 3), ROSE, 3.4))
         w1 = 2 * b * np.arctanh(0.8)
         L.add(VGroup(legend_row(f"φ = −x: 10–90 % width {w1:.2f} cells", BLUE),
-                     legend_row(f"φ = −3x: 10–90 % width {w1 / 3:.2f} cells", ROSE)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).scale(0.72).move_to([-3.4, 1.45, 0]))
+                     legend_row(f"φ = −3x: 10–90 % width {w1 / 3:.2f} cells", ROSE)).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([-3.4, 1.05, 0]))
         L.add(M("Scaling the nodal values by 3 sharpens the interface by 3 without", 13, MUTED).move_to([-3.55, -2.95, 0]))
         L.add(M("moving it: a hidden degree of freedom (flattening φ creates gray).", 13, MUTED).move_to([-3.55, -3.25, 0]))
-        c2q, ax2 = make_plot_axes(origin=(0.95, -2.1), width=5.4, height=3.2, xlim=(0, 1), ylim=(0, 1.05),
+        c2q, ax2 = make_plot_axes(origin=(0.95, -2.1), width=5.4, height=2.4, xlim=(0, 1), ylim=(0, 1.05),
                                   xticks=[0, 0.25, 0.5, 0.75, 1], yticks=[0, 0.5, 1], x_label="input ρ (density) or ½ + t (signed distance)",
                                   y_label="output", tick_font=13, label_font=15, x_label_buff=0.42, y_label_buff=0.5)
         R = VGroup(ax2, M("H<sub>b</sub> versus density projections (β = 8)", 17, INK, BOLD).move_to([3.55, 1.9, 0]))
@@ -393,7 +396,7 @@ class ScaleAndProjection(Scene):
         R.add(plot_curve(c2q, wls, (0, 1), TEAL, 3.2))
         R.add(plot_curve(c2q, lambda r: H_b(r - 0.5, 1 / beta), (0, 1), BLUE, 3.0, dashed=True, num_dashes=30))
         R.add(VGroup(legend_row("Guest: 1 − e<sup>−βρ</sup> + ρe<sup>−β</sup>", AMBER), legend_row("tanh projection, η = ½", TEAL),
-                     legend_row("H<sub>b</sub>(ρ − ½), b = 1/β", BLUE, dashed=True)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).scale(0.72).move_to([5.0, -1.3, 0]))
+                     legend_row("H<sub>b</sub>(ρ − ½), b = 1/β", BLUE, dashed=True)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to([3.55, 0.95, 0]))
         R.add(M("Same tanh shape, different job: H<sub>b</sub> turns a signed distance into", 13, MUTED).move_to([3.55, -2.95, 0]))
         R.add(M("an area fraction; projections push a filtered density toward 0 or 1.", 13, MUTED).move_to([3.55, -3.25, 0]))
         self.add(head, lp, rp, L, R)
@@ -557,7 +560,7 @@ class OneDNodalMap(Scene):
             g.add(Dot(c2p(x, y), radius=0.07, color=BLUE if y > 0 else AMBER))
         c2q, ax2 = make_plot_axes(origin=(-6.0, -3.0), width=11.5, height=2.1, xlim=(0, 8), ylim=(0, 1.05),
                                   xticks=list(range(9)), yticks=[0, 0.5, 1], x_label="x / h", y_label="H<sub>b</sub>, α<sub>e</sub>",
-                                  tick_font=12, label_font=16, x_label_buff=0.4, y_label_buff=0.5)
+                                  tick_font=12, label_font=16, x_label_buff=0.4, y_label_buff=0.75)
         g.add(ax2)
         xx = np.linspace(0, 8, 801)
         ph = np.interp(xx, nodes, phi)
@@ -574,7 +577,7 @@ class OneDNodalMap(Scene):
             for x, h in zip(xq, hq):
                 g.add(Dot(c2q(x, h), radius=0.055, color=ROSE))
         g.add(VMobject().set_points_as_corners([c2q(x, y) for x, y in zip(xx, H_b(ph, b))]).set_stroke(ROSE, 2.5))
-        g.add(VGroup(legend_row("H<sub>b</sub>(φ<sub>h</sub>(x))", ROSE), legend_row("α<sub>e</sub> = mean of the two samples (bars)", "#93C5FD")).arrange(RIGHT, buff=0.5).scale(0.8).move_to([0, -0.55, 0]))
+        g.add(VGroup(legend_row("H<sub>b</sub>(φ<sub>h</sub>(x))", ROSE), legend_row("α<sub>e</sub> = mean of the two samples (bars)", "#93C5FD")).arrange(RIGHT, buff=0.6).move_to([0, -0.55, 0]))
         notes = M("Only cells within a few b of a zero crossing have 0 &lt; α<sub>e</sub> &lt; 1, and only their nodes receive a sizeable gradient.", 14, MUTED).move_to([0, -3.85, 0])
         self.add(head, g, notes)
 
