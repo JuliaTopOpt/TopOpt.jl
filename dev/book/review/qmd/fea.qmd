@@ -733,7 +733,7 @@ different functions (*Petrov–Galerkin* methods) are used for
 convection-dominated flow, but not in this book.
 
 ::: {#fig-galerkin-tests}
-![](figures/fea/galerkin_tests.png){fig-alt="Left: a test function on a five-node mesh drawn as a sum of scaled hat functions. Right: the stiffness system with each row labelled by the hat function that produced it; the row of the fixed node is greyed out."}
+![](figures/fea/galerkin_tests.png){fig-alt="Left: a test function on a five-node mesh drawn as a sum of scaled hat functions. Right: the 4 by 4 stiffness system K u = f, each row tinted in the colour of the hat function that produced it, with notes explaining the entries 2, minus 1, 0 and one half."}
 
 **One test function per row.** Left: any test function the mesh can represent (purple) is a sum of scaled hat functions of the free nodes. Because the weak form is linear in $v$, it holds for this $v_h$ as soon as it holds for each hat. Right: testing with $N_i$ produces row $i$ of the system $Ku=f$, with $K_{ij}=a(N_j,N_i)$ and $f_i=\ell(N_i)$. The node at the support has no test function: its row would contain the unknown reaction.
 :::

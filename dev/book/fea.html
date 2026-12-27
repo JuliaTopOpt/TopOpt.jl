@@ -103,7 +103,7 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-847a3a158921879617e88753e9c54843.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script src="site_libs/quarto-contrib/videojs/video.min.js"></script>
 <link href="site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
@@ -1166,10 +1166,10 @@ Figure&nbsp;2.13: <strong>The finite-element solution passes only the tests it c
 </figure>
 </div>
 <p>Using the same functions for trial and test (the <em>Bubnov–Galerkin</em> choice) makes <span class="math inline">\(K\)</span> symmetric whenever <span class="math inline">\(a\)</span> is symmetric, and it makes <span class="math inline">\(u_h\)</span> the best approximation in the energy norm (<a href="#sec-convergence" class="quarto-xref"><span>Section 2.8</span></a>). Methods that test with different functions (<em>Petrov–Galerkin</em> methods) are used for convection-dominated flow, but not in this book.</p>
-<div id="fig-galerkin-tests" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Left: a test function on a five-node mesh drawn as a sum of scaled hat functions. Right: the stiffness system with each row labelled by the hat function that produced it; the row of the fixed node is greyed out.">
+<div id="fig-galerkin-tests" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Left: a test function on a five-node mesh drawn as a sum of scaled hat functions. Right: the 4 by 4 stiffness system K u = f, each row tinted in the colour of the hat function that produced it, with notes explaining the entries 2, minus 1, 0 and one half.">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-galerkin-tests-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="figures/fea/galerkin_tests.png" class="img-fluid figure-img" alt="Left: a test function on a five-node mesh drawn as a sum of scaled hat functions. Right: the stiffness system with each row labelled by the hat function that produced it; the row of the fixed node is greyed out.">
+<img src="figures/fea/galerkin_tests.png" class="img-fluid figure-img" alt="Left: a test function on a five-node mesh drawn as a sum of scaled hat functions. Right: the 4 by 4 stiffness system K u = f, each row tinted in the colour of the hat function that produced it, with notes explaining the entries 2, minus 1, 0 and one half.">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-galerkin-tests-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure&nbsp;2.14: <strong>One test function per row.</strong> Left: any test function the mesh can represent (purple) is a sum of scaled hat functions of the free nodes. Because the weak form is linear in <span class="math inline">\(v\)</span>, it holds for this <span class="math inline">\(v_h\)</span> as soon as it holds for each hat. Right: testing with <span class="math inline">\(N_i\)</span> produces row <span class="math inline">\(i\)</span> of the system <span class="math inline">\(Ku=f\)</span>, with <span class="math inline">\(K_{ij}=a(N_j,N_i)\)</span> and <span class="math inline">\(f_i=\ell(N_i)\)</span>. The node at the support has no test function: its row would contain the unknown reaction.

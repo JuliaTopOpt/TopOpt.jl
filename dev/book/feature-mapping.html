@@ -103,7 +103,7 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-847a3a158921879617e88753e9c54843.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-e72e62358b5161a71f4c5511b416ed02.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -858,6 +858,7 @@ Figure&nbsp;23.3: Columns of the Jacobian <span class="math inline">\(\partial\r
 </tr>
 </tbody>
 </table>
+<p>Isogeometric analysis is not in this list: it replaces the Lagrange finite elements of the analysis by spline basis functions rather than adding another map to densities, and it is out of scope for this book for now (<a href="./01-problem.html">The Standard Problem</a> outlines how it differs).</p>
 <p>Because the representation returns <code>PseudoDensities</code>, the same <code>ComplianceFun</code>, <code>VolumeFun</code>, stress functions, filters and optimizers apply unchanged. A filter or projection can also be inserted after the map, as in a density-based workflow. For a pure geometric parameterization, a linear material law (<code>LinearPenaltyFun</code>) with a small floor <code>xmin</code> is a natural choice: the transition band already provides a smooth boundary layer, and a SIMP penalty would additionally penalize the gray band at the cost of more nonlinearity.</p>
 <p>This listing builds the start design of the <a href="../tutorials/feature_mapping.html">feature-mapping tutorial</a> (a bottom chord, a top chord and a diagonal on a cantilever) and differentiates the compliance with respect to the 15 capsule parameters:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">TopOpt</span>, <span class="bu">Zygote</span></span>
