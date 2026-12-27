@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## 0.18.3
 
 ### New features
 
@@ -22,6 +22,31 @@
 
 - New "Choosing a Filter" tutorial; the book's filters chapter has a new
   section and figure on the filter catalogue, computed with TopOpt.jl.
+- Theory book:
+  - Content relicensed under CC BY-NC 4.0; the code stays MIT.
+  - Figure data are computed with TopOpt.jl instead of NumPy
+    re-implementations: SIMP, BESO, heat, truss and β-projection figures.
+  - New material:
+    - a time-dependent FEA chapter;
+    - FEM foundations: test functions, quadrature and convergence;
+    - nonlinear FEA from the ground up;
+    - first-principles derivations in the verification and dynamics chapters;
+    - a buckling derivation;
+    - a step-by-step account of CG;
+    - a more nuanced discussion of choosing an optimizer.
+  - New visuals:
+    - a history timeline and gallery;
+    - AD, eigenfrequency, manufacturability and feature-mapping figures;
+    - house-style diagrams redrawn in Manim.
+  - Figure math is typeset with LaTeX. Figure text never goes below 16 pt
+    and stays inside its boxes. Storyboard figures are rendered at higher
+    resolution.
+  - Reader interface:
+    - a pinned title bar;
+    - chapter contents hidden by default;
+    - sharper widgets with MathJax;
+    - smaller videos with reduced-motion support;
+    - a link from the stable site to the dev site for suggesting edits.
 
 ## 0.18.2
 
