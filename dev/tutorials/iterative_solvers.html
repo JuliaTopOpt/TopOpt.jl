@@ -450,9 +450,9 @@ CGMatrixFree vs Direct, rel. error: 7.305466958358016e-10</code></pre>
 <span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>residual of the direct solution: 3.851308859665747e-14
-none                          153 iterations, 30.2 ms
-Jacobi (diagonal)             129 iterations, 22.1 ms
-AMG (smoothed aggregation)     48 iterations, 73.2 ms</code></pre>
+none                          153 iterations, 42.8 ms
+Jacobi (diagonal)             129 iterations, 32.2 ms
+AMG (smoothed aggregation)     48 iterations, 114.8 ms</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
 <div>
@@ -555,10 +555,10 @@ xmin    none    Jacobi  AMG
 <span id="cb12-41"><a href="#cb12-41" aria-hidden="true" tabindex="-1"></a><span class="fu">axislegend</span>(ax1; position<span class="op">=:</span>lt, framevisible<span class="op">=</span><span class="cn">false</span>)</span>
 <span id="cb12-42"><a href="#cb12-42" aria-hidden="true" tabindex="-1"></a><span class="fu">png</span>(fig)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Direct          1029 DOFs: 0.0028 s, 0.193M entries; 3993 DOFs: 0.038 s, 1.42M entries; 10125 DOFs: 0.12 s, 5.82M entries; 20577 DOFs: 0.87 s, 17.5M entries
-CG + Jacobi     1029 DOFs: 0.0014 s, 0.0617M entries; 3993 DOFs: 0.0092 s, 0.268M entries; 10125 DOFs: 0.034 s, 0.716M entries; 20577 DOFs: 0.094 s, 1.5M entries
-CG + AMG        1029 DOFs: 0.0055 s, 0.13M entries; 3993 DOFs: 0.032 s, 0.566M entries; 10125 DOFs: 0.11 s, 1.51M entries; 20577 DOFs: 0.47 s, 3.17M entries
-CG matrix-free  1029 DOFs: 0.0033 s; 3993 DOFs: 0.024 s; 10125 DOFs: 0.1 s; 20577 DOFs: 0.43 s</code></pre>
+<pre><code>Direct          1029 DOFs: 0.0035 s, 0.193M entries; 3993 DOFs: 0.053 s, 1.42M entries; 10125 DOFs: 0.18 s, 5.82M entries; 20577 DOFs: 1.1 s, 17.5M entries
+CG + Jacobi     1029 DOFs: 0.0021 s, 0.0617M entries; 3993 DOFs: 0.014 s, 0.268M entries; 10125 DOFs: 0.05 s, 0.716M entries; 20577 DOFs: 0.14 s, 1.5M entries
+CG + AMG        1029 DOFs: 0.0079 s, 0.13M entries; 3993 DOFs: 0.053 s, 0.566M entries; 10125 DOFs: 0.18 s, 1.51M entries; 20577 DOFs: 0.64 s, 3.17M entries
+CG matrix-free  1029 DOFs: 0.0048 s; 3993 DOFs: 0.035 s; 10125 DOFs: 0.12 s; 20577 DOFs: 0.48 s</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="1">
 <div id="fig-solver-scaling" class="quarto-float quarto-figure quarto-figure-center anchored">
