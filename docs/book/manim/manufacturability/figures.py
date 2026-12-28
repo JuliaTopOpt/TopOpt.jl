@@ -123,7 +123,7 @@ class PerimeterFacets(Scene):
             facets.add(Dot(mid, radius=0.035, color=col))
         self.add(facets)
         self.add(VGroup(M(f"𝒫 = Σ<sub>f</sub> w<sub>f</sub> φ(ρ<sub>i</sub> − ρ<sub>j</sub>) = {d['P']:.2f}", 18, INK),
-                        M(f"({d['npairs']} interior facets, w<sub>f</sub> = 1)", 16, MUTED)).arrange(DOWN, buff=0.06)
+                        M(f"({d['npairs']} interior facets, w<sub>f</sub> = 1;  cells: black ρ = 1, grey ½, white 0)", 15, MUTED)).arrange(DOWN, buff=0.06)
                  .move_to([origin[0] + nx * cs / 2, origin[1] - 0.47, 0]))
         lx = origin[0] + nx * cs / 2
         leg = VGroup(VGroup(
