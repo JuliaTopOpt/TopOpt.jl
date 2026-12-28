@@ -225,7 +225,8 @@ class RockafellarPenalty(Scene):
         switch_v_r = dashed_segment(c2p_r, g_switch, 0, g_switch, 1.7, color=MUTED)
         zero_dot = Dot(c2p_r(g_switch, 0), color=BLUE, radius=0.065).set_stroke(BG, width=1.1)
         active_dot = Dot(c2p_r(0, lam), color=BLUE, radius=0.07).set_stroke(BG, width=1.1)
-        active_lab = M("g = 0", 14, INK, BOLD).move_to(c2p_r(-0.20, 1.04))
+        active_lab = VGroup(M("switch", 14, MUTED, BOLD), M("g = −λ/r", 14, MUTED, BOLD)).arrange(DOWN, buff=0.04).next_to(c2p_r(g_switch, 1.7), UP, buff=0.08)
+        self.add(M("g = 0: λ⁺ = λ = 0.8", 13, BLUE).next_to(c2p_r(0, lam), RIGHT, buff=0.14).shift(DOWN * 0.18).set_z_index(10))
         zero_lab = VGroup(M("λ⁺ = 0", 14, MUTED, BOLD), M("for g ≤ −λ/r", 14, MUTED, BOLD)).arrange(DOWN, buff=0.06).move_to(c2p_r(-1.0, 0.5))
         infeas_lab_r = T("infeasible", 14, ROSE, BOLD).move_to(c2p_r(0.42, 0.35))
 
@@ -340,7 +341,9 @@ class SDPLogDetBarrier(Scene):
                     stroke_width=3.0,
                 )
             )
-        contour_lab = M("−log det S = 0, 1, 2", 14.5, BLUE, BOLD).move_to(c2p_r(1.50, 1.82))
+        contour_lab = M("level sets of −log det S", 14.5, BLUE, BOLD).move_to(c2p_r(1.50, 1.82))
+        for prod, val, col in [(1.0, "0", "#93C5FD"), (np.exp(-1.0), "1", BLUE), (np.exp(-2.0), "2", "#1D4ED8")]:
+            self.add(M(val, 14, col, BOLD).next_to(c2p_r(np.sqrt(prod / 4), 2 * np.sqrt(prod)), RIGHT, buff=0.08).set_z_index(10))
         growth_arrow = arrow(
             [c2p_r(1.55, 1.50)[0], c2p_r(1.55, 1.50)[1], 0],
             [c2p_r(0.68, 0.68)[0], c2p_r(0.68, 0.68)[1], 0],
@@ -414,8 +417,8 @@ class ShiftedTarget(Scene):
         c2p_r, axes_r = make_plot_axes(
             origin=(1.42, -1.95), width=4.55, height=3.00,
             xlim=(0, 6), ylim=(-11, 0),
-            xticks=[0, 2, 4, 6], yticks=[-6, -4, -2, 0],
-            ytick_labels=["10⁻⁶", "10⁻⁴", "10⁻²", "1"],
+            xticks=[0, 2, 4, 6], yticks=[-8, -6, -4, -2, 0],
+            ytick_labels=["10⁻⁸", "10⁻⁶", "10⁻⁴", "10⁻²", "1"],
             x_label="outer iteration k", y_label="violation h(x<sub>k</sub>)",
             label_font=16.5, tick_font=14, x_label_buff=0.50, y_label_buff=0.78,
         )
@@ -429,7 +432,7 @@ class ShiftedTarget(Scene):
         # pure penalty with r_k = 10^k
         pen = [1.0 / (1.0 + 10.0**k) for k in range(7)]
         def poly(vals, col):
-            pts = [c2p_r(k, np.log10(v)) for k, v in enumerate(vals) if np.log10(v) >= -6]
+            pts = [c2p_r(k, np.log10(v)) for k, v in enumerate(vals) if np.log10(v) >= -8]
             g = VGroup(VMobject(color=col, stroke_width=3.6).set_points_as_corners(pts))
             for p in pts:
                 g.add(Dot(p, color=col, radius=0.06))
@@ -445,7 +448,7 @@ class ShiftedTarget(Scene):
             ],
             center=c2p_r(2.8, -9.0), buff=0.06,
         )
-        note_r = T("AL with r = 10 matches the penalty, which needs\nr = 10⁶ (conditioning ∝ r)", 13.5, MUTED).move_to([3.52, -3.0, 0])
+        note_r = T("AL with fixed r = 10 reaches 10⁻⁶ by k = 5; the penalty\nneeds r = 10⁶ for that (conditioning ∝ r)", 13.5, MUTED).move_to([3.52, -3.0, 0])
 
         self.add(head, left_panel, right_panel, ltitle, axes_l, feas, feas_lab, curves, dots, leg_l, note_l,
                  rtitle, axes_r, al_g, al10_g, pen_g, leg_r, note_r)
@@ -505,8 +508,8 @@ class PenaltyConditioning(Scene):
             self.add(M(title, 16, INK, BOLD).move_to([cx, cy + size / 2 + 0.25, 0]))
             self.add(M(f"g(x_r) = {OD.g(xm):.1e}", 15, INK).move_to([cx, cy - size / 2 - 0.25, 0]))
             self.add(M(f"cond(∇²) = {kappa:.0f}", 15, INK).move_to([cx, cy - size / 2 - 0.55, 0]))
-        self.add(legend_block([legend_row("constraint boundary g = 0", ORANGE)], (-3.0, -2.55)))
-        self.add(M("white ring: x*;  red dot: minimizer x_r of the merit function;  shading: log₁₀(merit − min), light = low", 15, MUTED).move_to([0, -3.0, 0]))
+        self.add(legend_block([legend_row("constraint boundary g = 0", ORANGE)], (-3.0, -2.45)))
+        self.add(VGroup(M("each panel: x₁ ∈ [0.45, 1.35], x₂ ∈ [0.65, 1.55];  white ring: x*;  red dot: merit minimizer x_r", 15, MUTED), M("shading: log₁₀(merit − min), light = low", 15, MUTED)).arrange(DOWN, buff=0.06).move_to([0, -2.95, 0]))
         self.add(M("The penalty minimizer approaches x* only as r → ∞, and the Hessian's condition number grows like r; the AL hits x* at r = 2.", 16, INK).move_to([0, -3.5, 0]))
 
 
