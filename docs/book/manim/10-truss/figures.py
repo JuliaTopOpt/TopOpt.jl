@@ -290,7 +290,7 @@ class TrussStressRelaxation(Scene):
         legend = VGroup(
             *[legend_row(M(f"ε = {eps:.2f}", 17, INK), col, sample_width=0.42) for eps, col in eps_colors]
         ).arrange(RIGHT, buff=0.55)
-        legend.move_to([0, 1.66, 0])
+        legend.move_to([0, 1.72, 0])
 
         # Left: relaxed constraint vs rho for stress ratio 2.
         c2pl, axes_l = make_plot_axes(
@@ -370,6 +370,9 @@ class TrussStressRelaxation(Scene):
             axes_r,
             ref_line,
             r_curves,
+            M("g = ρ(σ/σ<sub>lim</sub> − 1) − ε, a bar at σ = 2σ<sub>lim</sub>", 14, MUTED).move_to(c2pl(0.5, 1.0) + UP * 0.12),
+            M("g ≤ 0  ⇔  σ/σ<sub>lim</sub> ≤ 1 + ε/ρ", 14, MUTED).move_to(c2pr(0.55, 4.5) + UP * 0.12),
+            M("dashed: no relaxation, limit 1", 13, MUTED).next_to(c2pr(1, 1), DOWN, buff=0.1, aligned_edge=RIGHT),
         )
 
 
