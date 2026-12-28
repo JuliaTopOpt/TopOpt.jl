@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Generate the topopt.dev root files: landing page, version lists, robots.txt
-and sitemap.xml.
+"""Generate the topopt.dev root files: landing page, version lists, robots.txt,
+sitemap.xml, and the redirects from /book to the stable book.
 
 The sitemap is built from the HTML pages in the deployed ``stable/`` tree. Each
 page's canonical link is used when present; pages deployed before canonical
@@ -171,6 +171,56 @@ def versions_js(recent: list[str]) -> str:
     )
 
 
+# /book and /book/ go to the stable book. Unknown paths under /book/ (deep links
+# such as /book/fea.html) reach GitHub Pages' 404 page, which forwards them to the
+# same page of the stable book; any other unknown path gets a short not-found page.
+BOOK_REDIRECT = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Redirecting to the TopOpt.jl book</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://topopt.dev/stable/book/">
+<meta http-equiv="refresh" content="0; url=/stable/book/">
+<script>location.replace("/stable/book/" + location.search + location.hash);</script>
+</head>
+<body>
+<p>Redirecting to <a href="/stable/book/">the TopOpt.jl book</a>.</p>
+</body>
+</html>
+"""
+
+NOT_FOUND_PAGE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Page not found | TopOpt.jl</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+(function () {
+  var m = location.pathname.match(/^\\/book(\\/.*)?$/);
+  if (m) location.replace("/stable/book" + (m[1] || "/") + location.search + location.hash);
+})();
+</script>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+font:16px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#13201c;background:#f7f9f8}
+main{max-width:32rem;padding:2rem;text-align:center}
+a{color:#075e45;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>Page not found</h1>
+<p>This page does not exist. Try the <a href="/">TopOpt.jl home page</a>,
+the <a href="/stable/book/">book</a> or the <a href="/stable/">documentation</a>.</p>
+</main>
+</body>
+</html>
+"""
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("gh_pages", type=Path, help="Path to a gh-pages checkout")
@@ -194,9 +244,13 @@ def main() -> None:
         versions_json(stable, recent), encoding="utf-8"
     )
     (gh_pages / "versions.js").write_text(versions_js(recent), encoding="utf-8")
+    (gh_pages / "book").mkdir(exist_ok=True)
+    (gh_pages / "book" / "index.html").write_text(BOOK_REDIRECT, encoding="utf-8")
+    (gh_pages / "404.html").write_text(NOT_FOUND_PAGE, encoding="utf-8")
     print(
         f"Wrote index.html, versions.json, versions.js (stable {stable}; "
-        f"{', '.join(recent)}), robots.txt, and sitemap.xml with {len(urls)} URLs"
+        f"{', '.join(recent)}), robots.txt, book/index.html, 404.html, and "
+        f"sitemap.xml with {len(urls)} URLs"
     )
 
 
