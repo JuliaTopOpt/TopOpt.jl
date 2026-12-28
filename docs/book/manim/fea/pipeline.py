@@ -129,8 +129,11 @@ def shape_tile(a, side):
     return im
 
 
-DY = 0.6                    # camera shift: world y = 4 − DY is the top of the frame
+DY = 0.45                   # camera shift: world y = 4 − DY is the top of the frame
 STEP_Y = 3.05               # step label height (world coordinates)
+# final place of the colour legend (below K), offset from its original spot so that its caption
+# stays clear of the "rows, columns: global DOF numbers" note under Kₑ
+CB_D = np.array([1.0, -0.45, 0.0])
 TEXT_HOLD = 3.0   # seconds a written sentence stays (after it is fully written) before it may be erased
 
 
@@ -309,17 +312,18 @@ class FEAPipeline(Scene):
         # colour scale
         n = 60
         bar = VGroup(*[Rectangle(width=2.6 / n, height=0.16, stroke_width=0, fill_opacity=1,
-                                 fill_color=heat(KMAX * np.sign(t) * t * t, KMAX)).move_to([1.35 + 2.6 * (i + 0.5) / n, -2.85, 0])
+                                 fill_color=heat(KMAX * np.sign(t) * t * t, KMAX)).move_to([1.35 + 2.6 * (i + 0.5) / n + CB_D[0], -2.85 + CB_D[1], 0])
                        for i, t in enumerate(np.linspace(-1, 1, n))])
         btick = VGroup(T(f"−{KMAX:.2f}", 15, MUTED).move_to([1.35, -3.12, 0]), T("0", 15, MUTED).move_to([2.65, -3.12, 0]),
                        T(f"+{KMAX:.2f}", 15, MUTED).move_to([3.95, -3.12, 0]),
                        T("entry colour (square-root scale), same for K and Kₑ", 15, MUTED).move_to([2.65, -2.6, 0]))
+        btick.shift(CB_D)
         self.kframe = VGroup(frame, lines, self.rlab, self.clab, title, uf, ulab)
         self.kparts = (frame, lines, title, self.rlab, self.clab, axis_note, uf, ulab)
         # while only K_e exists, the legend sits beside it
         self.cb_caption_late = btick[3].copy()
         btick[3].become(T("entry colour of Kₑ\n(square-root scale)", 15, MUTED).move_to(btick[3]).shift(UP * 0.15))
-        self.cb_shift = np.array([KE_C[0] + 3.3 - 2.65, 1.0, 0])
+        self.cb_shift = np.array([KE_C[0] + 3.3 - 2.65, 1.0, 0]) - CB_D   # beside Kₑ while K is not shown
         VGroup(bar, btick).shift(self.cb_shift)
         self.colorbar = VGroup(bar, btick)
         self.cbar_shown = False
