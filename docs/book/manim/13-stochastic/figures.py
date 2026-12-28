@@ -454,10 +454,11 @@ class LoadRankSpectrum(Scene):
                                  x_label="index i", y_label="σ<sub>i</sub> / σ<sub>1</sub>", tick_font=12, label_font=15,
                                  x_label_buff=0.42, y_label_buff=0.7)
         self.add(ax)
-        for key, col in [("s_low", ROSE), ("s_full", BLUE)]:
+        for key, col in [("s_full", BLUE), ("s_low", ROSE)]:   # red on top: its first 3 values sit on the blue row
             s = d[key] / d[key][0]
             for i, v in enumerate(s):
-                self.add(Dot(c2p(i + 1, np.log10(max(v, 1e-17))), radius=0.035, color=col))
+                self.add(Dot(c2p(i + 1, np.log10(max(v, 1e-17))), radius=0.045 if key == "s_low" else 0.035, color=col))
+        self.add(M("red: 3 values near 1, then a drop to round-off", 13, ROSE).next_to(c2p(4, 0), DOWN, buff=0.2, aligned_edge=LEFT))
         rt = float(d["rtol"])
         self.add(DashedLine(c2p(0, np.log10(rt)), c2p(101, np.log10(rt)), color=MUTED))
         self.add(VGroup(M("cut-off: TopOpt.jl default rtol", 13, MUTED), M(f"= max(L, loaded DOFs) × eps ≈ {rt:.1e}", 13, MUTED))
@@ -521,7 +522,8 @@ class HutchinsonError(Scene):
         self.add(legend_block([legend_row(M("Hutchinson (Rademacher), RMS error", 13, INK), ORANGE),
                                legend_row(M("Hadamard probes, one run", 13, INK), PURPLE),
                                legend_row(TL(r"slope $-\tfrac12$: error $\propto 1/\sqrt{n_v}$", 13, INK), MUTED, dashed=True),
-                               legend_row(M("exact: 100 solves (full rank)", 13, INK), GREEN)], [3.85, 1.3, 0]))
+                               ], [3.85, 1.45, 0]))
+        self.add(M("exact (100 solves):\nerror 0, drawn on the axis", 12, GREEN).next_to(q2p(2, -3), UP, buff=0.15).shift(LEFT * 0.75))
 
 
 class FormMonteCarlo(Scene):
