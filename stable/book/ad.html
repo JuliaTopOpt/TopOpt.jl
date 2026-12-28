@@ -1044,7 +1044,7 @@ Figure&nbsp;10.3: The compliance graph of <a href="#tbl-ad-graph" class="quarto-
 <img src="figures/ad/gradient_check.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-gradient-check-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;10.4: A gradient check on the compliance of a 20×10 SIMP cantilever with random densities, along a random unit direction (computed with TopOpt.jl: the adjoint gradient by Zygote, the differences from the same <code>ComplianceFun</code>). Central differences (blue) fall with slope 2 to a best relative error of <span class="math inline">\(6\times10^{-9}\)</span> near <span class="math inline">\(h=3\times10^{-4}\)</span>, then rise with slope <span class="math inline">\(-1\)</span> as round-off from the linear solve takes over. Forward differences (orange) fall only with slope 1.
+Figure&nbsp;10.4: A gradient check on the compliance of a 20×10 SIMP cantilever with random densities, along a random unit direction (computed with TopOpt.jl: the adjoint gradient by Zygote, the differences from the same <code>ComplianceFun</code>). Central differences (blue) fall with slope 2 to a best relative error of <span class="math inline">\(6\times10^{-9}\)</span> near <span class="math inline">\(h=3\times10^{-4}\)</span>, and as <span class="math inline">\(h\)</span> shrinks further the error rises again along the slope <span class="math inline">\(-1\)</span> guide, because round-off from the linear solve takes over. The circle marks the best step. Forward differences (orange) fall only with slope 1.
 </figcaption>
 </figure>
 </div>
@@ -1282,8 +1282,8 @@ Revels, J., M. Lubin, and T. Papamarkou. 2016. <span>“Forward-Mode Automatic D
   var BOOK = "Topology Optimization with TopOpt.jl";
   var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
   var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
-  var VERSION = "0.18.6";
-  var BOOK_ROOT = SITE + "/v0.18.6/book/";
+  var VERSION = "0.18.7";
+  var BOOK_ROOT = SITE + "/v0.18.7/book/";
 
   var fab = document.getElementById("cite-fab");
   var panel = document.getElementById("cite-panel");

@@ -1035,7 +1035,7 @@ Figure&nbsp;13.5: Filter line search in constraint-violation/barrier-objective s
 <img src="figures/05c-ipopt/filter_run.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-ipopt-filter-run-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;13.6: A computed filter run on <span class="math inline">\(\min(x_1-2)^2+(x_2-1)^2\)</span> subject to <span class="math inline">\(x_1^2+x_2^2=1\)</span> from <span class="math inline">\((0.2,2.6)\)</span>, using Newton–KKT steps and a simplified filter: no bounds, so <span class="math inline">\(\phi=f\)</span>; no switching condition; no restoration phase; every accepted iterate is added to the filter. Left: the iterates in the plane. Right: the same iterates in <span class="math inline">\((\theta,\phi)\)</span> with <span class="math inline">\(\theta\)</span> on a log scale. The shaded region is dominated by stored filter entries, and its boundary is the staircase. The dashed teal curve is the level set of the <span class="math inline">\(\ell_1\)</span> merit <span class="math inline">\(\phi+2\theta\)</span> through iterate 0. Step <span class="math inline">\(0\to1\)</span> raises <span class="math inline">\(\theta\)</span> from 5.8 to 15.9 but lowers <span class="math inline">\(\phi\)</span> from 5.80 to 3.80, so the filter accepts it while the merit test would not. Every later full step is also accepted, and <span class="math inline">\(\theta\)</span> falls to <span class="math inline">\(7\times10^{-5}\)</span> by iterate 6. The takeaway: the filter lets a step that trades feasibility for objective progress go through without choosing a penalty weight.
+Figure&nbsp;13.6: A computed filter run on <span class="math inline">\(\min(x_1-2)^2+(x_2-1)^2\)</span> subject to <span class="math inline">\(x_1^2+x_2^2=1\)</span> from <span class="math inline">\((0.2,2.6)\)</span>, using Newton–KKT steps and a simplified filter: no bounds, so <span class="math inline">\(\phi=f\)</span>; no switching condition; no restoration phase; every accepted iterate is added to the filter. Left: the iterates in the plane. Right: the same iterates in <span class="math inline">\((\theta,\phi)\)</span> with <span class="math inline">\(\theta\)</span> on a log scale. The shaded region is the filter after the run (points dominated by stored entries), and its boundary is the staircase; iterate 1 lies inside it only because entries 2–5 were added later. The dashed teal curve is the level set of the <span class="math inline">\(\ell_1\)</span> merit <span class="math inline">\(\phi+2\theta\)</span> through iterate 0. Step <span class="math inline">\(0\to1\)</span> raises <span class="math inline">\(\theta\)</span> from 5.8 to 15.9 but lowers <span class="math inline">\(\phi\)</span> from 5.80 to 3.80, so the filter accepts it while the merit test would not. Every later full step is also accepted, and <span class="math inline">\(\theta\)</span> falls to <span class="math inline">\(7\times10^{-5}\)</span> by iterate 6. The takeaway: the filter lets a step that trades feasibility for objective progress go through without choosing a penalty weight.
 </figcaption>
 </figure>
 </div>
@@ -1342,8 +1342,8 @@ Wright, Stephen J. 1997. <em>Primal-Dual Interior-Point Methods</em>. SIAM.
   var BOOK = "Topology Optimization with TopOpt.jl";
   var BOOK_AUTHOR = "Tarek, Mohamed and {The TopOpt.jl contributors}";
   var SOFTWARE_AUTHORS = "Tarek, Mohamed and Huang, Yijiang and Pereira, Lucas and Beckett, Joseph";
-  var VERSION = "0.18.6";
-  var BOOK_ROOT = SITE + "/v0.18.6/book/";
+  var VERSION = "0.18.7";
+  var BOOK_ROOT = SITE + "/v0.18.7/book/";
 
   var fab = document.getElementById("cite-fab");
   var panel = document.getElementById("cite-panel");
