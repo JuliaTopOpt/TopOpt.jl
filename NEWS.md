@@ -1,5 +1,39 @@
 # Release notes
 
+## 0.18.7
+
+### Fixes
+
+- `ElasticityProblem` on Ferrite grids of serendipity cells (8-node
+  quadrilaterals, 20-node hexahedra) no longer fails with a `BoundsError`:
+  the displacement field uses the cell's own geometric interpolation
+  (isoparametric), as the `.inp` path already did. `HelmholtzFilterOperator`
+  is fixed the same way. The default quadrature order now comes from the
+  cell type, so 6-, 8-, 10- and 20-node cells get the full rule (order 3),
+  like 9- and 27-node cells and the `.inp` path (#505).
+
+### Dependencies
+
+- Compat widened to `ForwardDiff = "0.10, 1"` and `TimerOutputs = "0.5, 1"`;
+  the resolver now installs ForwardDiff 1.x and TimerOutputs 1.x (#510;
+  closes #235, #236).
+
+### Documentation
+
+- Book, *Finite-Element Analysis*: rebuilt as eight steps from the weak form
+  to $Ku=f$ (mesh; shape functions and the isoparametric map; $B$; testing
+  the weak form; quadrature; assembly; loads; supports, solve and
+  reactions). Each step is derived in 1D (bar), 2D (Q4) and 3D (H8), with
+  hand checks matched against Ferrite.jl (#508).
+- Book: a domain-to-$Ku=f$ pipeline animation computed with TopOpt.jl, shown
+  at the start and end of the FEA chapter, with fragments in the matching
+  steps (#507, #508).
+- Book: every figure and animation reviewed so that it reads without its
+  caption (keys, labels, guides for derived values) (#507).
+- The README and documentation home-page GIFs and the landing-page video
+  are regenerated from the book animations by a committed script,
+  `docs/src/assets/gifs/make_gifs.sh` (#508).
+
 ## 0.18.6
 
 Documentation-only release: no changes to the package code.
