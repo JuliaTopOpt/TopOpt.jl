@@ -96,7 +96,7 @@ which point every step should be familiar.
 ::: {#fig-fea-pipeline-preview}
 {{< video figures/fea/fea_pipeline.mp4 >}}
 
-**A finite-element analysis from start to finish (every number computed with TopOpt.jl; plane strain, $E=1$, $\nu=0.3$, unit pressure).** (1) The domain and its boundary conditions. (2) The mesh: 8 Q4 elements, 15 nodes, 30 unknowns. (3) Each element is mapped to the reference square, its stiffness matrix $K_e$ is integrated with $2\times2$ Gauss points, and $K_e$ is added into the global $K$. (4) The two elements with a loaded edge add their load vectors into $f$. (5) The clamped nodes fix six entries of $u$. (6) The unknowns are reordered, free first. (7) The block equations are simplified with $u_p=0$, and the reactions $r_p$ appear as the force the supports must supply. (8) The solution $u$ moves the nodes. (9) The deformed shape and the support reactions, which balance the applied load.
+**From the domain to $Ku=f$, step by step: a 2D elastic body meshed with $4\times2$ Q4 (four-node quadrilateral) elements, every number computed with TopOpt.jl on Ferrite.jl (plane strain, $E=1$, $\nu=0.3$, unit pressure).** (1) The domain and its boundary conditions. (2) The mesh: 8 Q4 elements, 15 nodes, 30 unknowns. (3) Each element is mapped to the reference square, its stiffness matrix $K_e$ is integrated with $2\times2$ Gauss points, and $K_e$ is added into the global $K$. (4) The two elements with a loaded edge add their load vectors into $f$. (5) The clamped nodes fix six entries of $u$. (6) The unknowns are reordered, free first. (7) The block equations are simplified with $u_p=0$, and the reactions $r_p$ appear as the force the supports must supply. (8) The solution $u$ moves the nodes. (9) The deformed shape and the support reactions, which balance the applied load.
 :::
 
 ## Strong form of linear elasticity
@@ -3112,7 +3112,7 @@ design-independent loads are computed once and reused.
 ::: {#fig-fea-pipeline}
 {{< video figures/fea/fea_pipeline.mp4 >}}
 
-**The whole pipeline again.** Domain → mesh → element stiffness by quadrature on the reference square → assembly → load assembly → Dirichlet DOFs → partition → substitution of $u_p=0$ and the solve → nodal displacements → deformed shape and support reactions. Every number computed with TopOpt.jl (plane strain, $E=1$, $\nu=0.3$, unit pressure); the same animation as @fig-fea-pipeline-preview.
+**The whole pipeline again: from the domain to $Ku=f$ for a 2D elastic body meshed with $4\times2$ Q4 elements (TopOpt.jl on Ferrite.jl; plane strain, $E=1$, $\nu=0.3$, unit pressure).** Domain → mesh → element stiffness by quadrature on the reference square → assembly → load assembly → Dirichlet DOFs → partition → substitution of $u_p=0$ and the solve → nodal displacements → deformed shape and support reactions. The same animation as @fig-fea-pipeline-preview.
 :::
 
 ## Notation

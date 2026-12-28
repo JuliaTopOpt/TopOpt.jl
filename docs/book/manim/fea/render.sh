@@ -50,9 +50,10 @@ render_pipeline() {
     mp4="$(find "$media" -path "*/videos/*/FEAPipeline.mp4" -not -path "*/partial_movie_files/*" -print -quit)"
     encode_padded "$mp4" "$OUT/fea_pipeline.mp4"
     ffmpeg -loglevel error -y -sseof -0.5 -i "$OUT/fea_pipeline.mp4" -frames:v 1 "$OUT/fea_pipeline_poster.png"
-    # fragments shown in the chapter sections, without the title block: the element step is
-    # rendered on its own (no global matrix); the others are cut at the step times the scene writes
-    local crop="crop=iw:ih-146:0:146,pad=iw+120:ih+100:60:0:white"
+    # fragments shown in the chapter sections (the video has no title block; the caption carries it):
+    # the element step is rendered on its own (no global matrix); the others are cut at the step
+    # times the scene writes
+    local crop="pad=iw+120:ih+100:60:0:white"
     local fmedia="$MEDIA/anim-FEAPipeline-element"
     PIPELINE_FRAGMENT=element "$MANIM_BIN" -qm -r "$RESOLUTION" --format=mp4 --media_dir "$fmedia" \
         -o FEAPipeline "$HERE/pipeline.py" FEAPipeline
