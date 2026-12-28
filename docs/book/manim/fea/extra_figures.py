@@ -204,7 +204,6 @@ class StressRecovery(Scene):
                                  x_label="σ<sub>xx</sub> / (M(x)/I)", y_label="height y above the axis",
                                  y_label_buff=0.7, tick_font=14, label_font=16)
         self.add(ax)
-        self.add(DashedLine(c2p(-4, -4), c2p(4, 4), color=MUTED, stroke_width=2.4, dash_length=0.1))
         for y, s in d["cent"]:
             self.add(Line(c2p(s, y - 0.5), c2p(s, y + 0.5), color=ORANGE, stroke_width=4))
         nd = d["nodal"]
@@ -213,10 +212,14 @@ class StressRecovery(Scene):
             self.add(Square(0.11, color=TEAL, fill_color=TEAL, fill_opacity=1).move_to(c2p(s, y)))
         for y, s in d["gauss"]:
             self.add(Dot(c2p(s, y), radius=0.05, color=BLUE))
+        # beam theory on top: it coincides with the nodal averages and would be hidden under them
+        self.add(DashedLine(c2p(-4.4, -4.4), c2p(4.4, 4.4), color=INK, stroke_width=2.0, dash_length=0.1))
+        self.add(T("Gauss points and nodal\naverages lie on the\nbeam-theory line", 13, MUTED)
+                 .next_to(c2p(-4.4, 3.9), DR, buff=0))
         top_c = d["cent"][0][1]
         top_n = nd[0][1]
         key = VGroup(
-            VGroup(DashedLine(ORIGIN, RIGHT * 0.4, color=MUTED, stroke_width=2.4), T("beam theory: σ = M y / I", 14, INK)).arrange(RIGHT, buff=0.12),
+            VGroup(DashedLine(ORIGIN, RIGHT * 0.4, color=INK, stroke_width=2.0), T("beam theory: σ = M y / I", 14, INK)).arrange(RIGHT, buff=0.12),
             VGroup(Line(UP * 0.12, DOWN * 0.12, color=ORANGE, stroke_width=4), T(f"element centroid (top: {top_c:.2f})", 14, INK)).arrange(RIGHT, buff=0.12),
             VGroup(Dot(radius=0.05, color=BLUE), T("Gauss points", 14, INK)).arrange(RIGHT, buff=0.12),
             VGroup(Square(0.11, color=TEAL, fill_color=TEAL, fill_opacity=1), T(f"nodal average (top: {top_n:.2f})", 14, INK)).arrange(RIGHT, buff=0.12),
