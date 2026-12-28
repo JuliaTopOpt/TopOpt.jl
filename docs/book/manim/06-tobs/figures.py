@@ -165,13 +165,15 @@ class TOBSMoveCaps(Scene):
                 T("−", 18, ROSE, BOLD),
             ).arrange(ORIGIN)
 
-        add_head = VGroup(plus_icon(), T("Addition cap", 22, GREEN, BOLD)).arrange(RIGHT, buff=0.22).move_to([xcol, 0.85, 0])
-        add_txt = T("≤ 10 of 100 cells", 21, INK).move_to([xcol, 0.25, 0])
-        rem_head = VGroup(minus_icon(), T("Removal cap", 22, ROSE, BOLD)).arrange(RIGHT, buff=0.22).move_to([xcol, -0.65, 0])
-        rem_txt = T("≤ 10 of 100 cells", 21, INK).move_to([xcol, -1.25, 0])
+        add_head = VGroup(plus_icon(), T("Addition cap", 22, GREEN, BOLD)).arrange(RIGHT, buff=0.22).move_to([xcol, 0.95, 0])
+        add_txt = T("≤ 10 of 100 cells", 21, INK).move_to([xcol, 0.45, 0])
+        add_here = T("here: 3 void cells become solid", 16, MUTED).move_to([xcol, 0.07, 0])
+        rem_head = VGroup(minus_icon(), T("Removal cap", 22, ROSE, BOLD)).arrange(RIGHT, buff=0.22).move_to([xcol, -0.5, 0])
+        rem_txt = T("≤ 10 of 100 cells", 21, INK).move_to([xcol, -1.0, 0])
+        rem_here = T("here: 3 solid cells become void", 16, MUTED).move_to([xcol, -1.38, 0])
         note = VGroup(M("β<sub>a</sub> = β<sub>r</sub> = 0.1:", 20, MUTED), M("at most 10% added, 10% removed", 17, MUTED)).arrange(DOWN, buff=0.1).move_to([xcol, -2.15, 0])
 
-        self.add(head, panel, grid, markers, gnote, add_head, add_txt, rem_head, rem_txt, note)
+        self.add(head, panel, grid, markers, gnote, add_head, add_txt, add_here, rem_head, rem_txt, rem_here, note)
 
 
 # ---------------------------------------------------------------------------
@@ -250,7 +252,9 @@ class TOBSIterationCount(Scene):
         notes = VGroup(M("strongly violated: Δg = −ε<sub>1</sub>g", 12, ROSE),
                        M("comfortably feasible: Δg = +ε<sub>2</sub>g", 12, GREEN)).arrange(DOWN, aligned_edge=LEFT, buff=0.05)
         notes.move_to([4.15, 1.25, 0])
-        self.add(ax2, rule, pts, inset_t, notes)
+        dkey = VGroup(Dot(radius=0.05, color=ROSE), M("real run:\none dot per iteration", 12, ROSE)).arrange(RIGHT, buff=0.08)
+        dkey.next_to(q2p(1.04, -0.016), RIGHT, buff=0)
+        self.add(ax2, rule, pts, inset_t, notes, dkey)
 
 
 
@@ -337,8 +341,8 @@ class TOBSFilterChoice(Scene):
         Hd, xd = _density_filter_run()
         self.add(header("Filter the sensitivities, not the design",
                         "the same TOBS problem in TopOpt.jl with two regularizations (80 × 50 cantilever, p = 3, volume 0.5, β = 0.1)"))
-        cases = [(xd, "density filter r = 6", Hd[:, 1], "compliance of the filtered (gray) field", ROSE),
-                 (h["x"][-1].reshape(NELX, NELY).T, "sensitivity filter r = 3", h["c"],
+        cases = [(xd, "density filter r = 6 (final binary x)", Hd[:, 1], "compliance of the filtered (gray) field", ROSE),
+                 (h["x"][-1].reshape(NELX, NELY).T, "sensitivity filter r = 3 (final binary x)", h["c"],
                   "compliance of the binary design", BLUE)]
         for k, (img_arr, title, hist, ylab, col) in enumerate(cases):
             y0 = 0.75 - 3.0 * k
@@ -448,6 +452,7 @@ class TOBSRun(Scene):
         self.add(VMobject(color=TEAL, stroke_width=2.5).set_points_as_corners(
             [c2p(k, max(0.99 ** k, 0.5)) for k in range(n + 1)]).set_fill(opacity=0))
         self.add(VGroup(M("target schedule", 12, TEAL), M("max((1−ε₁)<sup>k</sup>, 0.5)", 12, TEAL)).arrange(DOWN, buff=0.05).move_to(c2p(105, 0.88)))
+        self.add(M("TOBS run", 12, ROSE).move_to(c2p(105, 0.58)))
         lab = M("iteration 0", 17, INK, BOLD).move_to([-2.95, 2.1, 0])
         stat = M(" ", 14, INK).move_to([-2.95, -2.75, 0])
         self.add(lab, stat)
@@ -503,9 +508,16 @@ class TOBSKnapsack(Scene):
                                np.isin(void[np.argsort(ratio[void])[::-1]], np.where(z > 0.5)[0])])
         kind = np.concatenate([np.zeros(len(rs)), np.ones(len(rv))])
         for i in range(0, len(allr), 4):
-            col = (ROSE if kind[i] == 0 else GREEN) if flag[i] else (INK if kind[i] == 0 else "#94A3B8")
+            col = INK if kind[i] == 0 else "#94A3B8"
             self.add(Line(c2p(i, lo), c2p(i, np.log10(max(allr[i], 10 ** lo))), color=col, stroke_width=1.2))
         self.add(DashedLine(c2p(len(rs), lo), c2p(len(rs), hi), color=MUTED))
+        # every flipped element is drawn (not subsampled), on top
+        for i in np.where(flag)[0]:
+            col = ROSE if kind[i] == 0 else GREEN
+            self.add(Line(c2p(i, lo), c2p(i, np.log10(max(allr[i], 10 ** lo))), color=col, stroke_width=2.4))
+        self.add(M("← removed (red)", 13, "#FFFFFF", BOLD).next_to(c2p(60, 0.6), RIGHT, buff=0.05))
+        ia = int(np.where(flag & (kind == 1))[0].max()) if (flag & (kind == 1)).any() else len(rs)
+        self.add(M("← added (green)", 13, GREEN, BOLD).next_to(c2p(ia, 1.75), RIGHT, buff=0.05))
         self.add(M("solid elements (ascending):\nleast useful first", 13, INK).move_to(c2p(len(rs) * 0.3, hi - 0.25)))
         self.add(M("void elements\n(descending)", 13, MUTED).move_to(c2p(len(rs) + len(rv) * 0.6, hi - 0.25)))
         nr, na = int(((x > 0.5) & (z < 0.5)).sum()), int(((x < 0.5) & (z > 0.5)).sum())
@@ -555,6 +567,8 @@ class TOBSBinaryCube(Scene):
             # clear the dot (and the optimum ring, radius 0.2) so the label never sits on them
             lbuf = 0.24 if (v == best).all() else 0.12
             self.add(M(f"{tuple(int(t) for t in v)}", 12, INK if col != "#CBD5E1" else MUTED).next_to(P(v), UR, buff=lbuf))
+            if vol_ok and cap_ok and not (v == x0).all():
+                self.add(M(f"∇J·Δx = {val:+.0f}", 12, GREEN).next_to(P(v), LEFT, buff=0.26 if (v == best).all() else 0.16))
         self.add(Circle(radius=0.2, color=ROSE, stroke_width=4).move_to(P(best)))
         self.add(arrow(P(x0), P(best), color=ROSE, stroke_width=3.5, tip_length=0.12))
         self.add(VGroup(M("∇J = (−1, −3, −2)", 15, INK),
