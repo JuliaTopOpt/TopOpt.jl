@@ -33,10 +33,47 @@ render_anim() {
     ffmpeg -loglevel error -y -sseof -0.5 -i "$mp4" -frames:v 1 "$OUT/${name}_poster.png"
 }
 
+# Encode with a white margin (60 px left/right, 100 px below) so player controls never cover content.
+encode_padded() {          # encode_padded in.mp4 out.mp4 [filter] [input options...]
+    local in="$1" out="$2" vf="${3:-pad=iw+120:ih+100:60:0:white}"
+    shift 3 2>/dev/null || shift $#
+    ffmpeg -nostdin -loglevel error -y "$@" -i "$in" -vf "$vf" -c:v libx264 -preset slow \
+        -tune animation -crf 28 -pix_fmt yuv420p -movflags +faststart -an "$out"
+}
+
+# The whole FEA pipeline animation (fig-fea-pipeline-preview, fig-fea-pipeline) and four fragments of it.
+render_pipeline() {
+    local media="$MEDIA/anim-FEAPipeline"
+    "$MANIM_BIN" -qm -r "$RESOLUTION" --format=mp4 --media_dir "$media" \
+        -o FEAPipeline "$HERE/pipeline.py" FEAPipeline
+    local mp4
+    mp4="$(find "$media" -path "*/videos/*/FEAPipeline.mp4" -not -path "*/partial_movie_files/*" -print -quit)"
+    encode_padded "$mp4" "$OUT/fea_pipeline.mp4"
+    ffmpeg -loglevel error -y -sseof -0.5 -i "$OUT/fea_pipeline.mp4" -frames:v 1 "$OUT/fea_pipeline_poster.png"
+    # fragments shown in the chapter sections, without the title block: the element step is
+    # rendered on its own (no global matrix); the others are cut at the step times the scene writes
+    local crop="crop=iw:ih-146:0:146,pad=iw+120:ih+100:60:0:white"
+    local fmedia="$MEDIA/anim-FEAPipeline-element"
+    PIPELINE_FRAGMENT=element "$MANIM_BIN" -qm -r "$RESOLUTION" --format=mp4 --media_dir "$fmedia" \
+        -o FEAPipeline "$HERE/pipeline.py" FEAPipeline
+    local fmp4
+    fmp4="$(find "$fmedia" -path "*/videos/*/FEAPipeline.mp4" -not -path "*/partial_movie_files/*" -print -quit)"
+    encode_padded "$fmp4" "$OUT/fea_pipeline_element.mp4" "$crop"
+    python3 - "$HERE/pipeline_marks.json" <<'PY' | while read -r name t0 t1; do
+import json, sys
+m = json.load(open(sys.argv[1]))
+t = {label.split(" ")[0]: time for time, label in m}
+for name, a, b in [("assembly", "3c", "4"), ("loads", "4", "5"), ("solve", "5", "end")]:
+    print(name, t[a], t[b])
+PY
+        encode_padded "$mp4" "$OUT/fea_pipeline_$name.mp4" "$crop" -ss "$t0" -to "$t1"
+    done
+}
+
 # The data in julia_out/ are committed (TopOpt.jl and Ferrite.jl runs); set
 # RECOMPUTE=1 to recompute them with JULIA="julia --project=<repo root>".
 JULIA_CMD="${JULIA:-julia --project=$HERE/../../../..}"
-for script in galerkin_data weakform_data quadrature_data convergence_data higherorder_data cantilever_solution_data; do
+for script in galerkin_data weakform_data quadrature_data convergence_data higherorder_data cantilever_solution_data pipeline_data; do
     case "$script" in
         galerkin_data) target=galerkin.json ;;
         weakform_data) target=weakform_bar.json ;;
@@ -44,11 +81,18 @@ for script in galerkin_data weakform_data quadrature_data convergence_data highe
         convergence_data) target=convergence.json ;;
         higherorder_data) target=higherorder.json ;;
         cantilever_solution_data) target=cantilever_solution.json ;;
+        pipeline_data) target=pipeline.json ;;
     esac
     if [ "${RECOMPUTE:-0}" = 1 ] || [ ! -f "$HERE/julia_out/$target" ]; then
         $JULIA_CMD "$HERE/$script.jl" "$HERE/julia_out"
     fi
 done
+
+# ONLY=pipeline renders just the pipeline animation
+if [ "${ONLY:-}" = pipeline ]; then
+    render_pipeline
+    exit 0
+fi
 
 render_static isoparametric_quadrature IsoparametricQuadrature
 render_static bar_assembly BarAssembly
@@ -87,5 +131,6 @@ render_static convergence_rates ConvergenceRates
 render_anim test_function_wrong TestFunctionWrongGuess
 render_anim test_function_exact TestFunctionExact
 render_anim test_function_galerkin TestFunctionGalerkin
+render_pipeline
 
 echo "Wrote figures to $OUT"
