@@ -104,16 +104,21 @@ class NewmarkSchemes(Scene):
         g.add(DashedLine(c2p(-1, 1), c2p(2, 1), color=GRID, stroke_width=1.5))
         g.add(TL(r"$\Omega=2$", 14, ROSE).next_to(c2p(np.log10(2), 1.55), LEFT, buff=0.08))
         g.add(TL(r"$\Omega=2\sqrt3$", 14, AMBER).next_to(c2p(np.log10(2 * np.sqrt(3)), 1.35), RIGHT, buff=0.08))
+        g.add(tl_lines([r"$\rho=1$ (no damping): average acceleration,",
+                        r"and central / linear below their limits"], 13, MUTED).next_to(c2p(-0.92, 0.4), RIGHT, buff=0))
         right = rounded_panel([3.55, -0.45], 6.8, 5.0)
         d2p, ax2 = make_plot_axes((1.45, -2.2), 5.1, 3.55, (-1, 0.5), (0.9, 1.3), [-1, -0.5, 0, 0.5], [0.9, 1.0, 1.1, 1.2, 1.3],
                                   xtick_labels=["0.1", "0.32", "1", "3.2"], x_label=r"$\Omega=\omega\Delta t$",
                                   y_label=r"period ratio $\bar T/T$")
         g2 = VGroup()
-        for k, col in cols.items():
+        # average and damped acceleration agree to 0.3% here: draw average last, dashed, so both show
+        for k in sorted(cols, key=lambda k: k == "average"):
+            col = cols[k]
             pr = d[k]["period_ratio"]
             pts = [d2p(x, y) for x, y in zip(O, pr) if y is not None and x <= 0.5 and 0.9 <= y <= 1.3]
             if len(pts) > 2:
-                g2.add(poly(pts, col))
+                g2.add(poly(pts, col, dashed=(k == "average")))
+        g2.add(TL(r"average $\approx$ damped", 14, BLUE).next_to(d2p(0.12, 1.2), LEFT, buff=0.1))
         g2.add(DashedLine(d2p(np.log10(2 * np.pi / 20), 0.9), d2p(np.log10(2 * np.pi / 20), 1.3), color=GRID, stroke_width=1.5))
         g2.add(TL(r"20 steps per period", 14, MUTED).next_to(d2p(np.log10(2 * np.pi / 20), 1.27), RIGHT, buff=0.1))
         leg = legend([(names[k], cols[k], False) for k in cols], [0, 0, 0])
@@ -211,7 +216,7 @@ class ExplicitImplicit(Scene):
         crit = b["crit"]
         c3, a3 = make_plot_axes((2.85, -2.85), 3.65, 3.9, (0, 1.05), (0, 1.05), [0, 0.5, 1], [0, 0.5, 1],
                                 x_label=r"element size $h$", y_label=None)
-        g3 = VGroup(DashedLine(c3(0, 0), c3(1.05, 1.05 / (1 / np.sqrt(1 / (1 - 0.09)))), color=GRID, stroke_width=1.5))
+        g3 = VGroup()
         cs = np.sqrt(1 / (1 - 0.3 ** 2))
         g3.add(poly([c3(0, 0), c3(1.05, 1.05 / cs)], MUTED, 2.0, dashed=True))
         g3.add(*[Dot(c3(r["h"], r["dt_cr"]), radius=0.07, color=ORANGE) for r in crit])
