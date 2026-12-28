@@ -390,7 +390,7 @@ $6\times10^{-9}$ at $h\approx3\times10^{-4}$, and forward differences bottom
 out near $1.4\times10^{-6}$. Errors of $10^{-6}$ to $10^{-9}$ are a pass for a
 finite-element gradient.
 
-![A gradient check on the compliance of a 20×10 SIMP cantilever with random densities, along a random unit direction (computed with TopOpt.jl: the adjoint gradient by Zygote, the differences from the same `ComplianceFun`). Central differences (blue) fall with slope 2 to a best relative error of $6\times10^{-9}$ near $h=3\times10^{-4}$, then rise with slope $-1$ as round-off from the linear solve takes over. Forward differences (orange) fall only with slope 1.](figures/ad/gradient_check.png){#fig-gradient-check}
+![A gradient check on the compliance of a 20×10 SIMP cantilever with random densities, along a random unit direction (computed with TopOpt.jl: the adjoint gradient by Zygote, the differences from the same `ComplianceFun`). Central differences (blue) fall with slope 2 to a best relative error of $6\times10^{-9}$ near $h=3\times10^{-4}$, and as $h$ shrinks further the error rises again along the slope $-1$ guide, because round-off from the linear solve takes over. The circle marks the best step. Forward differences (orange) fall only with slope 1.](figures/ad/gradient_check.png){#fig-gradient-check}
 
 If the error never drops below about $10^{-3}$ for any $h$, the gradient is
 wrong. If it decreases with slope 1 instead of 2, you are probably using a

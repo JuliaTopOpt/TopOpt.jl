@@ -95,6 +95,10 @@ class PrimalVsSlacked(Scene):
             x = 2.55 + (c - 1) * 2.58
             r_cols.add(M(lab, 16, MUTED, BOLD).move_to([x, 1.05, 0]))
         rnote = T("explicit inequality rows and slack diagonal", 15.5, MUTED).move_to([2.55, -1.80, 0])
+        self.add(VGroup(
+            M("H: Hessian of the Lagrangian;  J<sub>E</sub>, J<sub>I</sub>: Jacobians of the equality and inequality constraints;  s<sub>i</sub>: slacks", 15, INK),
+            M("δ<sub>w</sub>, σ<sub>x</sub> (primal) and δ<sub>c</sub> (dual): regularization shifts, zero unless the factorization needs them", 15, INK),
+        ).arrange(DOWN, buff=0.1).move_to([0, -3.15, 0]))
 
         self.add(
             head,
@@ -156,13 +160,14 @@ class BarrierChoices(Scene):
         )
         leg_l = legend_block(
             [
-                legend_row(M(":log    −log t", 15, INK), TEAL, sample_width=0.36),
-                legend_row(M(":inv    1/t", 15, INK), PURPLE, sample_width=0.36),
-                legend_row(M(":quad   1/(2t<sup>2</sup>)", 15, INK), ORANGE, sample_width=0.36),
+                legend_row(T("−log t   (IPMAlg option :log)", 16, INK), TEAL, sample_width=0.36),
+                legend_row(T("1/t   (:inv)", 16, INK), PURPLE, sample_width=0.36),
+                legend_row(T("1/(2t²)   (:quad)", 16, INK), ORANGE, sample_width=0.36),
             ],
-            center=c2p_l(0.77, 2.40),
+            center=c2p_l(0.80, 2.75),
             buff=0.09,
         )
+        leg_l.arrange(RIGHT, buff=0.6).move_to([0, -2.95, 0])
 
         # ---- Right: curvature ----
         rtitle = M("Barrier curvature  φ″(t)", 20, INK, BOLD).move_to([3.52, 1.55, 0])
@@ -417,8 +422,11 @@ class BarrierFamilyPaths(Scene):
                 i = int(np.argmin(np.abs(np.log10(mus) - np.log10(mu))))
                 self.add(Dot(c2p(*C[i]), radius=0.05, color=col))
         self.add(Dot(c2p(*ID.XSTAR), radius=0.06, color=INK), M("x*", 15, INK).next_to(c2p(*ID.XSTAR), UR, buff=0.06))
-        self.add(legend_block([legend_row(f":{k}", col, font_size=14) for k, col in cols.items()], (0, 0)).move_to(c2p(0.885, 0.89)))
+        self.add(legend_block([legend_row(f":{k}", col, font_size=14) for k, col in cols.items()], (0, 0)).move_to(c2p(0.885, 0.96)))
         self.add(M("dots: x(μ) at μ = 10⁻²", 14, MUTED).move_to(c2p(0.615, 1.1), aligned_edge=LEFT))
+        for kk, dirn in (("log", RIGHT), ("quad", RIGHT)):
+            P_ = paths[kk]; p0 = P_[int(np.argmax(np.linalg.norm(P_ - ID.XSTAR, axis=1)))]
+            self.add(Dot(c2p(*p0), radius=0.045, color=cols[kk]), T(f"μ = 1 (:{kk})", 13, cols[kk]).next_to(c2p(*p0), dirn, buff=0.12))
         self.add(VGroup(M("the three paths", 13, MUTED), M("nearly coincide, but", 13, MUTED), M("move at different speeds", 13, MUTED))
                  .arrange(DOWN, aligned_edge=LEFT, buff=0.06).next_to(c2p(0.615, 1.075), DOWN, buff=0, aligned_edge=LEFT))
         self.add(M("g = 0", 14, INK).move_to(c2p(0.94, 1.03)))

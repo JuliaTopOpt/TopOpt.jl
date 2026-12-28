@@ -253,11 +253,12 @@ class StiffnessFloor(Scene):
         )
         scaling_line = Line(c2p_r(-4, 4), c2p_r(-2, 2), color=ORANGE, stroke_width=4.5)
         scaling_dots = VGroup(
-            Dot(c2p_r(-4, 4), color=ROSE, radius=0.085),
-            Dot(c2p_r(-3, 3), color=ORANGE, radius=0.095),
-            Dot(c2p_r(-2, 2), color=BLUE, radius=0.085),
+            Dot(c2p_r(-4, 4), color=INK, radius=0.085),
+            Dot(c2p_r(-3, 3), color=BLUE, radius=0.095),
+            Dot(c2p_r(-2, 2), color=ORANGE, radius=0.085),
         )
         scaling_label = M("C ∝ 1 / x<sub>min</sub>", 25, ORANGE, BOLD).move_to(c2p_r(-2.55, 3.50))
+        dot_note = T("orange, blue: the two floors\nplotted on the left", 15, MUTED).move_to(c2p_r(-3.3, 2.45))
 
         self.add(
             head,
@@ -273,6 +274,7 @@ class StiffnessFloor(Scene):
             scaling_line,
             scaling_dots,
             scaling_label,
+            dot_note,
         )
 
 
@@ -565,7 +567,9 @@ class SensitivityFactor(Scene):
         for p, col in [(1, TEAL), (3, BLUE), (6, ORANGE), (10, ROSE)]:
             f = lambda r, p=p: np.log10(p * r ** (p - 1))
             r0 = 0.0 if p == 1 else (1e-10 / p) ** (1 / (p - 1))
-            self.add(plot_curve(c2p, f, (max(r0, 1e-4), 1), col))
+            # geometric sampling: the curves are steep near ρ = 0
+            rs = np.geomspace(max(r0, 1e-4), 1, 400)
+            self.add(VMobject(color=col, stroke_width=4.2).set_points_smoothly([c2p(r, f(r)) for r in rs]))
             v = p * 0.1 ** (p - 1)
             self.add(Dot(c2p(0.1, np.log10(v)), color=col, radius=0.07))
             self.add(M(f"{v:.0e}".replace("e-0", "e-").replace("1e+00", "1") if p > 1 else "1", 15, col)

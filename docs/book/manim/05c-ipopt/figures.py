@@ -38,7 +38,7 @@ class InteriorPointBarrier(Scene):
         self.camera.background_color = BG
         head = header(
             "Log barrier keeps iterates strictly inside the bounds",
-            "Every barrier minimizer is interior; decreasing μ moves the central path toward the active bound",
+            "min ½(x − 1)² on 0 ≤ x ≤ 1 via the barrier objective ½(x − 1)² − μ log x − μ log(1 − x); every minimizer is interior",
         )
 
         left_panel = rounded_panel([-3.52, -0.35, 0], 6.65, 4.55)
@@ -231,6 +231,13 @@ class NewtonSystemReduction(Scene):
             INK,
             BOLD,
         ).move_to([3.85, -1.77, 0])
+        key = VGroup(
+            VGroup(RoundedRectangle(width=0.4, height=0.24, corner_radius=0.05, fill_color="#EFF6FF", fill_opacity=1, stroke_color="#BFDBFE"),
+                   M("rows kept: stationarity and constraints", 15, INK)).arrange(RIGHT, buff=0.15),
+            VGroup(RoundedRectangle(width=0.4, height=0.24, corner_radius=0.05, fill_color=AMBER_BG, fill_opacity=1, stroke_color=AMBER_STROKE),
+                   M("complementarity rows: solved for d<sup>z</sup> and substituted", 15, INK)).arrange(RIGHT, buff=0.15),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.12).move_to([-3.6, -2.75, 0])
+        self.add(key)
 
         self.add(
             head,
@@ -489,8 +496,8 @@ class KKTInertia(Scene):
             col = GREEN if ok else INK
             tab.add(M(f"{dl:.4g}", 16, col), M(f"({p}, {q}, {z})" + (" ✓" if ok else ""), 16, col))
         tab.arrange_in_grid(cols=2, buff=(0.35, 0.1), col_alignments="ll")
-        note = VGroup(M("y = +u (wrong sign, as far from", 16, MUTED), M("stationarity) makes W indefinite", 16, MUTED),
-                      M(f"on the null space of J: {len(hist)} trials", 16, MUTED), M("until the inertia is (17, 9, 0)", 16, MUTED)
+        note = VGroup(M("y = +u: a wrong-sign multiplier,", 16, MUTED), M("so W is indefinite on the null", 16, MUTED),
+                      M(f"space of J: {len(hist)} trials until the", 16, MUTED), M("inertia is (17, 9, 0)", 16, MUTED)
                       ).arrange(DOWN, aligned_edge=LEFT, buff=0.05).next_to(tab, DOWN, buff=0.3, aligned_edge=LEFT)
         VGroup(tab, note).move_to([5.35, 0.3, 0])
         self.add(tab, note)
@@ -518,7 +525,7 @@ class FilterRun(Scene):
             self.add(Dot(c2p(*q), radius=0.05, color=PURPLE))
             self.add(M(str(k) if k < 4 else "", 13, PURPLE).next_to(c2p(*q), UR if k in (0, 1, 2) else DL, buff=0.04))
         self.add(M("4, 5, …", 13, PURPLE).next_to(c2p(*P[4]), LEFT, buff=0.22))
-        self.add(M("iterates (circle = constraint)", 15, INK, BOLD).move_to([-4.05, 1.75, 0]))
+        self.add(M("iterates (black: constraint circle, gray: contours of f)", 15, INK, BOLD).move_to([-4.05, 1.75, 0]))
         # right: (log theta, phi)
         lo, hi = -5, 2
         L = lambda t: np.log10(max(t, 10.0 ** lo))
@@ -548,7 +555,7 @@ class FilterRun(Scene):
         ts = np.logspace(lo, np.log10(m0 / nu), 120)
         curve = [(np.log10(t), m0 - nu * t) for t in ts if 0 <= m0 - nu * t <= 6.5]
         self.add(DashedVMobject(VMobject().set_points_as_corners([c2q(a, b) for a, b in curve]), num_dashes=40).set_stroke(TEAL, 2.4))
-        self.add(M("filter region (rejected)", 13, ROSE).move_to(c2q(-1.8, 3.0)))
+        self.add(M("final filter (shaded)", 13, ROSE).move_to(c2q(-1.8, 3.0)))
         self.add(M("ℓ₁ merit level", 13, TEAL).move_to(c2q(-1.55, 6.15)), M("through iterate 0 (ν = 2)", 13, TEAL).move_to(c2q(-1.55, 5.7)))
         # notes
         m1 = acc[1][1] + nu * acc[1][0]
@@ -560,7 +567,10 @@ class FilterRun(Scene):
         notes2 = VGroup(M(f"θ then falls to {acc[6][0]:.0e} by", 14, INK),
                        M("iterate 6, with every full step", 14, INK),
                        M("accepted (t = 1).", 14, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).next_to(notes, DOWN, buff=0.35, aligned_edge=LEFT)
-        self.add(notes, notes2)
+        notes3 = VGroup(M("Shading: the filter after the run.", 14, MUTED),
+                        M("Iterate 1 lies inside it only", 14, MUTED),
+                        M("because 2–5 were added later.", 14, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.06).next_to(notes2, DOWN, buff=0.35, aligned_edge=LEFT)
+        self.add(notes, notes2, notes3)
 
 
 class MaratosSOC(Scene):

@@ -304,6 +304,8 @@ class FilterPreservesSimplex(Scene):
         act1.add(T("1 · Raw fractions", 28, BLUE, BOLD).move_to([0, 2.58, 0]))
         act1.add(build_grid(blocks))
         act1.add(M("each element row sums to 1", 24, INK, BOLD).move_to([0, -3.42, 0]))
+        act1.add(M("<span foreground='#CBD5E1'>■</span> phase 1  <span foreground='#60A5FA'>■</span> phase 2  "
+                   "<span foreground='#FDBA74'>■</span> phase 3;  box height = 1", 20, MUTED).move_to([0, -3.95, 0]))
         self.play(FadeIn(act1, shift=UP * 0.05), run_time=0.8)
         self.wait(4.0)
 
@@ -312,6 +314,7 @@ class FilterPreservesSimplex(Scene):
         act2.add(T("2 · Filter with row-stochastic P", 28, BLUE, BOLD).move_to([0, 2.58, 0]))
         act2.add(build_grid(filtered_blocks))
         act2.add(M("rows still sum to 1", 24, BLUE, BOLD).move_to([0, -3.42, 0]))
+        act2.add(M("each bar still fills its box", 20, MUTED).move_to([0, -3.95, 0]))
         self.play(FadeOut(act1), run_time=0.5)
         self.play(FadeIn(act2, shift=UP * 0.05), run_time=0.8)
         self.wait(4.5)
@@ -321,6 +324,7 @@ class FilterPreservesSimplex(Scene):
         act3.add(T("3 · Project each fraction separately", 28, BLUE, BOLD).move_to([0, 2.58, 0]))
         act3.add(build_grid(projected_blocks))
         act3.add(M("componentwise projection leaves the simplex", 24, ROSE, BOLD).move_to([0, -3.42, 0]))
+        act3.add(M("red box: the bar no longer fills it exactly (sum ≠ 1)", 20, ROSE).move_to([0, -3.95, 0]))
         self.play(FadeOut(act2), run_time=0.5)
         self.play(FadeIn(act3, shift=UP * 0.05), run_time=0.8)
         self.wait(6.0)

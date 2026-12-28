@@ -76,7 +76,7 @@ class PitfallsGallery(Scene):
             "Same 120 × 40 cantilever and volume fraction 0.5; only the settings marked change",
         )
         specs = [
-            (-3.5, 1.0, "good", "Reference: p = 3, r = 3h", "crisp members, few gray elements", GREEN),
+            (-3.5, 1.0, "good", "Reference: p = 3, r = 3h", "clear members; the gray is the filtered edge band", GREEN),
             (3.5, 1.0, "nofilt", "No filter (p = 3)", "checkerboards and one-node hinges: add a filter", ROSE),
             (-3.5, -1.9, "p1", "No penalization (p = 1)", "gray mush; low c is not a real 0/1 design: use p ≈ 3", ORANGE),
             (3.5, -1.9, "blur", "Filter too large (r = 12h)", "thick blurred members, high c: reduce r", PURPLE),

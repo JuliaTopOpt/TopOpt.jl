@@ -580,7 +580,7 @@ class LevelSetShift(Scene):
         labs = VGroup(
             T("steep (|φ′| = 2): crossing moves 0.1", 13.5, BLUE, BOLD),
             T("flat (|φ′| = 0.5): crossing moves 0.4", 13.5, ORANGE, BOLD),
-            T("signed distance (|φ′| = 1): moves exactly δ", 13.5, INK),
+            T("a signed distance (|φ′| = 1, not drawn) moves exactly δ", 13.5, INK),
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.06).move_to(c2p(1.12, 1.82))
         note_l = T("solid where φ > 0, void where φ < 0;   dashed: φ + δ", 16, MUTED).move_to([-3.52, -2.72, 0])
 
@@ -1001,7 +1001,8 @@ class FrontPropagation(Scene):
                 g.add(seg_group(LG.contour_segments(level, xs, xs), to_s, ROSE, 3.5))
                 ncomp = ndimage.label(level > 0)[1]
                 g.add(T(f"components: {ncomp}", 15, MUTED).move_to([cx, -2.5, 0]))
-            g.add(M(f"V<sub>n</sub> t = {t:.2f}", 19, INK, BOLD).move_to([0, -3.65, 0]))
+            g.add(M(f"V<sub>n</sub> t = {t:.2f}", 19, INK, BOLD).move_to([-2.2, -3.65, 0]))
+            g.add(M("grey: starting boundary,  red: front at time t", 15, MUTED).move_to([2.6, -3.65, 0]))
             return g
 
         mv = moving()

@@ -234,7 +234,7 @@ with a tolerance that tends to zero) [@Steihaug1983; @NocedalWright2006].
 
 ![The trust-region subproblem on two quadratic models with $\Delta=1$ (computed). Left: a convex model whose Newton point lies outside the ball; the Cauchy point (orange) reduces the model to $-1.32$, the Steihaug–Toint CG path (blue) reaches the boundary at $-1.99$, close to the exact solution (purple square, $-2.02$). Right: an indefinite model whose Newton point is a saddle, not a minimizer; CG detects negative curvature on its second direction and follows it to the boundary.](figures/05b-gradient-sqp-mma/trust_region_steps.png){#fig-trust-region-steps}
 
-![A Newton trust-region run with Steihaug–Toint CG steps on the Rosenbrock function $f=100(x_2-x_1^2)^2+(1-x_1)^2$ from $(-1.2,1)$ (computed). The iterates follow the curved valley; three steps with $r_k<0.1$ are rejected and the radius is cut, after which it grows again when the model proves accurate. The method reaches $(1,1)$ to machine precision in 24 iterations, the last few being full Newton steps.](figures/05b-gradient-sqp-mma/trust_region_run.png){#fig-trust-region-run}
+![A Newton trust-region run with Steihaug–Toint CG steps on the Rosenbrock function $f=100(x_2-x_1^2)^2+(1-x_1)^2$ from $(-1.2,1)$ (computed). The iterates follow the curved valley; three steps with $r_k<0.1$ are rejected (crosses) and the radius is cut; two more cuts follow accepted steps with $r_k<0.25$. The radius doubles only after an accurate step ($r_k>0.75$) that reached the boundary. The method reaches $(1,1)$ to machine precision in 24 iterations, the last few being full Newton steps.](figures/05b-gradient-sqp-mma/trust_region_run.png){#fig-trust-region-run}
 
 | | Line search | Trust region |
 |---|---|---|
@@ -457,7 +457,7 @@ approximations; and the asymptote distance controls curvature and step size.
 Asymptotes far from $x^k$ give a nearly linear model, while close asymptotes
 give a strongly curved, conservative model.
 
-![The separable convex MMA model for $f(x)=x^2$ at $x^k=1$, $\sigma=1$ (illustrative). Left: the model matches value and slope at $x^k$ and diverges toward the active asymptote $U=2$. Right: the lift parameter $\rho_{\mathrm{MMA}}>0$ (not a density) raises the model away from $x^k$ on both sides without changing its value or slope there. Takeaway: the model is exact to first order at $x^k$ and deliberately conservative away from it.](figures/05b-gradient-sqp-mma/mma_approximation.png){#fig-mma-approximation}
+![The separable convex MMA model for $f(x)=x^2$ at $x^k=1$, $\sigma=1$ (illustrative). Left: the model matches value and slope at $x^k$ and diverges toward the active asymptote $U=2$. Right: the lift parameter $\rho_{\mathrm{MMA}}>0$ (not a density) raises the model away from $x^k$ on both sides without changing its value or slope there; the lift is largest toward the asymptote where the plain model is nearly flat ($+0.24$ at $x=0.3$ versus $+0.08$ at $x=1.5$). Takeaway: the model is exact to first order at $x^k$ and deliberately conservative away from it.](figures/05b-gradient-sqp-mma/mma_approximation.png){#fig-mma-approximation}
 
 At outer iteration $k$, the MMA subproblem is
 
@@ -707,7 +707,7 @@ The multiplier $\lambda$ in the OC update is found by bisection
 $\lambda$, and each trial costs only a closed-form update, without a new
 finite-element solve.
 
-![One optimality-criteria update of the 88-line code (computed with TopOpt.jl for the analysis and gradient; $60\times30$ cantilever, $V=0.5$, update 10, move limit 0.2). Left: the densities before the update, the change of the design variables, and $\log_{10}B$ at the final $\lambda$. Orange elements have $B>1$ and grow, blue ones have $B<1$ and shrink; 49% of the elements have $B>1$. Right: the volume after the update as a function of $\lambda$, with the 42 bisection trials starting from $[0,10^9]$. The move limits confine the attainable volume to roughly $[0.35,0.62]$. Bisection ends at $\lambda=0.175$. Takeaway: the volume constraint is enforced exactly at every iteration by a one-dimensional search on its price, which is cheap because the update is explicit in $\lambda$.](figures/05b-gradient-sqp-mma/oc_bisection.png){#fig-oc-bisection}
+![One optimality-criteria update of the 88-line code (computed with TopOpt.jl for the analysis and gradient; $60\times30$ cantilever, $V=0.5$, update 10, move limit 0.2). Left: the densities before the update, the change of the design variables, and $\log_{10}B$ at the final $\lambda$. Orange elements have $B>1$ and grow, blue ones have $B<1$ and shrink; 49% of the elements have $B>1$. Right: the volume after the update as a function of $\lambda$, with the 42 bisection trials starting from $[0,10^9]$. The move limits confine the attainable volume to $[0.34,0.62]$. Bisection ends at $\lambda=0.175$. Takeaway: the volume constraint is enforced exactly at every iteration by a one-dimensional search on its price, which is cheap because the update is explicit in $\lambda$.](figures/05b-gradient-sqp-mma/oc_bisection.png){#fig-oc-bisection}
 
 ### When MMA is a good fit
 

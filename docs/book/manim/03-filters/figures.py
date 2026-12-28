@@ -770,6 +770,12 @@ class FilterOnShapes(Scene):
         w = 5.8
         self.add(framed(x, w, (-3.2, 0.6), scale=12), T("raw design ρ", 20, INK, BOLD).move_to([-3.2, 2.35, 0]))
         self.add(framed(xt, w, (3.2, 0.6), scale=12), T("filtered ρ̃ = Pρ", 20, INK, BOLD).move_to([3.2, 2.35, 0]))
+        # mark the cut (column 20, rows 4..15) on both images
+        for cx in (-3.2, 3.2):
+            xc = cx - w / 2 + w * (20.5 / nx)
+            yt, yb = 0.6 + w / 4 - w / 2 * (4 / ny), 0.6 + w / 4 - w / 2 * (16 / ny)
+            self.add(DashedLine([xc, yt, 0], [xc, yb, 0], color=BLUE, stroke_width=3, dash_length=0.08))
+            self.add(T("cut", 14, BLUE, BOLD).next_to([xc, yb, 0], DOWN, buff=0.04))
         # profile across the bar at column 20
         c2p, ax = make_plot_axes(origin=(-5.4, -3.4), width=5.2, height=1.6, xlim=(4, 15), ylim=(0, 1),
                                  xticks=[5, 9, 13], yticks=[0, 0.5, 1], xtick_labels=["row 5", "9", "13"],

@@ -29,7 +29,9 @@ class GESOClasses(Scene):
         def bit_row(bits, center, color, cell=0.32, gap=0.08, font=15):
             row = VGroup()
             total = len(bits) * cell + (len(bits) - 1) * gap
+            colors = color if isinstance(color, (list, tuple)) else [color] * len(bits)
             for j, bit in enumerate(bits):
+                color = colors[j]
                 x = center[0] - total / 2 + cell / 2 + j * (cell + gap)
                 sq = Square(
                     side_length=cell,
@@ -114,9 +116,10 @@ class GESOClasses(Scene):
         act3.add(M("B  mid", 22, BLUE, BOLD).move_to([cx, 0.90, 0]))
         act3.add(bit_row([0, 1, 1, 1], [cx, 0.25, 0], BLUE, cell=0.42, gap=0.09, font=17))
         act3.add(M("A′  tail from B", 20, INK).move_to([px, -0.62, 0]))
-        act3.add(bit_row([1, 0, 1, 1], [px, -1.25, 0], GREEN, cell=0.42, gap=0.09, font=17))
+        act3.add(bit_row([1, 0, 1, 1], [px, -1.25, 0], [GREEN, GREEN, BLUE, BLUE], cell=0.42, gap=0.09, font=17))
         act3.add(M("B′  tail from A", 20, INK).move_to([cx, -0.62, 0]))
-        act3.add(bit_row([0, 1, 0, 1], [cx, -1.25, 0], BLUE, cell=0.42, gap=0.09, font=17))
+        act3.add(bit_row([0, 1, 0, 1], [cx, -1.25, 0], [BLUE, BLUE, GREEN, GREEN], cell=0.42, gap=0.09, font=17))
+        act3.add(T("each square: one element (1 = solid, empty = void); colour shows which parent a bit came from", 17, MUTED).move_to([0, -1.95, 0]))
         for x in (px, cx):
             act3.add(DashedLine([x, 0.00, 0], [x, 0.50, 0], color=INK, stroke_width=2.4, dash_length=0.07, dashed_ratio=0.5))
         act3.add(T("swap tails", 21, MUTED).move_to([0, -0.10, 0]))
@@ -185,8 +188,8 @@ class StoppedTooEarly(Scene):
             it = k + 1
             img = density_image(designs[it], scale=5)
             img.set_width(3.9)
-            lab = "tolerance 10⁻² " if tol == 1e-2 else ("tolerance 5·10⁻² " if tol else "converged ")
-            t1 = T(f"{lab}→ stops at iteration {it}", 15, col, BOLD)
+            lab = "tolerance 10⁻² " if tol == 1e-2 else ("tolerance 5·10⁻² " if tol else "reference: iteration limit ")
+            t1 = T(f"{lab}→ stops at iteration {it}" if tol else f"{lab}{it}", 15, col, BOLD)
             t2 = T(f"c = {comps[k]:.1f}   grayness {100 * grayness(designs[it]):.0f}%", 14, INK)
             card = Group(t1, img, t2).arrange(DOWN, buff=0.12)
             cards.add(card)
@@ -206,7 +209,11 @@ class StoppedTooEarly(Scene):
         for tol, k, col in stops:
             marks.add(Dot(c2p(k, np.log10(comps[k])), color=col, radius=0.075).set_stroke(BG, width=1.1))
         xl = T("iteration", 14, INK).next_to(axes, RIGHT, buff=0.1).shift(0.75 * DOWN)
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "05-optimizers"))
+        from plotkit import colorbar
         self.add(head, cards, axes, curve, marks, xl)
+        self.add(colorbar((0, -1.05), 2.6, "ρ = 0", "1", cmap="density", size=13),
+                 T("grayness: share of elements with 0.1 < ρ < 0.9", 13, MUTED).move_to([4.2, -1.05, 0]))
 
 
 class HistoryDiagnostics(Scene):
@@ -252,11 +259,12 @@ class HistoryDiagnostics(Scene):
                 xlim=(0, 120), ylim=(180, top), xticks=[0, 60, 120], yticks=[],
                 x_label=None, y_label=None, tick_font=16,
             )
+            xl = T("iteration", 15, MUTED).move_to(c2p(90, 180)).shift(DOWN * 0.25)
             ob = VMobject(color=BLUE, stroke_width=3).set_points_as_corners(
                 [c2p(i, v) for i, v in enumerate(obj[:n])])
             vv = VMobject(color=ORANGE, stroke_width=3).set_points_as_corners(
                 [c2p(i, 180 + (top - 180) * v) for i, v in enumerate(vio[:n])])
-            parts = [panel, tt, axes, ob, vv]
+            parts = [panel, tt, axes, xl, ob, vv]
             if n < 120:
                 parts.append(DashedLine(c2p(n - 1, 180), c2p(n - 1, top), color=ROSE, stroke_width=2, dash_length=0.06))
                 parts.append(T("stopped here", 16, ROSE, BOLD).next_to(c2p(n - 1, top - 25), RIGHT, buff=0.08))

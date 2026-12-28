@@ -342,7 +342,7 @@ class VerificationComputed(Scene):
                 ("correct Q4, 1×1 Gauss", patch_test(GP1), TEAL),
                 ("bug: Jacobian of the undistorted square", patch_test(GP2, True), ROSE)]
         ex = rows[0][1][1]
-        lines = [M(f"exact: ({ex[0]:.5f}, {ex[1]:.5f})", 15, INK, BOLD)]
+        lines = [M(f"exact u at the interior node: ({ex[0]:.5f}, {ex[1]:.5f})", 15, INK, BOLD)]
         for lab, (ui, exv), col in rows:
             err = np.abs(ui - exv).max()
             lines.append(M(f"{lab}: error {err:.0e}" + ("  ✓" if err < 1e-12 else "  ✗"), 15, col))

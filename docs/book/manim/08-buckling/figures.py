@@ -38,11 +38,11 @@ class StabilityMargin(Scene):
         lmax = lambda c: np.linalg.eigvalsh(K + c * Ks)[1]
         cur_min = plot_curve(c2p, lambda c: max(-1, lmin(c)), (0, 6), BLUE, stroke_width=4)
         cur_max = plot_curve(c2p, lmax, (0, 6), AXIS, stroke_width=2.6, dashed=True)
-        chord = DashedLine(c2p(0, lmin(0)), c2p(6, lmin(6)), color=BLUE, stroke_width=1.4, dash_length=0.05, stroke_opacity=0.6)
+        chord = DashedLine(c2p(0, lmin(0)), c2p(6, lmin(6)), color=INK, stroke_width=1.6, dash_length=0.06)
         lcr = 3.5
         dots = VGroup(Dot(c2p(lcr, 0), color=ORANGE, radius=0.08), Dot(c2p(3, lmin(3)), color=GREEN, radius=0.08), Dot(c2p(5, lmin(5)), color=ROSE, radius=0.08))
         labs = VGroup(
-            M("λ<sub>min</sub>(c): concave, lies above its chord", 14, BLUE, BOLD).move_to(c2p(1.9, 1.35)),
+            M("λ<sub>min</sub>(c): concave, above the black dashed chord\n(by at most 0.056 here: nearly straight)", 14, BLUE, BOLD).move_to(c2p(2.3, 1.4)),
             T("larger eigenvalue", 13, MUTED).move_to(c2p(1.2, 2.4)),
             M("λ<sub>cr</sub> = 3.5", 15, ORANGE, BOLD).next_to(c2p(lcr, 0), DL, buff=0.08),
             T("required c = 3: margin 0.15, feasible", 13, GREEN, BOLD).next_to(c2p(3, lmin(3)), UR, buff=0.12),
@@ -484,6 +484,10 @@ class BucklingEnergyLandscape(ThreeDScene):
 
         sd_ = always_redraw(side)
         self.add_fixed_in_frame_mobjects(sd_)
+        key = M("floor axes: apex perturbation (δu<sub>x</sub>, δu<sub>y</sub>); height: energy ½δuᵀSδu\n"
+                "<span foreground='#EA580C'>orange: energy rises</span> (stable),  "
+                "<span foreground='#2563EB'>blue: energy falls</span> (unstable)", 13, INK).move_to([2.6, -3.45, 0])
+        self.add_fixed_in_frame_mobjects(key)
         self.add(self.ax, s, crit)
         self.wait(3.0)
         # one region at a time: the surface changes, then the panel and truss on the left catch up
@@ -511,7 +515,7 @@ class ToggleStability(Scene):
         ws = np.array([np.linalg.eigvalsh(K + c * Ks) for c in cs])
         ymin, ymax = np.floor(ws.min() * 10) / 10, np.ceil(ws.max() * 10) / 10
         c2p, axes = make_plot_axes(origin=(-5.7, -2.6), width=5.75, height=4.3, xlim=(0, 1.6 * lam), ylim=(ymin, ymax),
-                                   xticks=[0, 0.5 * lam, lam, 1.5 * lam], xtick_labels=["0", "0.5 λcr", "λcr", "1.5 λcr"],
+                                   xticks=[0, 0.5 * lam, lam, 1.5 * lam], xtick_labels=["0", "0.5λ<sub>cr</sub>", "λ<sub>cr</sub>", "1.5λ<sub>cr</sub>"],
                                    yticks=list(np.round(np.arange(ymin, ymax + 1e-9, 0.2), 1)),
                                    x_label="load factor  c", y_label="eigenvalues θ<sub>i</sub> of S(c)",
                                    tick_font=13, label_font=16, x_label_buff=0.45, y_label_buff=0.65)
@@ -818,7 +822,8 @@ class LOBPCGLadder(Scene):
         c2p, axes = make_plot_axes(origin=(-5.2, -2.6), width=7.5, height=4.3, xlim=(0, len(H) - 1),
                                    ylim=(ymin, ymax), xticks=list(range(0, len(H), 10)),
                                    yticks=[v for v in range(int(np.floor(ymin)) + 1, int(np.floor(ymax)) + 1)],
-                                   ytick_labels=[f"1e{v}" for v in range(int(np.floor(ymin)) + 1, int(np.floor(ymax)) + 1)],
+                                   ytick_labels=[("1" if v == 0 else "10" + str(v).translate(str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")))
+                                                 for v in range(int(np.floor(ymin)) + 1, int(np.floor(ymax)) + 1)],
                                    x_label="iteration", y_label="Ritz value θ<sub>i</sub> (log)", tick_font=13, label_font=16)
         self.add(axes)
         cols = [ROSE, ORANGE, BLUE, TEAL]
@@ -826,11 +831,15 @@ class LOBPCGLadder(Scene):
             self.add(VMobject(color=cols[k], stroke_width=3.5).set_points_as_corners(
                 [c2p(i, np.log10(max(H[i, k], 10 ** ymin))) for i in it]))
             self.add(dashed_segment(c2p, 0, np.log10(exact[k]), len(H) - 1, np.log10(exact[k]), color=cols[k]))
+        xe = len(H) - 1
+        self.add(M("λ<sub>1</sub>", 15, cols[0]).next_to(c2p(xe, np.log10(exact[0])), RIGHT, buff=0.1),
+                 M("λ<sub>2</sub>", 15, cols[1]).next_to(c2p(xe, np.log10(exact[1])), RIGHT, buff=0.1),
+                 M(f"λ<sub>3</sub> ≈ λ<sub>4</sub> (curves overlap)", 14, cols[3]).next_to(c2p(xe, np.log10(exact[3])), RIGHT, buff=0.1))
         self.add(VGroup(M("solid: Ritz values per iteration", 14, INK), M("dashed: exact eigenvalues", 14, INK), M("(dense solver)", 14, INK),
                         M("iteration limit 60; the lowest value", 14, MUTED),
                         M("converges last, after a plateau,", 14, MUTED),
                         M("near iteration 50", 14, MUTED))
-                 .arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([4.3, 1.2, 0]))
+                 .arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([4.3, 1.4, 0]))
 
 
 class FiberGeometricStiffness(Scene):

@@ -40,13 +40,13 @@ class JacobianColumnsRows(Scene):
     def construct(self):
         self.camera.background_color = BG
         self.add(header("Which mode fills the Jacobian faster?",
-                        "J = ∂y/∂x is m × n. Here m = 3 outputs and n = 14 inputs."))
+                        "J = ∂y/∂x: one row per output (m = 3), one column per input (n = 14)"))
         m, n, s = 3, 14, 0.36
         for cy, kind, color, hl, title, sub in [
             (1.15, "fwd", BLUE, dict(hl_col=4), "Forward mode: one column per pass",
-             "seed a direction ẋ = e<sub>j</sub>, get J ẋ (a JVP).  n = 14 passes for the full J."),
+             "seed ẋ = e<sub>5</sub> (input 5), get J ẋ (a JVP); n = 14 passes for all of J"),
             (-1.65, "rev", ORANGE, dict(hl_row=0), "Reverse mode: one row per pass",
-             "seed a cotangent ȳ = e<sub>i</sub>, get J<sup>T</sup>ȳ (a VJP).  m = 3 passes for the full J."),
+             "seed ȳ = e<sub>1</sub> (output 1), get J<sup>T</sup>ȳ (a VJP); m = 3 passes for all of J"),
         ]:
             grid = jac_grid((-1.2, cy), m, n, s, color=color, **hl)
             self.add(grid)
@@ -101,7 +101,7 @@ class GradientCheck(Scene):
                                  list(range(-12, 0)), list(range(-10, 1, 2)),
                                  [f"1e{k}" if k % 2 == 0 else None for k in range(-12, 0)],
                                  [f"1e{k}" for k in range(-10, 1, 2)],
-                                 x_label="step h", y_label="relative error", y_label_buff=0.95)
+                                 x_label="step h", y_label="relative error vs adjoint", y_label_buff=0.95)
         self.add(ax)
         for err, col in [(fwd, ORANGE), (cen, BLUE)]:
             pts = [c2p(lx(h), ly(e)) for h, e in zip(hs, err)]
@@ -184,6 +184,8 @@ class ADPasses(Scene):
             self.play(FadeOut(caption, run_time=0.25), FadeIn(new, run_time=0.35))
             caption = new
 
+        self.add(M(f'<span foreground="{BLUE}">blue: dual numbers, ε part = derivative (ε² = 0)</span>      '
+                   f'<span foreground="{ORANGE}">orange: cotangent  v̄ = ∂f/∂v</span>', 16, MUTED).move_to([0, -3.45, 0]))
         self.wait(0.4)
         say("<b>Forward mode</b>: seed ẋ = 1 and carry a dual number a + ȧε through every step", BLUE)
         self.play(FadeIn(val("x", "2 + 1ε", BLUE, -0.05)), run_time=0.6)
@@ -219,7 +221,7 @@ class ADPasses(Scene):
         lb = M(f"cos x·b̄ = −{abs(xb):.4f}", 18, ORANGE).move_to([-4.45, -0.8, 0])
         self.play(GrowArrow(r_ax), FadeIn(la), run_time=0.7)
         self.play(GrowArrow(r_bx), FadeIn(lb), run_time=0.7)
-        say("x feeds two steps, so its cotangent is the <b>sum</b> of what comes back along both", ORANGE)
+        say(f"x feeds two steps, so x̄ is the <b>sum</b> of both: {xa:.4f} + (−{abs(xb):.4f}) = {xbar:.4f}", ORANGE)
         xv = val("x", f"x̄ = <b>{xbar:.4f}</b>", ORANGE, -0.45)
         self.play(FadeIn(xv), run_time=0.6)
         self.play(Indicate(xv, color=ORANGE, scale_factor=1.15), run_time=0.9)

@@ -221,13 +221,13 @@ class StressAggregation(Scene):
                                   y_label="aggregate / max", tick_font=13, label_font=15, x_label_buff=0.45,
                                   y_label_buff=0.42)
         self.add(axr)
-        for p_, col in [(8, ORANGE), (16, "#9A3412")]:
+        for p_, col in [(8, ORANGE), (32, "#9A3412")]:
             self.add(plot_curve(c2r, lambda lg: 10 ** (lg / p_), (1, 5), col, stroke_width=3.5))
         for g_, col in [(10, TEAL)]:
             # KS of g = s/s_lim - 1 with s = s_lim: KS = log(N)/gamma, i.e. ratio 1 + log(N)/gamma
             self.add(plot_curve(c2r, lambda lg: 1 + lg * np.log(10) / g_, (1, 5), col, stroke_width=3.5))
         self.add(M("p-norm, p = 8:  N<sup>1/8</sup>", 13, ORANGE, BOLD).move_to(c2r(2.4, 3.55)))
-        self.add(M("p = 16", 13, "#9A3412", BOLD).move_to(c2r(4.5, 1.6)))
+        self.add(M("p = 32", 13, "#9A3412", BOLD).move_to(c2r(3.0, 1.45)))
         self.add(M("KS, γ = 10:\n1 + log(N)/γ", 13, TEAL, BOLD).move_to(c2r(4.3, 2.55)))
         self.add(M(f"N = 10⁴, p = 8: factor {1e4 ** (1 / 8):.1f}", 13, INK).move_to([4.45, -3.45, 0]))
 
@@ -552,11 +552,14 @@ class StressSingularOptimum(Scene):
 
         main = plot.region(0.0)
         spike = plot.spike()
-        self.play(FadeIn(main), Create(spike), run_time=1.2)
+        spike_l = M("spike A<sub>m</sub> = 0", 13, GREEN, BOLD).move_to(plot.c2p(5.0, 0.25))
+        self.play(FadeIn(main), Create(spike), FadeIn(spike_l), run_time=1.2)
         reg = Dot(plot.c2p(0, 4), radius=0.08, color=ORANGE)
         reg_l = M("best regular design, V = 4", 15, ORANGE, BOLD).next_to(reg, RIGHT, buff=0.12)
         sing = Dot(plot.c2p(1 / np.sqrt(2), 0), radius=0.09, color=ROSE)
         sing_l = M("singular optimum, V = 2", 15, ROSE, BOLD).move_to(plot.c2p(2.3, 0.55))
+        sing_l = VGroup(sing_l, Line(sing_l.get_corner(DL) + RIGHT * 0.05, plot.c2p(1 / np.sqrt(2), 0) + UR * 0.07,
+                                     color=ROSE, stroke_width=1.6))
         self.play(FadeIn(reg), FadeIn(reg_l), run_time=0.8)
         self.play(FadeIn(sing), FadeIn(sing_l), run_time=0.8)
         note = M("The spike (A<sub>m</sub> = 0) touches the main region only at A<sub>s</sub> = 4√2:\n"
@@ -572,8 +575,9 @@ class StressSingularOptimum(Scene):
 
         def opt_dot():
             a_s, a_m, v = sd.three_bar_optimum(eps_t.get_value(), n=301)
-            return VGroup(Dot(plot.c2p(a_s, a_m), radius=0.075, color=PURPLE),
-                          M(f"relaxed optimum V = {v:.2f}", 14, PURPLE).move_to(plot.c2p(4.2, 2.95)))
+            lbl = M(f"relaxed optimum V = {v:.2f}", 14, PURPLE).move_to(plot.c2p(4.2, 2.95))
+            return VGroup(Dot(plot.c2p(a_s, a_m), radius=0.075, color=PURPLE), lbl,
+                          DashedLine(lbl.get_corner(DL), plot.c2p(a_s, a_m), color=PURPLE, stroke_width=1.4, dash_length=0.06))
 
         od = always_redraw(opt_dot)
         note2 = M("ρ<sub>m</sub>(σ<sub>m</sub>/σ<sub>lim,m</sub> − 1) ≤ ε with ρ<sub>m</sub> = A<sub>m</sub>/6: "
@@ -590,8 +594,9 @@ class StressSingularOptimum(Scene):
         qreg = plot.region(q=0.5, color="#0D9488", opacity=0.32)
         a_s, a_m, v = sd.three_bar_optimum(q=0.5)
         qlab = M("qp-relaxation, q = 0.5", 19, TEAL, BOLD).move_to(plot.c2p(4.2, 3.4))
-        qdot = VGroup(Dot(plot.c2p(a_s, a_m), radius=0.075, color=TEAL),
-                      M(f"relaxed optimum V = {v:.2f}", 14, TEAL).move_to(plot.c2p(4.2, 2.95)))
+        qlbl = M(f"relaxed optimum V = {v:.2f}", 14, TEAL).move_to(plot.c2p(4.2, 2.95))
+        qdot = VGroup(Dot(plot.c2p(a_s, a_m), radius=0.075, color=TEAL), qlbl,
+                      DashedLine(qlbl.get_corner(DL), plot.c2p(a_s, a_m), color=TEAL, stroke_width=1.4, dash_length=0.06))
         note3 = M("ρ<sub>m</sub><sup>q</sup>σ<sub>m</sub> ≤ σ<sub>lim,m</sub>: the relaxed stress vanishes with the area, "
                   "so the same corridor opens.\nBoth relaxations change the problem; "
                   "the final design must be checked with the true stress.", 15, INK).move_to([0, -3.55, 0])
@@ -640,7 +645,7 @@ class StressCornerConvergence(Scene):
         self.add(Circle(radius=0.16, color=INK, stroke_width=2).move_to(c2(0.5, 0.5)))
         self.add(M("re-entrant\ncorner", 14, INK).move_to(c2(0.78, 0.72)))
         self.add(colorbar(HEAT, [-3.55, -2.75, 0], 3.2, 0.16,
-                          [(tnorm(0.1), "0.1"), (tnorm(1), "1"), (tnorm(10), "10"), (1, "≥ 20")],
+                          [(tnorm(0.1), "0.1"), (tnorm(1), "1"), (1, "≥ 20")],
                           title="σ<sub>vm</sub> (log scale, unit load and size)"))
 
         self.add(T("Peak stress under refinement", 19, INK, BOLD).move_to([3.45, 2.0, 0]))
@@ -676,6 +681,11 @@ class StressCornerConvergence(Scene):
 # ---------------------------------------------------------------------------
 # 7. The von Mises criterion as an ellipse in principal-stress space
 # ---------------------------------------------------------------------------
+
+
+def _sci(v):
+    m, e = f"{v:.0e}".split("e")
+    return f"{m}·10<sup>{'−' if int(e) < 0 else ''}{abs(int(e))}</sup>"
 
 
 class VonMisesEllipse(Scene):
@@ -716,7 +726,7 @@ class VonMisesEllipse(Scene):
         # every label sits clear of the ellipse outline, the dashed axes and the other dots
         # left-edge anchors outside the ellipse (the "safe" label sits inside, centred)
         anchors = {"uniaxial": (1.1, 0.17), "equibiaxial": (1.1, 1.02), "pure shear": (0.66, -0.93),
-                   "safe": (0.64, -0.1), "yields": (1.3, -0.45)}
+                   "safe": (0.58, -0.2), "yields": (1.3, -0.45)}
         for (x, y), lab, col in states:
             vm = np.sqrt(x * x - x * y + y * y)
             self.add(Dot(c2p(x, y), radius=0.065, color=col))
@@ -924,7 +934,7 @@ class StressSensitivityFields(Scene):
             self.add(im)
             self.add(M(sub, 12, MUTED).move_to([cx, -2.1, 0]))
             self.add(M(f"max |·| = {np.abs(d[key]).max():.1e}", 12, INK).move_to([cx, -2.45, 0]))
-        self.add(colorbar(DIVERGE, [0, -3.2, 0], 3.4, 0.14, [(0, f"−{S:.0e}"), (0.5, "0"), (1, f"+{S:.0e}")],
+        self.add(colorbar(DIVERGE, [0, -3.2, 0], 3.4, 0.14, [(0, "−" + _sci(S)), (0.5, "0"), (1, "+" + _sci(S))],
                           title=None, size=11))
         self.add(M("blue: adding material lowers the peak measure; red: raises it (clipped at the 99th percentile)", 12, INK)
                  .move_to([0, -3.72, 0]))
@@ -968,7 +978,7 @@ class StressCalibrationComputed(Scene):
 
         # Act 1: solid fields under refinement
         a1 = Group(stage("1 · The all-solid stress field and its corner peak"))
-        a1.add(colorbar(HEAT, [-3.2, -3.05, 0], 3.0, 0.14, [(tn(0.1), "0.1"), (tn(1), "1"), (tn(10), "10"), (1, "≥ 20")],
+        a1.add(colorbar(HEAT, [-3.2, -3.05, 0], 3.0, 0.14, [(tn(0.1), "0.1"), (tn(1), "1"), (1, "≥ 20")],
                         title="σ<sub>vm</sub> (log scale)", size=12))
         self.add(a1)
         prev = None

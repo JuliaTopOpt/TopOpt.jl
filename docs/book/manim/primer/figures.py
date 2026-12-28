@@ -295,7 +295,7 @@ class Convexity(Scene):
                     lab = "global minimum" if i == gi else "local minimum"
                     self.add(Dot(c2p(xs[i], ys[i]), color=col, radius=0.08))
                     self.add(M(lab, 16, col).move_to(c2p(xs[i], ys[i]) + np.array([0, -0.32, 0])))
-                self.add(M("the graph rises above this chord", 16, ROSE).move_to(c2p(0, 3.1)))
+                self.add(M("the graph rises above\nthe red chord here", 15, ROSE).move_to(c2p(0.15, 2.45)))
         self.add(M("A descent method started near the right-hand minimum stops there: "
                    "the reason SIMP results depend on the starting design.", 16, MUTED).move_to([0, -3.45, 0]))
 

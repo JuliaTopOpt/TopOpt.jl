@@ -125,8 +125,10 @@ class EigenModesOscillating(Scene):
                                      amps[k] * max(abs(s), 1e-9) * (1 if s >= 0 else 1))
 
             self.add(always_redraw(make))
-        self.add(T("time runs at the same rate in all three panels; shapes scaled for visibility", 17, MUTED)
-                 .move_to([0, -3.25, 0]))
+        self.add(T("time runs at the same rate in all three panels; shapes scaled for visibility;", 17, MUTED)
+                 .move_to([0, -3.1, 0]),
+                 T("darker blue = larger mode amplitude in that element;  dashed: undeformed beam", 17, MUTED)
+                 .move_to([0, -3.5, 0]))
         self.play(t.animate.set_value(4.5 * PI), run_time=11.25, rate_func=linear)
 
 
@@ -186,6 +188,7 @@ class TwoMassModes(Scene):
                 return VGroup(_spring(xw, p1 - 0.275, y), _spring(p1 + 0.275, p2 - 0.275, y), m1, m2)
 
             self.add(always_redraw(make))
+        self.add(T("dotted lines: rest positions of the two masses", 16, MUTED).move_to([0, -3.5, 0]))
         self.play(t.animate.set_value(2 * 2 * PI / w1), run_time=12, rate_func=linear)
 
 
