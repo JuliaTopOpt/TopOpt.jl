@@ -36,13 +36,14 @@ render_anim() {
 # The data in julia_out/ are committed (TopOpt.jl and Ferrite.jl runs); set
 # RECOMPUTE=1 to recompute them with JULIA="julia --project=<repo root>".
 JULIA_CMD="${JULIA:-julia --project=$HERE/../../../..}"
-for script in galerkin_data weakform_data quadrature_data convergence_data higherorder_data; do
+for script in galerkin_data weakform_data quadrature_data convergence_data higherorder_data cantilever_solution_data; do
     case "$script" in
         galerkin_data) target=galerkin.json ;;
         weakform_data) target=weakform_bar.json ;;
         quadrature_data) target=quadrature.json ;;
         convergence_data) target=convergence.json ;;
         higherorder_data) target=higherorder.json ;;
+        cantilever_solution_data) target=cantilever_solution.json ;;
     esac
     if [ "${RECOMPUTE:-0}" = 1 ] || [ ! -f "$HERE/julia_out/$target" ]; then
         $JULIA_CMD "$HERE/$script.jl" "$HERE/julia_out"

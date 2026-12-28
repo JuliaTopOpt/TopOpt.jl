@@ -1227,7 +1227,7 @@ class BCSpectrum(Scene):
 # Review follow-up, round 2: assembly scatter, 2-DOF energy bowl, a real FE solution,
 # mesh refinement. Data: fea_data.py.
 # ---------------------------------------------------------------------------
-from fea_data import cantilever_solution, refinement  # noqa: E402
+from fea_data import refinement  # noqa: E402
 
 
 def _heat(v):
@@ -1419,12 +1419,23 @@ class EnergyBowl2D(Scene):
                    14, INK).move_to([0, -3.65, 0]))
 
 
+def _cantilever_solution():
+    """The listing problem solved by TopOpt.jl (cantilever_solution_data.jl), in the listing's node order."""
+    d = _load("cantilever_solution.json")
+    nelx, nely = d["nelx"], d["nely"]
+    node = lambda i, j: (nely + 1) * i + j
+    conn = np.array([[2 * a + k for a in (node(i, j), node(i + 1, j), node(i + 1, j + 1), node(i, j + 1)) for k in (0, 1)]
+                     for i in range(nelx) for j in range(nely)])
+    xy = np.array([[i, j] for i in range(nelx + 1) for j in range(nely + 1)], float)
+    return dict(u=np.array(d["u"]), xy=xy, conn=conn, vm=np.array(d["vm"]), c=d["c"])
+
+
 class CantileverSolution(Scene):
     """Displacement and von Mises stress of the chapter's 60×30 listing problem."""
 
     def construct(self):
         self.camera.background_color = BG
-        s = cantilever_solution(60, 30)
+        s = _cantilever_solution()
         u, xy, conn, vm = s["u"], s["xy"], s["conn"], s["vm"]
         nelx, nely = 60, 30
         self.add(header("What solving Ku = f produces",

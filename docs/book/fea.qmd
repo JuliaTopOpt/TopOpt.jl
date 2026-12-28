@@ -1770,9 +1770,10 @@ types are available depends on how the problem is created:
   rectangle or box with identical elements: Q4 in 2D and eight-node bricks
   in 3D with `celltype = :Linear` (the default), or Q9 with
   `celltype = :Quadratic` (2D only).
-- **`ElasticityProblem` on a Ferrite grid** accepts any grid of Lagrange
-  cells: triangles, quadrilaterals, tetrahedra and bricks, linear or
-  quadratic.
+- **`ElasticityProblem` on a Ferrite grid** accepts any of the cell types
+  below except the bar: triangles, quadrilaterals, tetrahedra and bricks,
+  linear or quadratic, Lagrange or serendipity. The displacement uses the
+  cell's own interpolation.
 - **`InpStiffness`** reads an Abaqus input file (`.inp`), the format most
   meshing programs export. It maps each Abaqus element name to a Ferrite
   cell type, including the eight- and twenty-node serendipity elements.
@@ -1782,14 +1783,14 @@ types are available depends on how the problem is created:
 | Element | Nodes | Ferrite cell type | Created by | Default rule |
 |------------------|---|-----------------------|--------------------|----------|
 | P1 triangle: linear, constant strain | 3 | `Triangle` | `ElasticityProblem`, `.inp` `CPS3` | order 2 |
-| P2 triangle: quadratic | 6 | `QuadraticTriangle` | `ElasticityProblem`, `.inp` `CPS6` | order 2; 3 from `.inp` |
+| P2 triangle: quadratic | 6 | `QuadraticTriangle` | `ElasticityProblem`, `.inp` `CPS6` | order 3 |
 | Q4: bilinear | 4 | `Quadrilateral` | built-in 2D, `ElasticityProblem`, `.inp` `CPS4` | $2\times2$ |
 | Q9: biquadratic (Lagrange) | 9 | `QuadraticQuadrilateral` | built-in 2D with `:Quadratic`, `ElasticityProblem` | $3\times3$ |
-| Q8: quadratic serendipity, no centre node | 8 | `SerendipityQuadraticQuadrilateral` | `.inp` `CPS8`, `CPS8R` | $3\times3$ |
+| Q8: quadratic serendipity, no centre node | 8 | `SerendipityQuadraticQuadrilateral` | `ElasticityProblem`, `.inp` `CPS8`, `CPS8R` | $3\times3$ |
 | T4 tetrahedron: linear, constant strain | 4 | `Tetrahedron` | `ElasticityProblem`, `.inp` `C3D4` | order 2 |
-| T10 tetrahedron: quadratic | 10 | `QuadraticTetrahedron` | `ElasticityProblem`, `.inp` `C3D10` | order 2; 3 from `.inp` |
+| T10 tetrahedron: quadratic | 10 | `QuadraticTetrahedron` | `ElasticityProblem`, `.inp` `C3D10` | order 3 |
 | H8 brick: trilinear | 8 | `Hexahedron` | built-in 3D, `ElasticityProblem`, `.inp` `C3D8`, `C3D8R` | $2\times2\times2$ |
-| H20 brick: quadratic serendipity | 20 | `SerendipityQuadraticHexahedron` | `.inp` `C3D20`, `C3D20R` | $3\times3\times3$ |
+| H20 brick: quadratic serendipity | 20 | `SerendipityQuadraticHexahedron` | `ElasticityProblem`, `.inp` `C3D20`, `C3D20R` | $3\times3\times3$ |
 | Two-node bar: linear, axial only | 2 | `Line` | `TrussProblem` | 1 point |
 
 : Element types that TopOpt.jl can use, all isoparametric. On quadrilaterals and bricks the quadrature "order" is the number of Gauss points per direction; on triangles and tetrahedra it is the polynomial degree the rule integrates exactly. {#tbl-element-types}
@@ -1799,7 +1800,7 @@ A few remarks make the table usable.
 - **Every rule in the table integrates the element stiffness exactly** on
   undistorted elements. The strain of a P1 triangle or T4 tetrahedron is
   constant, so any rule is exact; for P2 and T10 elements the integrand
-  $B^{\mathsf T}CB$ has degree 2, which an order-2 rule integrates
+  $B^{\mathsf T}CB$ has degree 2, which the order-3 rule integrates
   exactly; the quadrilateral and brick rules were counted above. Abaqus's
   `R` variants (`CPS8R`, `C3D8R`, `C3D20R`) request *reduced* integration
   in Abaqus; TopOpt.jl reads them as the same elements and integrates them
@@ -1823,10 +1824,12 @@ A few remarks make the table usable.
 
 Each continuum row of @tbl-element-types was checked with TopOpt.jl for
 this chapter: every element matrix has exactly the rigid-body null space (3
-zero eigenvalues in 2D, 6 in 3D) and no spurious zero-energy modes. For the
-Lagrange cell types, on $2\times2$ and $2\times2\times2$ meshes, a linear
-displacement field prescribed on the boundary is also reproduced at the
-interior nodes to round-off: the patch test of the previous section.
+zero eigenvalues in 2D, 6 in 3D) and no spurious zero-energy modes. On
+$2\times2$ and $2\times2\times2$ meshes of each type (Q8 and H20
+included), a linear displacement field prescribed on the boundary is also
+reproduced at the interior nodes to round-off: the patch test of the
+previous section. TopOpt.jl's test suite repeats it for Q4, Q9, P2, Q8 and
+H20.
 
 ### Degrees of freedom, sparsity, and numbering
 
@@ -2377,8 +2380,8 @@ dot(f, u)          # compliance: 39.543
 dot(u, K * u)      # the same number, u'Ku = f'u at equilibrium
 ```
 
-The compliance agrees with an independent NumPy implementation of the
-88-line code (39.543). TopOpt.jl does the same work with Ferrite's meshes and
+TopOpt.jl's `PointLoadCantilever` on the same mesh gives the same compliance
+(39.543). TopOpt.jl does the same work with Ferrite's meshes and
 DOF handlers, caches $K_e^0$, applies $g(\rho_e)$, and adds derivative rules,
 but the mathematics is exactly this.
 
@@ -2386,7 +2389,7 @@ but the mathematics is exactly this.
 becomes one step inside an optimization loop, it is worth seeing its output
 once.
 
-![The solution of the listing above (computed with an equivalent NumPy implementation, same compliance 39.543). Left: displacement magnitude on the deformed mesh, deformation scaled by 0.15; the largest displacement, 39.5, is at the loaded right edge, and with a unit load the compliance equals the deflection of the load point. Right: von Mises stress at element centres. It is largest in the top and bottom fibres next to the clamp, where the bending moment is largest, and at the point load, where the exact stress is singular, so the element value there (0.62) depends on the mesh; the colour scale stops at 0.3.](figures/fea/cantilever_solution.png){#fig-cantilever-solution}
+![The solution of the listing above (computed with TopOpt.jl: `PointLoadCantilever`, stresses from `StressTensorFun`; same compliance 39.543). Left: displacement magnitude on the deformed mesh, deformation scaled by 0.15; the largest displacement, 39.5, is at the loaded right edge, and with a unit load the compliance equals the deflection of the load point. Right: von Mises stress at element centres. It is largest in the top and bottom fibres next to the clamp, where the bending moment is largest, and at the point load, where the exact stress is singular, so the element value there (0.62) depends on the mesh; the colour scale stops at 0.3.](figures/fea/cantilever_solution.png){#fig-cantilever-solution}
 
 How fine must the mesh be? @fig-mesh-refinement solves one beam problem on
 successively finer meshes. The answer converges, but coarse Q4 meshes are
@@ -2435,7 +2438,7 @@ Symbols that other chapters use differently are listed on the book-wide
 - Quadrature replaces each element integral by a weighted sum of samples, $\sum_qw_q\,g(\xi_q)$. Gauss rules choose both the points and the weights, so $n$ points integrate every polynomial of degree $2n-1$ exactly: $2\times2$ points for Q4 and $3\times3$ for Q9 on rectangles.
 - Higher-order elements add nodes and raise the polynomial degree $p$ inside each element; the error then falls like $h^p$ in energy instead of $h$. Isoparametric elements use the same shape functions for the geometry and the displacement; subparametric (lower-degree geometry) elements also pass the patch test, superparametric ones in general do not.
 - Finite-element displacements are continuous but their slopes are not ($C^0$), so strain and stress jump between elements for every element degree. In 1D the element stress is the least-squares fit of the exact stress: its element average is exact, it is most accurate at the Gauss points and least accurate at nodes and free boundaries. TopOpt.jl's `StressTensorFun` returns the element-average stress.
-- TopOpt.jl takes its elements from Ferrite.jl: Q4/Q9 and H8 bricks on built-in grids, Lagrange triangles, quadrilaterals, tetrahedra and bricks through `ElasticityProblem`, serendipity Q8/H20 through Abaqus `.inp` files (@tbl-element-types); all are isoparametric and fully integrated.
+- TopOpt.jl takes its elements from Ferrite.jl: Q4/Q9 and H8 bricks on built-in grids, linear and quadratic triangles, quadrilaterals, tetrahedra and bricks, Lagrange or serendipity, through `ElasticityProblem` on a Ferrite grid or an Abaqus `.inp` file (@tbl-element-types); all are isoparametric and fully integrated.
 - Dirichlet conditions require consistent elimination or diagonal replacement; `apply_boundary_with_zerodiag!` and `apply_boundary_with_meandiag!` are the two ways TopOpt.jl applies boundary conditions to a matrix.
 - Compliance is twice the strain energy and equals $-2\Pi$ at equilibrium, which makes it a natural objective and links element sensitivities to local strain energy.
 - TopOpt.jl's 2D default is plane strain; pass `planestress=true` to compare with the classic plane-stress literature.

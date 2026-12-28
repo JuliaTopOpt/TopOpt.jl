@@ -142,22 +142,6 @@ def _solve_clamped(K, f, node, nely, ndof):
     return u
 
 
-def cantilever_solution(nelx=60, nely=30, nu=0.3):
-    """The chapter's listing problem: unit-square Q4, clamped left edge, unit point load at mid-right."""
-    K, conn, node, ndof = _structured(nelx, nely, nu=nu)
-    f = np.zeros(ndof)
-    f[2 * node(nelx, nely // 2) + 1] = -1.0
-    u = _solve_clamped(K, f, node, nely, ndof)
-    D = 1 / (1 - nu ** 2) * np.array([[1, nu, 0], [nu, 1, 0], [0, 0, (1 - nu) / 2]])
-    dN = 0.25 * np.array([[-1, 1, 1, -1], [-1, -1, 1, 1.0]]) * 2   # centroid, unit square (J = I/2)
-    B = np.zeros((3, 8))
-    B[0, 0::2] = dN[0]; B[1, 1::2] = dN[1]; B[2, 0::2] = dN[1]; B[2, 1::2] = dN[0]
-    s = (D @ B @ u[conn].T).T
-    vm = np.sqrt(s[:, 0] ** 2 - s[:, 0] * s[:, 1] + s[:, 1] ** 2 + 3 * s[:, 2] ** 2)
-    xy = np.array([[i, j] for i in range(nelx + 1) for j in range(nely + 1)], float)
-    return dict(u=u, xy=xy, conn=conn, vm=vm.reshape(nelx, nely), c=float(f @ u))
-
-
 def refinement(levels=(1, 2, 4, 8, 16, 32), L=4.0, H=1.0, nu=0.3, P=1.0):
     """Tip deflection of a clamped L x H plane-stress beam under a uniform end shear (total P)."""
     out = []
