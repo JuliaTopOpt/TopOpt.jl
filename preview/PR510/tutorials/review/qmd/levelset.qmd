@@ -1,0 +1,388 @@
+---
+title: "Level-Set Topology Optimization (OpenLSTO)"
+toc: true
+---
+
+> **Theory:** [The Level-Set Method](../book/12-levelset.html) (signed distance, shape sensitivities, velocity extension, the Newton step on the area). Prerequisite: [SIMP](simp.html).
+
+[← Back to tutorials](index.html)
+
+## Description
+
+Level-set topology optimization represents the design implicitly: the
+structure is the region where a signed-distance function φ is positive, and
+its boundary is the zero contour φ = 0. Shape sensitivities move that
+boundary. The **geometry** is therefore always crisp. The **analysis** is not
+quite: cells cut by the boundary enter the finite element model with their
+material area fraction (the "ersatz material" approach), so a one-cell-wide
+band of intermediate stiffness follows the boundary.
+
+This tutorial uses the `TopOpt.OpenLSTO` submodule, a self-contained Julia
+translation of [OpenLSTO](https://github.com/M2DOLab/OpenLSTO). We solve
+
+- **compliance minimization** on a cantilever (left edge fixed, downward load
+  at the midpoint of the right edge) under an area-fraction constraint, and
+- **stress minimization** on an L-beam, minimizing the p-norm of the von Mises
+  stress under an area-fraction constraint.
+
+For the level set as a design representation on TopOpt's own problems
+(density-based comparisons, domain masks, shared-FEA drivers), see
+[Level-Set as a Design Representation](levelset_representations.html).
+
+## Setup
+
+```{julia}
+#| output: false
+include("_tutorial_helpers.jl")
+tutorial_setup()
+using TopOpt.OpenLSTO
+```
+
+Two small plotting functions for level sets. `phi_axis!` draws φ on the
+level-set grid as a diverging heatmap (blue φ > 0, material; red φ < 0, void)
+with the zero contour in black. `phi_strip` puts several level sets side by
+side.
+
+```{julia}
+#| output: false
+function phi_matrix(ls)
+    m = ls.mesh
+    return reshape(copy(ls.signedDistance), m.width + 1, m.height + 1)  # x fastest
+end
+
+function phi_axis!(gp, ls; title="", clim=4.0, boundary=nothing)
+    m = ls.mesh
+    xs, ys = 0:(m.width), 0:(m.height)
+    φ = phi_matrix(ls)
+    ax = Axis(gp; title=title, aspect=DataAspect(), titlesize=12)
+    hidedecorations!(ax)
+    hm = heatmap!(ax, xs, ys, φ; colormap=:RdBu, colorrange=(-clim, clim))
+    contour!(ax, xs, ys, φ; levels=[0.0], color=:black, linewidth=1.5)
+    if boundary !== nothing
+        pts = boundary.points
+        scatter!(ax, [p.coord.x for p in pts], [p.coord.y for p in pts];
+            color=[p.velocity for p in pts], colormap=:viridis, markersize=5)
+    end
+    return ax, hm
+end
+
+function phi_strip(level_sets, titles; width=1000, ncols=length(level_sets), clim=4.0)
+    m = first(level_sets).mesh
+    nrows = cld(length(level_sets), ncols)
+    panel_h = width / ncols * m.height / m.width
+    fig = Figure(; size=(width, round(Int, nrows * (panel_h + 40) + 60)))
+    local hm
+    for (k, (ls, t)) in enumerate(zip(level_sets, titles))
+        _, hm = phi_axis!(fig[fld1(k, ncols), mod1(k, ncols)], ls; title=t, clim=clim)
+    end
+    Colorbar(fig[nrows + 1, 1:ncols], hm; vertical=false, label="φ (clipped)", flipaxis=false)
+    return png(fig)
+end
+```
+
+## The initial holes
+
+The level set has to start from *some* geometry, and the result depends on
+it. Level-set methods (without hole nucleation) can merge and remove holes
+but not create them. The default "Swiss cheese" seed needs a mesh of at least
+about 75×75. For other meshes, pass your own `LevelSetHole(x, y, r)` list:
+centre (x, y) and radius r, in element units.
+
+```{julia}
+#| label: fig-levelset-setup
+#| fig-cap: "The cantilever and the initial level set: the left edge is clamped (black) and a downward load acts at the middle of the right edge (orange). Blue φ > 0 is material, red φ < 0 is void, and the black line is the zero contour."
+nelx, nely = 80, 40
+holes = [LevelSetHole(x, y, 4) for (x, y) in
+         ((16, 8), (32, 8), (48, 8), (24, 16), (40, 16), (56, 16), (16, 24), (32, 24), (48, 24))]
+ls0 = LevelSet(LevelSetMesh(nelx, nely), holes, 0.5, 6, false)
+fig = Figure(; size=(640, 400))
+ax, hm = phi_axis!(fig[1, 1], ls0; title="initial level set (9 holes of radius 4), supports and load")
+lines!(ax, [0, 0], [0, nely]; color=:black, linewidth=6)                  # clamped left edge
+arrows2d!(ax, [Point2f(nelx, nely / 2 + 9)], [Vec2f(0, -9)]; color=:darkorange, shaftwidth=3, tipwidth=12)
+text!(ax, 1, nely - 1; text="clamped", align=(:left, :top), fontsize=12)
+text!(ax, nelx - 1, nely / 2 + 9; text="load", align=(:right, :center), fontsize=12, color=:darkorange)
+Colorbar(fig[2, 1], hm; vertical=false, label="φ (clipped)", flipaxis=false)
+png(fig)
+```
+
+The seed is lopsided on purpose: there are no holes in the top quarter or the
+right third of the domain. Watch what the optimizer does with that.
+
+## Compliance minimization
+
+`compliance_minimization` runs the full loop: discretize the boundary,
+compute area fractions, run the FE solve, compute boundary sensitivities,
+take the Newton step for the area constraint, and advect φ.
+
+```{julia}
+phis = Vector{Vector{Float64}}()   # φ after every iteration, recorded by the callback
+t = @elapsed result = compliance_minimization(; nelx=nelx, nely=nely, holes=holes, verbose=false,
+    callback=(ls, k) -> push!(phis, copy(ls.signedDistance)))
+println("iterations: ", length(result.objectives), "  (", round(t; digits=1), " s)")
+println("final compliance: ", round(result.objectives[end]; digits=4))
+println("final area fraction: ", round(result.areas[end]; digits=4), "  (target 0.5)")
+```
+
+The returned `LevelSetResult` holds the final level set and its boundary,
+the FE study and sensitivities, and the per-iteration objective and area
+histories:
+
+```{julia}
+#| label: fig-levelset-history
+#| fig-cap: "Compliance and area fraction per iteration."
+plot_history(["compliance" => result.objectives, "area fraction" => result.areas])
+```
+
+This is the characteristic level-set history. The start design is far too
+heavy (area fraction above 0.8), so the first iterations remove material as
+fast as the move limit allows, and the compliance *rises* while they do. Once
+the area constraint is met, the compliance falls as material moves from
+lightly to heavily stressed regions at constant area.
+
+### Boundary evolution
+
+> **Theory:** [Level-Set Methods, *Transport equation*](../book/12-levelset.html#transport-equation).
+
+The `callback` keyword of `compliance_minimization` is called as
+`callback(level_set, k)` at the end of every iteration, after the boundary
+update. The run above used it to copy φ every iteration into `phis`; the
+copy matters, because the same `level_set` object is updated in place.
+`phi_axis!` only reads the `mesh` and `signedDistance` fields, so a named
+tuple with those two fields stands in for a level set:
+
+```{julia}
+#| label: fig-levelset-evolution
+#| fig-cap: "The level set φ and its zero contour (black) after k iterations."
+ks = filter(<=(length(phis)), [5, 15, 30, 60])
+snaps = [(; mesh=ls0.mesh, signedDistance=phis[k]) for k in ks]
+phi_strip([ls0; snaps; result.level_set], ["start"; ["k = $k" for k in ks]; "final"]; ncols=3)
+```
+
+The animation shows every recorded iteration: watch the holes grow, merge
+and vanish while the compliance (right) first rises during the material
+removal and then falls.
+
+```{julia}
+#| label: fig-levelset-animation
+#| fig-cap: "Boundary evolution of the cantilever run: φ (blue material, red void) and its zero contour after each iteration, with the compliance history; the red dot marks the compliance of the design shown."
+nfr = length(phis) - 1                 # frame k shows φ after k iterations, whose compliance is objectives[k + 1]
+frames = 1:max(1, cld(nfr, 150)):nfr   # at most about 150 frames
+mls = ls0.mesh
+xs_ls, ys_ls = 0:(mls.width), 0:(mls.height)
+k_obs = Observable(first(frames))
+φ_obs = @lift reshape(phis[$k_obs], mls.width + 1, mls.height + 1)
+fig = Figure(; size=(900, 330))
+ax = Axis(fig[1, 1]; aspect=DataAspect(), title=@lift("after $($k_obs) iterations"))
+hidedecorations!(ax)
+heatmap!(ax, xs_ls, ys_ls, φ_obs; colormap=:RdBu, colorrange=(-4, 4))
+contour!(ax, xs_ls, ys_ls, φ_obs; levels=[0.0], color=:black, linewidth=1.5)
+ax2 = Axis(fig[1, 2]; xlabel="iteration", ylabel="compliance")
+lines!(ax2, 1:length(result.objectives), result.objectives; color=:gray40)
+scatter!(ax2, @lift([Point2f($k_obs + 1, result.objectives[$k_obs + 1])]); color=:firebrick, markersize=10)
+colsize!(fig.layout, 1, Relative(0.62))
+mp4 = tempname() * ".mp4"
+CairoMakie.activate!()  # record frames with CairoMakie, as png() does
+try
+    record(fig, mp4, frames; framerate=12) do k
+        k_obs[] = k
+    end
+finally
+    WGLMakie.activate!(; resize_to=:parent)
+end
+Base.HTML("<video controls loop muted autoplay playsinline style=\"width:100%;max-width:900px\" " *
+     "src=\"data:video/mp4;base64,$(base64encode(read(mp4)))\"></video>")
+```
+
+The holes grow and merge. Void also enters from the domain edge, at the
+right-hand corners and the middle of the left edge, and bars form between the
+voids. No hole opens in the interior where the seed had none. The voids in the
+hole-free right third and the corners came in from the domain edge and from
+neighbouring holes that grew.
+
+### The final design
+
+```{julia}
+#| label: fig-levelset-final
+#| fig-cap: "Left: the final φ with the discretized boundary points, coloured by their normal velocity in the last step. Right: the cell area fractions the FE model sees."
+fig = Figure(; size=(1000, 300))
+_, hm = phi_axis!(fig[1, 1], result.level_set; title="φ, zero contour, boundary points", boundary=result.boundary)
+af = area_fractions(result)
+ax = Axis(fig[1, 2]; title="area fractions (FE stiffness weights)", aspect=DataAspect(), titlesize=12)
+hidedecorations!(ax)
+heatmap!(ax, 0.5:1:nelx, 0.5:1:nely, reshape(af, nelx, nely); colormap=Reverse(:grays), colorrange=(0, 1))
+println("cells with 0.01 < area fraction < 0.99: ", count(a -> 0.01 < a < 0.99, af), " of ", length(af))
+png(fig)
+```
+
+The left panel is the design: a sharp contour. The right panel is what the
+FE model analyses: the cut cells carry fractional stiffness, so the printed
+number of cells sit between void and solid. They all lie on the boundary,
+unlike the gray regions of a SIMP design.
+
+`visualize(::LevelSetResult)` shows the same area fractions in the
+interactive SIMP viewer, with the load and support arrows:
+
+```{julia}
+#| label: fig-levelset
+#| fig-cap: "Level-set compliance minimization: cantilever design in the shared viewer."
+display_app(show_scene(result))
+```
+
+## Hole nucleation
+
+With `hole_nucleation=true`, `compliance_minimization` can also *create*
+holes, using a port of OpenLSTO's `projects/hole_creation`. It does so only
+after the first 5 iterations and while the area is more than 5% above the
+target. It then opens holes where the sensitivity says material is least
+useful. Here we compare the same 40×20 problem with and without nucleation,
+starting from the same small holes:
+
+```{julia}
+#| label: fig-levelset-nucleation
+#| fig-cap: "The same start, without (top) and with (bottom) hole nucleation, after k iterations."
+small_holes = [LevelSetHole(x, y, 2) for (x, y) in
+               ((8, 4), (16, 4), (24, 4), (12, 8), (20, 8), (28, 8), (8, 12), (16, 12), (24, 12))]
+run_hn(hn, k) = compliance_minimization(; nelx=40, nely=20, holes=small_holes,
+    hole_nucleation=hn, max_iterations=k, verbose=false)
+ks_h = [6, 10, 20, 80]
+lsets, titles = Any[], String[]
+for hn in (false, true), k in ks_h
+    r = run_hn(hn, k)
+    push!(lsets, r.level_set)
+    push!(titles, (hn ? "nucleation" : "no nucleation") * ", k = $(length(r.objectives))")
+end
+phi_strip(lsets, titles; ncols=4, width=1100, clim=2.0)
+```
+
+```{julia}
+for hn in (false, true)
+    r = run_hn(hn, 300)
+    println(rpad(hn ? "with nucleation:" : "without nucleation:", 21), length(r.objectives),
+        " iterations, compliance ", round(r.objectives[end]; digits=4), ", area ", round(r.areas[end]; digits=3))
+end
+```
+
+Without nucleation, the only way to lose area is to grow the seeded holes.
+With it, small new holes appear at iteration 6, the first iteration that
+allows nucleation, in low-sensitivity regions (the white contours in the
+k = 6 panel). The two runs end in slightly different layouts. Their areas
+also differ slightly, so compare the printed compliances with that in mind.
+
+## Stress minimization (L-beam)
+
+`stress_minimization` minimizes the p-norm of the von Mises stress on an
+L-beam (top edge fixed, downward load on the right edge at 2/5 height):
+
+```{julia}
+t = @elapsed lresult = stress_minimization(;
+    nelx=40, nely=40, max_iterations=40,
+    holes=[LevelSetHole(8, 8, 5), LevelSetHole(8, 20, 5), LevelSetHole(20, 8, 5)],
+    verbose=false,
+)
+println("iterations: ", length(lresult.objectives), "  (", round(t; digits=1), " s)")
+println("final p-norm stress: ", round(lresult.objectives[end]; digits=4))
+println("max von Mises stress: ", round(lresult.sensitivities.von_mises_max; digits=4))
+```
+
+```{julia}
+#| label: fig-levelset-stress-history
+#| fig-cap: "L-beam: φ after 40 iterations, and the objective and area histories."
+fig = Figure(; size=(1000, 360))
+phi_axis!(fig[1:2, 1], lresult.level_set; title="φ after 40 iterations")
+ax1 = Axis(fig[1, 2]; ylabel="p-norm stress")
+lines!(ax1, lresult.objectives; linewidth=2)
+ax2 = Axis(fig[2, 2]; ylabel="area fraction", xlabel="iteration")
+lines!(ax2, lresult.areas; linewidth=2)
+png(fig)
+```
+
+Forty iterations on a 40×40 mesh are a short demonstration, not a converged
+stress design (the default is up to 500 iterations). The history shows it: the
+area is still falling toward the 0.4 target, and the p-norm stress rises
+again as material is removed. Run it longer to see
+the boundary round off the re-entrant corner. The shared viewer shows the
+area fractions with the L-beam's own load and supports:
+
+```{julia}
+#| label: fig-levelset-stress
+#| fig-cap: "Level-set stress minimization: L-beam design"
+display_app(show_scene(lresult))
+```
+
+## 3D level-set (API demonstration)
+
+A 3D level-set solver discretizes the boundary with marching cubes and drives
+a trilinear-hex FE solve; the final surface can be exported as an STL. The
+runs below use a 10×4×4 grid and 4 iterations to show the API in seconds.
+They are **not converged designs**; use a finer grid and the default
+iteration limit for real results.
+
+```{julia}
+#| output: false
+r3 = compliance_minimization_3d(; nelx=10, nely=4, nelz=4, max_iterations=4, verbose=false)
+stl = write_stl(r3.level_set, joinpath(mktempdir(), "mystlfile.stl"))
+```
+
+```{julia}
+println("compliance after 4 iterations: ", round(r3.compliances[end]; digits=4))
+println("wrote ", r3.level_set.num_triangles, " triangles to ", stl)
+```
+
+By default only the load region is pinned solid, matching the upstream
+`projects/3d/comp_min.cpp`. The optimizer can then erode material from the
+left-face supports. To keep material on the supports, pass `pin_support`:
+
+- `pin_support=:soft` assigns the support boundary a large sensitivity
+  (analogous to the load pin), keeping the support mostly solid.
+- `pin_support=:hard` clamps the signed distance on the support face so the
+  contour cannot recede past it, keeping the support fully solid.
+
+```{julia}
+#| output: false
+r3_hard = compliance_minimization_3d(; nelx=10, nely=4, nelz=4, max_iterations=4, pin_support=:hard, verbose=false)
+```
+
+```{julia}
+# The left-face (support) layer: cells with x = 0 (10 x 4 x 4 grid).
+x0 = [r3_hard.level_set.volumefraction_vector[10j + 40k + 1] for j in 0:3, k in 0:3]
+println("hard-pinned support layer mean: ", round(sum(x0) / 16; digits=3))
+```
+
+```{julia}
+#| label: fig-levelset-3d
+#| fig-cap: "3D level-set API demonstration (10×4×4, 4 iterations; not converged)"
+display_app(show_scene(r3.level_set))
+```
+
+```{julia}
+#| label: fig-levelset-3d-hard
+#| fig-cap: "The same with hard-pinned supports (not converged)"
+display_app(show_scene(r3_hard.level_set))
+```
+
+## Exporting the design
+
+The OpenLSTO module mirrors OpenLSTO's own VTK/TXT writers for the level-set
+function and area fractions:
+
+```{julia}
+#| output: false
+out = mktempdir()
+save_level_set_vtk(result.level_set, 1; output_directory=out)
+save_area_fractions_vtk(result.level_set.mesh, 1; output_directory=out)
+save_boundary_segments_txt(result.boundary, 1; output_directory=out)
+```
+
+```{julia}
+println(readdir(out))
+```
+
+## Try this
+
+- **Change the seed.** Use 3 large holes instead of 9 small ones and compare
+  the final compliance; the level-set result depends on the initial topology.
+- **Start from a solid domain** (`holes = LevelSetHole[]`) with and without
+  `hole_nucleation`; without it, the only way to remove material is from the
+  outer boundary.
+- **Lower `move_limit`** to 0.1 and compare the histories: smaller steps,
+  more iterations, a smoother compliance curve.
