@@ -192,7 +192,7 @@ which methods evaluate only feasible points, which approach the boundary from
 outside, and which one never touches the boundary until the very end.
 :::
 
-![**Five optimizers on one problem** (computed). Minimize $(x_1-1.8)^2+2(x_2-1.6)^2$ subject to $x_1^2+x_2^2\le2$ and $0\le x\le2$, from $x^0=(0.25,0.3)$; the shaded disc is the feasible set. SQP with an exact Hessian and $\ell_1$ merit needs 6 steps to $10^{-8}$; MMA87 is within $10^{-3}$ after 4 steps; the log-barrier method stays strictly inside and follows the central path (faint teal); the augmented Lagrangian ($r=2$) and the quadratic penalty ($r=1\ldots1000$) approach from outside. All reach $x^*=(0.9149,1.0784)$ with $\lambda^*=0.9674$; the augmented Lagrangian recovers $\lambda=0.9674$ at fixed $r$, while the pure penalty still violates the constraint by $9.7\times10^{-4}$ at $r=1000$. Takeaway: the methods differ less in where they end than in which side of the constraint they travel on, which matters when infeasible designs cannot be analysed.](figures/05-optimizers/optimizer_zoo.png){#fig-optimizer-zoo}
+![**Five optimizers on one problem** (computed). Minimize $(x_1-1.8)^2+2(x_2-1.6)^2$ subject to $x_1^2+x_2^2\le2$ and $0\le x\le2$, from $x^0=(0.25,0.3)$; the shaded disc is the feasible set. SQP with an exact Hessian and $\ell_1$ merit needs 6 steps to $10^{-8}$; MMA87 is within $10^{-3}$ after 4 steps; the log-barrier method stays strictly inside and follows the central path (faint teal); the augmented Lagrangian ($r=2$) and the quadratic penalty ($r=1\ldots1000$) approach from outside. The lower plot makes the side visible: it shows the constraint value $g(x_k)=x_1^2+x_2^2-2$ at every iterate on a signed logarithmic axis, positive (infeasible) above the dashed line and negative (feasible) below. MMA and the barrier stay inside, SQP overshoots once at $k=2$ and then lands on the boundary, and the augmented Lagrangian and penalty iterates stay outside until they converge. All reach $x^*=(0.9149,1.0784)$ with $\lambda^*=0.9674$; the augmented Lagrangian recovers $\lambda=0.9674$ at fixed $r$, while the pure penalty still violates the constraint by $9.7\times10^{-4}$ at $r=1000$. Takeaway: the methods differ less in where they end than in which side of the constraint they travel on, which matters when infeasible designs cannot be analysed.](figures/05-optimizers/optimizer_zoo.png){#fig-optimizer-zoo}
 
 ## Optimality conditions
 
@@ -270,11 +270,11 @@ complexity (the work grows only polynomially with problem size and accuracy,
 not exponentially) in the problem dimension and required accuracy, governed by
 the self-concordant barrier parameter [@NesterovNemirovskii1994; @Wright1997].
 
-![A two-dimensional cone $K$, its dual $K^*$, and its polar $K^\circ=-K^*$ (schematic). The dual cone collects $y$ with $y^{\mathsf T}x\ge0$ on $K$; the polar cone flips that sign.](figures/05-optimizers/cones_duality.png){#fig-cones-duality}
+![A two-dimensional cone $K$, its dual $K^*$, and its polar $K^\circ=-K^*$ (schematic). The dual cone collects every $y$ with $y^{\mathsf T}x\ge0$ for all $x\in K$, that is, every direction within $90^\circ$ of all of $K$ (the sample pair $x\in K$, $y\in K^*$ is $38^\circ$ apart). Each edge of $K^*$ is therefore an edge of $K$ turned by $90^\circ$, as the right-angle mark shows; a narrow $K$ has a wide dual. The polar cone flips the sign.](figures/05-optimizers/cones_duality.png){#fig-cones-duality}
 
 ![**Three standard cones.** The nonnegative orthant $\mathbb R^3_+$, the second-order cone $\|y\|\le t$, and the cone of $2\times2$ positive semidefinite matrices $\begin{pmatrix}a&b\\b&c\end{pmatrix}$, drawn in coordinates $(a,b,c)$; its axis is $a=c$, $b=0$. All three are self-dual ($K^*=K$). The $2\times2$ PSD cone is a rotated second-order cone; for larger matrices it is the feasible set of the buckling constraint $S(x)\succeq0$ used in [Buckling Constraints](08-buckling.qmd). Takeaway: linear, second-order cone and semidefinite programs differ only in which of these cones the variables must lie in.](figures/05-optimizers/standard_cones.png){#fig-standard-cones}
 
-![**Penalization makes the design problem nonconvex** (computed). Two bars in parallel carry one load; $k=\rho_1^p+0.8\rho_2^p$, compliance $c=1/k$, volume $\rho_1+\rho_2=1$. Left: $\log_{10}c$ for $p=3$ over the unit square. Right: $c$ along the volume line, $t=\rho_1$. With $p=1$ the curve is convex with one minimum at $t=1$; with $p=3$ it has a local minimum at $t=0$ ($c=1.25$) and the global one at $t=1$ ($c=1$). Takeaway: a gradient method started near $t=0$ stops at the worse design; SIMP trades convexity for nearly 0/1 answers.](figures/05-optimizers/convex_nonconvex.png){#fig-convex-nonconvex}
+![**Penalization makes the design problem nonconvex** (computed). Two bars in parallel carry one load; $k=\rho_1^p+0.8\rho_2^p$, compliance $c=1/k$, volume $\rho_1+\rho_2=1$. Left: $c$ for $p=3$ over the unit square (log colour scale); the feasible designs lie on the orange volume line, from $t=0$ (all material in bar 2) to $t=1$ (all in bar 1). Right: $c$ along that line, $t=\rho_1$. With $p=1$ the curve is convex with one minimum at $t=1$. With $p=3$ it rises far above the chord joining its ends (dashed), which a convex function never does; it has a local minimum at $t=0$ ($c=1.25$), where every feasible move raises $c$, and the global one at $t=1$ ($c=1$). Takeaway: a gradient method started near $t=0$ stops at the worse design; SIMP trades convexity for nearly 0/1 answers.](figures/05-optimizers/convex_nonconvex.png){#fig-convex-nonconvex}
 
 ### The Lagrangian and the KKT conditions
 
@@ -345,7 +345,7 @@ multiplier, which is complementary slackness. Bounds are just two additional
 inequalities, $x_k^{\mathrm{L}}-x_k\le0$ and $x_k-x_k^{\mathrm{U}}\le0$, with multipliers $\nu_k$ and
 $\omega_k$. This is the algebraic form of the normal-cone condition $\nabla J(x)\in -N_{\mathcal F}(x)$, where $\mathcal F$ is the feasible set.
 
-![**The KKT conditions as a balance of gradients** (computed for $J=(x-a)^{\mathsf T}Q(x-a)$, $Q=\operatorname{diag}(1,2)$, and linear constraints $g_i(x)=n_i^{\mathsf T}x-b_i\le0$). Orange: the pull $-\nabla J$; blue: the wall reactions $-\lambda_i\nabla g_i$. Interior minimum: $\nabla J=0$ and the untouched wall has $\lambda_1=0$. One active constraint: the contour is tangent to the wall and $\lambda_1=2.25$. Corner: $-\nabla J$ lies in the cone of the two active normals, $\lambda_1=3.22$, $\lambda_2=4.59$. Last panel: $-\nabla J$ is not a nonnegative combination of the active normals, and the green arrow is a feasible descent direction, so the point is not a minimizer. Takeaway: at a KKT point the pull of the objective is cancelled by pushes, never pulls, of the walls it touches.](figures/05-optimizers/kkt_geometry.png){#fig-kkt-geometry}
+![**The KKT conditions as a balance of gradients** (computed for $J=(x-a)^{\mathsf T}Q(x-a)$, $Q=\operatorname{diag}(1,2)$, and linear constraints $g_i(x)=n_i^{\mathsf T}x-b_i\le0$). Orange: the pull $-\nabla J$; blue: the wall reactions $-\lambda_i\nabla g_i$. Interior minimum: $\nabla J=0$ and the untouched wall has $\lambda_1=0$. One active constraint: the contour is tangent to the wall and $\lambda_1=2.25$. Corner: $-\nabla J$ lies in the cone of the two active normals, $\lambda_1=3.22$, $\lambda_2=4.59$; the dashed parallelogram adds the two pushes, and their sum is exactly opposite the orange pull. Last panel: $-\nabla J$ is not a nonnegative combination of the active normals, and the green arrow is a feasible descent direction, so the point is not a minimizer. Takeaway: at a KKT point the pull of the objective is cancelled by pushes, never pulls, of the walls it touches.](figures/05-optimizers/kkt_geometry.png){#fig-kkt-geometry}
 
 **A mechanical picture.** Imagine a ball rolling downhill on the objective
 landscape inside a room whose walls are the constraints. It comes to rest
@@ -413,7 +413,7 @@ interior-point methods treat equalities separately from inequalities and why
 MMA's standard convergence analysis, which assumes a feasible interior, does
 not apply directly to nonlinear equality constraints.
 
-![**When the KKT conditions fail at a true minimizer.** Left: $\min x$ subject to $x^2\le0$; the only feasible point is 0 and $\nabla g_1(0)=0$. Middle: $\min x_2$ inside two tangent discs; the feasible set is the touching point, the two constraint gradients are parallel, and $-\nabla J$ is perpendicular to both. Right: Kuhn and Tucker's cusp, $\min -x_1$ with active gradients $(0,1)$ and $(0,-1)$ at $x^*=(1,0)$, which cannot produce $-\nabla J=(1,0)$. Takeaway: LICQ and MFCQ fail in all three; the minimizer exists but no multipliers do, so a KKT-based solver cannot certify it.](figures/05-optimizers/cq_failures.png){#fig-cq-failures}
+![**When the KKT conditions fail at a true minimizer.** Left: $\min x$ subject to $x^2\le0$; the only feasible point is 0 and $\nabla g_1(0)=0$. Middle: $\min x_2$ inside two tangent discs, $g_1=(x_1+1)^2+x_2^2-1\le0$ and $g_2=(x_1-1)^2+x_2^2-1\le0$; the feasible set is the touching point, each gradient points out of its own disc, so the two are parallel (and opposite), and $-\nabla J$ is perpendicular to both. Right: Kuhn and Tucker's cusp, $\min -x_1$ subject to $g_1=x_2-(1-x_1)^3\le0$ and $g_2=-x_2\le0$, with active gradients $(0,1)$ and $(0,-1)$ at $x^*=(1,0)$, which cannot produce $-\nabla J=(1,0)$. Takeaway: LICQ and MFCQ fail in all three; the minimizer exists but no multipliers do, so a KKT-based solver cannot certify it.](figures/05-optimizers/cq_failures.png){#fig-cq-failures}
 
 ### Second-order conditions
 
@@ -466,7 +466,7 @@ is the continuum descendant of the classical *fully stressed design*, in
 which every member carries its allowable stress under some load case (see
 [Truss Optimization](10-truss.qmd)).
 
-![The KKT conditions of minimum compliance on a converged $90\times30$ cantilever (computed with TopOpt.jl and the 88-line OC update). Left: the design. Right: the marginal value $B_e=-(\partial c/\partial x_e)/(\lambda v_e)$ on a log scale: $B_e>1$ on solid elements held at their upper bound, $B_e<1$ on void elements, and $B_e=1$ on the few gray elements.](figures/05-optimizers/uniform_energy_density.png){#fig-uniform-energy-density}
+![The KKT conditions of minimum compliance on a converged $90\times30$ cantilever (computed with TopOpt.jl and the 88-line OC update). Left: the design. Right: the marginal value $B_e=-(\partial c/\partial x_e)/(\lambda v_e)$ on a log scale: $B_e>1$ on solid elements held at their upper bound, $B_e<1$ on void elements, and $B_e=1$ on the few gray elements (38 of 2700 have $0.05<x_e<0.95$, and on them $0.99\le B_e\le1.01$). $B_e$ is the compliance reduction an element buys per unit of volume, measured in units of the volume price $\lambda$.](figures/05-optimizers/uniform_energy_density.png){#fig-uniform-energy-density}
 
 OC turns $B_e=1$ into an update: if $B_e>1$ the element is worth more than
 it costs, so increase $x_e$; if $B_e<1$, decrease it:
@@ -594,7 +594,59 @@ the optimal value $1$.
 **Sweeping the multiplier (animation, computed).** For $\min x^2$ subject to $1-x\le0$, the left panel shows $\mathcal L(x,\lambda)=x^2+\lambda(1-x)$ and its minimizer $x(\lambda)=\lambda/2$; the right panel traces the dual function $d(\lambda)=\lambda-\lambda^2/4$. At $\lambda=1$ the minimizer $x=0.5$ is infeasible but $d=0.75$ is still a valid lower bound; at $\lambda^*=2$ the minimizer is $x=1$, feasible, and $d=J^*=1$; beyond it the price is too high, $x(\lambda)$ overshoots the bound and $d$ falls again. Takeaway: the dual problem searches for the price at which the relaxed minimizer just satisfies the constraint.
 :::
 
-![**Duality in pictures** (computed). Left: the Lagrangian $x^2+\lambda(1-x)$ has a saddle at $(x,\lambda)=(1,2)$: a minimum in $x$ along $\lambda=2$ and a maximum in $\lambda$ along $x=1$. Middle and right: the set $\mathcal G=\{(g(x),J(x))\}$; the dual value is the intercept at $g=0$ of the best line $J+\lambda g=d$ lying below $\mathcal G$. In the convex problem the line touches $\mathcal G$ at its feasible end, $d^*=J^*=1$ with $\lambda^*=2$. In the nonconvex problem $J=x^4-x^2+0.2x$, $g=-x$, the best line has $\lambda^*=0.20$ and $d^*=-0.250<J^*=-0.114$. Takeaway: a duality gap appears when $\mathcal G$ is not convex and no supporting line can reach the feasible optimum.](figures/05-optimizers/duality_geometry.png){#fig-duality-geometry}
+#### Duality as a picture
+
+@fig-duality-geometry draws the same ideas in a plane where they can be
+seen. Map every design $x$ to the point $(g(x),J(x))$: its horizontal
+position is the constraint value and its height the objective. Sweeping $x$
+traces the set $\mathcal G=\{(g(x),J(x))\}$. Both optimal values can be read
+off this set.
+
+- **The primal value $J^\ast$.** The feasible designs are the points of
+  $\mathcal G$ with $g\le0$, the part left of the vertical axis. $J^\ast$ is
+  the height of the *lowest* of these points. If the constraint is active at
+  the optimum, that point lies on the axis $g=0$; if it is inactive, it lies
+  to the left of the axis, inside the feasible region.
+- **The dual value $d(\lambda)$.** For a fixed $\lambda\ge0$, every line
+  $J+\lambda g=c$ has slope $-\lambda$ and crosses the axis $g=0$ at height
+  $c$. Minimizing $\mathcal L(x,\lambda)=J(x)+\lambda g(x)$ over all $x$,
+  feasible or not, finds the smallest $c$ reached by a point of
+  $\mathcal G$. Geometrically, slide the line of slope $-\lambda$ up from
+  below until it first touches $\mathcal G$: $d(\lambda)$ is where it then
+  crosses $g=0$.
+- **The dual optimum $d^\ast$.** Maximizing over $\lambda$ tilts the
+  touching line until its crossing at $g=0$ is as high as possible.
+- **Weak duality, seen.** The line lies below every point of $\mathcal G$,
+  so in particular below the lowest feasible point. Since feasible points
+  have $g\le0$, the line at $g=0$ is no higher than at that point when
+  $\lambda\ge0$, so $d(\lambda)\le J^\ast$.
+
+In the convex example ($J=x^2$, $g=1-x$) the line of slope $-2$ touches
+$\mathcal G$ exactly at its feasible end $(0,1)$, so $d^\ast=J^\ast=1$ and
+$\lambda^\ast=2$, the values found above.
+
+The nonconvex example is $J=x^4-x^2+0.2x$ with $g=-x\le0$, that is,
+$x\ge0$.
+
+1. *Primal.* On $x\ge0$, $J'(x)=4x^3-2x+0.2=0$ gives $x\approx0.650$ and
+   $J^\ast\approx-0.114$. The constraint is inactive ($g\approx-0.65<0$), so
+   the lowest feasible point sits left of the axis, at the bottom of the
+   blue dip. The figure carries its height across to $g=0$ with a dashed
+   line so it can be compared with $d^\ast$.
+2. *Dual function at $\lambda=0.2$.* $\mathcal L=x^4-x^2+0.2x-0.2x=x^4-x^2$,
+   whose minimum is $-0.25$, attained at $x=\pm1/\sqrt2$. So
+   $d(0.2)=-0.25$. The line touches $\mathcal G$ twice: at the feasible
+   point $x=0.707$ ($g=-0.707$, $J=-0.109$) and at the *infeasible* point
+   $x=-0.707$ ($g=0.707$, $J=-0.391$).
+3. *Dual optimum.* Steepening the line lowers its crossing at $g=0$ because
+   it pivots on the left contact; flattening it lowers the crossing because
+   it pivots on the right one. So $\lambda^\ast=0.2$ and $d^\ast=-0.250$.
+4. *Gap.* $J^\ast-d^\ast\approx0.136>0$. The line must pass below the deep
+   infeasible dip on the right, which no feasible design can reach, and that
+   holds its crossing below $J^\ast$. No line can rest on $\mathcal G$ at
+   the feasible optimum because $\mathcal G$ is not convex there.
+
+![**Duality in pictures** (computed). Left: the Lagrangian $x^2+\lambda(1-x)$ has a saddle at $(x,\lambda)=(1,2)$: a minimum in $x$ along $\lambda=2$ and a maximum in $\lambda$ along $x=1$. Middle and right: each design $x$ is the point $(g(x),J(x))$ of the set $\mathcal G$; blue marks the feasible part ($g\le0$), and $J^\ast$ is the height of its lowest point. The orange line is the highest line $J+\lambda g=d$ with all of $\mathcal G$ above it; its height at $g=0$ is the dual value $d^\ast$, and open circles mark where it rests on $\mathcal G$. Convex problem: the line rests on the feasible end $(0,1)$, so $d^\ast=J^\ast=1$ with $\lambda^\ast=2$. Nonconvex problem ($J=x^4-x^2+0.2x$, $g=-x$): the lowest feasible point is at $g\approx-0.65$, inside the feasible region, and the dashed line carries its height $J^\ast=-0.114$ to the axis; the best line ($\lambda^\ast=0.20$) rests on a feasible point and on an infeasible dip at $g\approx0.71$, so $d^\ast=-0.250<J^\ast$. Takeaway: a duality gap appears when $\mathcal G$ is not convex and the line must pass below infeasible points that lie lower than the feasible optimum.](figures/05-optimizers/duality_geometry.png){#fig-duality-geometry}
 
 #### Linear programming and shadow prices
 
@@ -683,7 +735,7 @@ reflects the integer design choice. Nevertheless, the dual has concrete uses:
   with nearly equal objective values bound the remaining suboptimality even
   when neither is exact.
 
-![**The volume multiplier is the slope of $C^*(V)$** (computed with TopOpt.jl and the 88-line OC update on a $90\times30$ cantilever, $p=3$, filter radius 1.5). Blue: the optimal compliance from separate solves at $V=0.30,0.35,0.40,0.41,0.45,0.50,0.55,0.60$, from $c=367.4$ down to $161.1$. Orange: short tangents with slope $-\lambda$, the final OC multiplier of each run (for example $\lambda=1736$ at $V=0.30$, $841$ at $V=0.40$, $251$ at $V=0.60$). From $V=0.40$ to $0.41$ the tangent predicts $\Delta c=-8.41$, the averaged multiplier $-8.02$, and the re-solve gives $-7.84$. Takeaway: each extra percent of material lowers the optimal compliance by about $\lambda/100$, and $\lambda$ falls as $V$ grows.](figures/05-optimizers/shadow_price.png){#fig-shadow-price}
+![**The volume multiplier is the slope of $C^*(V)$** (computed with TopOpt.jl and the 88-line OC update on a $90\times30$ cantilever, $p=3$, filter radius 1.5). Blue: the optimal compliance from separate solves at $V=0.30,0.35,0.40,0.41,0.45,0.50,0.55,0.60$, from $c=367.4$ down to $161.1$. Orange: short tangents with slope $-\lambda$, the final OC multiplier of each run (for example $\lambda=1736$ at $V=0.30$, $841$ at $V=0.40$, $251$ at $V=0.60$). The multiplier is scaled by the number of elements $N=2700$ because the constraint bounds the mean density. The right panel zooms into the boxed region: from $V=0.40$ to $0.41$ the tangent predicts $\Delta c=-8.41$, the averaged multiplier $-8.02$, and the re-solve gives $-7.84$. Takeaway: each extra percent of material lowers the optimal compliance by about $\lambda/100$, and $\lambda$ falls as $V$ grows.](figures/05-optimizers/shadow_price.png){#fig-shadow-price}
 
 #### Primal versus dual at a glance
 

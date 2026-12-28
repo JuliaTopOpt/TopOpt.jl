@@ -43,10 +43,22 @@ TopOpt.jl solver interface, physics variants (heat conduction, trusses), and
 the checks to run before trusting any FEA result. The presentation follows
 the continuum-mechanics derivations in @Tarek2021thesis and the standard
 finite-element texts @Bathe1996, @CookMalkusPlesha1989, @Hughes2000, and
-@ZienkiewiczTaylorZhu2005. TopOpt.jl implements this layer with Ferrite.jl,
-which supplies meshes, shape functions, the numbering of the unknowns,
-numerical integration and assembly; each Ferrite object and TopOpt.jl wrapper
-is named where its idea appears.
+@ZienkiewiczTaylorZhu2005.
+
+::: {.callout-note}
+## Built on Ferrite.jl
+
+The finite-element layer of TopOpt.jl is Ferrite.jl [@Ferritejl], the
+finite-element toolbox by Kristoffer Carlsson, Fredrik Ekre and the
+Ferrite.jl contributors. Ferrite.jl supplies the meshes (`Grid`), the
+numbering of the unknowns (`DofHandler`), the shape functions (`Lagrange`
+interpolations on reference cells), the quadrature rules (`QuadratureRule`),
+the per-element values of shape functions, gradients and $\det J$ at the
+quadrature points (`CellValues`, `FacetValues`), and the supports
+(`ConstraintHandler`, `apply!`). TopOpt.jl builds the problems, element
+matrices, load vectors, assembly, solvers and their derivatives on top of
+these; each Ferrite object is named where its idea appears.
+:::
 
 ## Why the optimizer needs FEA
 
@@ -71,6 +83,21 @@ assembly is reused by the adjoint formulas in [Sensitivities](04-sensitivities.q
 stress measures in [Stress Constraints](07-stress.qmd) (internal force per unit
 area), and by the stability matrix in [Buckling Constraints](08-buckling.qmd)
 (which detects loss of stability under compression).
+
+### The whole chapter in one animation
+
+@fig-fea-pipeline-preview runs one complete finite-element analysis from
+start to finish on a small example: the body of @fig-bvp, meshed with eight
+four-node quadrilaterals. Watch it once now without worrying about the
+details. Each section of this chapter explains one step of it, and
+@fig-fea-pipeline at the end of the chapter replays the whole animation, by
+which point every step should be familiar.
+
+::: {#fig-fea-pipeline-preview}
+{{< video figures/fea/fea_pipeline.mp4 >}}
+
+**A finite-element analysis from start to finish (every number computed with TopOpt.jl; plane strain, $E=1$, $\nu=0.3$, unit pressure).** (1) The domain and its boundary conditions. (2) The mesh: 8 Q4 elements, 15 nodes, 30 unknowns. (3) Each element is mapped to the reference square, its stiffness matrix $K_e$ is integrated with $2\times2$ Gauss points, and $K_e$ is added into the global $K$. (4) The two elements with a loaded edge add their load vectors into $f$. (5) The clamped nodes fix six entries of $u$. (6) The unknowns are reordered, free first. (7) The block equations are simplified with $u_p=0$, and the reactions $r_p$ appear as the force the supports must supply. (8) The solution $u$ moves the nodes. (9) The deformed shape and the support reactions, which balance the applied load.
+:::
 
 ## Strong form of linear elasticity
 
@@ -1480,6 +1507,17 @@ and the assembly loop reuses them for every design update.
 
 ![Isoparametric bilinear quadrilateral (schematic). The same shape functions map the reference square $\xi\in[-1,1]^2$ to a distorted physical element and interpolate $u_h$; red dots are the $2\times2$ Gauss points used to integrate element stiffness.](figures/fea/isoparametric_quadrature.png){#fig-isoparametric-quadrature}
 
+In the pipeline animation, element 1 goes through both steps
+(@fig-pipeline-element): the isoparametric map places it over the reference
+square, and the four Gauss points, fixed on the reference square, each add
+their term $w_q B_q^{\mathsf T}CB_q\det J_q$ to $K_e$.
+
+::: {#fig-pipeline-element}
+{{< video figures/fea/fea_pipeline_element.mp4 >}}
+
+**Pipeline: one element, from the reference square to $K_e$.** Element 1 (purple in the mesh) is pulled out of the mesh. The isoparametric map $x(\xi)=\sum_a M_a(\xi)\,x_a$ sends the reference square onto it; the four tiles show $M_1,\dots,M_4$, each 1 (blue) at its own node and 0 (white) at the other three. A point travelling through the reference square (purple) and its image in the element move together: the circle becomes a distorted loop, and the diagonal becomes a curve, because the map is bilinear (lines of constant $\xi_1$ or $\xi_2$ stay straight; other lines bend unless the element is a parallelogram). Then the $2\times2$ Gauss points (red) appear at $\xi_q=(\pm1/\sqrt3,\pm1/\sqrt3)$ and at their images $x(\xi_q)$, and the $8\times8$ matrix $K_e=\sum_q w_q B_q^{\mathsf T}CB_q\det J_q$ fills one Gauss point at a time (the final sum equals TopOpt.jl's $K_e$). Rows and columns carry the global DOF numbers of the element's nodes; colour shows the entry value on a square-root scale (blue negative, orange positive).
+:::
+
 ### Reading the stress {#sec-stress-reading}
 
 The Gauss points are also the best places to read the stress (@sec-higher-order explains why). In a Q4 element the strain is linear in each reference coordinate, so the stress at the centroid is only an element average. Postprocessors therefore extrapolate the Gauss-point values to the nodes and average them over the elements that share each node. @fig-stress-recovery compares the three readings on a beam.
@@ -1781,7 +1819,7 @@ types are available depends on how the problem is created:
   member.
 
 | Element | Nodes | Ferrite cell type | Created by | Default rule |
-|------------------|---|-----------------------|--------------------|----------|
+|------------------|:-------:|----------------------|--------------------|----------|
 | P1 triangle: linear, constant strain | 3 | `Triangle` | `ElasticityProblem`, `.inp` `CPS3` | order 2 |
 | P2 triangle: quadratic | 6 | `QuadraticTriangle` | `ElasticityProblem`, `.inp` `CPS6` | order 3 |
 | Q4: bilinear | 4 | `Quadrilateral` | built-in 2D, `ElasticityProblem`, `.inp` `CPS4` | $2\times2$ |
@@ -1885,6 +1923,16 @@ is a useful first step.
 
 ![DOFs, sparsity, and ordering (computed). Left: a $2\times2$ mesh with the node-wise numbering of the 88-line code (node $k$ carries DOFs $2k-1$ and $2k$) and the pattern of its $18\times18$ stiffness matrix. Entry $(i,j)$ is nonzero only if DOFs $i$ and $j$ share an element, so 170 of the 324 entries are nonzero. Right: one $10\times3$ mesh (88 DOFs, 972 nonzeros) with a random DOF order and after reverse Cuthill–McKee reordering. The bandwidth falls from 79 to 17; the matrix and the solution are the same.](figures/fea/dof_numbering_spy.png){#fig-dof-spy}
 
+The same rule decides the pattern of the pipeline example
+(@fig-pipeline-assembly): as each element is added, only the rows and
+columns of its own eight DOFs receive numbers.
+
+::: {#fig-pipeline-assembly}
+{{< video figures/fea/fea_pipeline_assembly.mp4 >}}
+
+**Pipeline: assembly.** The rows and columns of element 1's DOFs are highlighted (purple) in the global $30\times30$ matrix, and the 64 entries of $K_e$ are added there, the scatter-add of @fig-assembly-scatter. The other seven elements follow; where elements share nodes, their contributions add. The finished $K$ has 364 nonzero entries out of 900: an entry is nonzero only if its two DOFs share an element.
+:::
+
 ### Row and column convention: test functions index rows
 
 The discrete equation is conventionally written as $A U = F, \qquad A_{ij} = a(\varphi_j,\varphi_i)$, where $A$ is the matrix, $U$ the unknown vector, and $F$ the right-hand side (for the elasticity system these are $K$, $u$, and $f$). Here the test function $\varphi_i$ is associated with row $i$ and the trial
@@ -1987,6 +2035,18 @@ sum(fe -> count(!iszero, fe), ei.fes)        # 0: no penalized (body) loads
 
 (Output from TopOpt.jl 0.18.2.)
 
+In the pipeline example the only load is the pressure on $\Gamma_N$, so only
+the two elements with an edge there contribute to $f$
+(@fig-pipeline-loads). The edge integral is the one-dimensional version of
+the element integral: map the edge to $[-1,1]$, use the two hat functions of
+its end nodes, and sum over two Gauss points.
+
+::: {#fig-pipeline-loads}
+{{< video figures/fea/fea_pipeline_loads.mp4 >}}
+
+**Pipeline: load assembly.** Only elements 7 and 8 have an edge on the loaded part of $\Gamma_N$. Each loaded edge is pulled out with its pressure, mapped to the reference edge $[-1,1]$ with the hat functions $N_1$ and $N_2$ of its end nodes, and integrated with two Gauss points: $f_e=\sum_q w_q N_q^{\mathsf T}\bar t\det J_q$ with $\bar t=-p\,n$. Of the 8 entries of $f_e$ only the four DOFs of the edge nodes are nonzero. They are added into $f$, and node 14, shared by both edges, receives two contributions.
+:::
+
 ### Dirichlet conditions
 
 Dirichlet conditions constrain degrees of freedom (mechanical supports) to
@@ -2012,6 +2072,7 @@ system is simply $K_{ff}u_f = f_f$, which is symmetric positive definite (the
 quadratic form $v^{\mathsf T}K_{ff}v$ is positive for every nonzero $v$) when
 the supports remove all rigid-body modes (translations and rotations that
 deform the body without storing energy).
+
 
 ::: {.callout-warning}
 ## Not enough supports means a singular matrix
@@ -2044,11 +2105,30 @@ updates the assembled matrix and vectors, and the boundary helpers described
 below expose the same operations with explicit zero-diagonal or mean-diagonal
 conventions.
 
-The prescribed rows are not wasted. Once $u_f$ is known, the second block row
-gives the **support reactions**, the forces the supports exert on the body:
-$r_p=K_{pf}u_f+K_{pp}u_p-f_p$. This is the finite-element version of the
-reaction forces of statics, and checking that the reactions balance the
-applied loads is a quick sanity test of any model.
+The prescribed rows are not wasted, but they cannot be read as written. The
+values $u_p$ were prescribed, not solved for, so with the applied load $f_p$
+alone the second block row $K_{pf}u_f+K_{pp}u_p=f_p$ generally does **not**
+hold. What is missing is the force the supports themselves apply. Define it
+as the residual of that row,
+
+$$
+r_p = K_{pf}u_f + K_{pp}u_p - f_p ,
+$$
+
+the force needed at the prescribed DOFs for equilibrium; with it the row
+reads $K_{pf}u_f+K_{pp}u_p=f_p+r_p$. These are the **support reactions**, the
+forces the supports exert on the body: the finite-element version of the
+reaction forces of statics. Checking that the reactions balance the applied
+loads is a quick sanity test of any model.
+
+@fig-pipeline-solve carries out the whole Dirichlet treatment on the
+pipeline example, from marking the clamped DOFs to the reactions.
+
+::: {#fig-pipeline-solve}
+{{< video figures/fea/fea_pipeline_solve.mp4 >}}
+
+**Pipeline: supports, partition, solve and reactions.** Nodes 1, 2 and 3 lie on the clamped boundary $\Gamma_D$; each stretch of $\Gamma_D$ turns into the two entries of $u$ it fixes (DOFs 1–6, red). Reordering puts the 24 free DOFs first; the numbers in $K$, $u$ and $f$ are unchanged, only their positions move. Each block row is then read as an equation. Row 2 cannot hold with the applied load $f_p$ alone, because $u_p$ was prescribed rather than solved for; the residual force $r_p$ needed for equilibrium is the support reaction. Substituting $u_p=0$ leaves the $24\times24$ SPD system $K_{ff}u_f=f_f$ and the formula $r_p=K_{pf}u_f-f_p$. The solution moves each node by its two entries of $u$ (drawn at $0.12\times$ the computed size), and the reactions (green) sum to $(+1.088,\,-0.081)$, exactly opposite to the resultant of the applied pressure.
+:::
 
 ![The two block rows of the Dirichlet partition (worked example computed). The free rows give $K_{ff}u_f=f_f-K_{fp}u_p$: the known prescribed values move to the right-hand side (the Dirichlet lift), and with homogeneous supports this is $K_{ff}u_f=f_f$, which is SPD once all rigid-body modes are removed. The prescribed rows give the support reactions. Example: the bar of @fig-bar-assembly with $u_1=0.5$ prescribed and a unit load on node 3 gives $u_2=1.5$, $u_3=2.5$ and the reaction $r_1=-1$, which balances the applied load.](figures/fea/dirichlet_partition.png){#fig-dirichlet-partition}
 
@@ -2401,6 +2481,33 @@ optimization uses many small elements.
 ![](figures/fea/mesh_refinement.png){fig-alt="Four deformed beam meshes from 4x1 to 32x8 with their tip deflections, and a plot of tip deflection against number of DOFs converging toward the Timoshenko value 268.5."}
 
 **Mesh refinement on a clamped $4\times1$ beam under a unit end shear (computed, plane stress, $\nu=0.3$).** With one element through the depth the tip deflection is 180, 33% below the converged value; refining gives 236, 258, 265, 266.6 and 267.1 (8,514 DOFs). The error falls by a factor approaching 4 each time $h$ is halved, the $O(h^2)$ rate of bilinear elements for this quantity, and Richardson extrapolation estimates the limit as 267.3. Timoshenko beam theory gives 268.5 and Euler–Bernoulli theory 256; the small gap to Timoshenko theory is expected, because beam theory idealizes the clamp and the end load differently from the plane-stress model.
+:::
+
+## The whole pipeline, once more {#sec-fea-pipeline}
+
+Every step of @fig-fea-pipeline now has a section behind it:
+
+1. **Domain and boundary conditions:** the strong form.
+2. **Mesh, nodes and DOFs:** Galerkin discretization.
+3. **Reference element and shape functions:** the isoparametric map
+   (@fig-pipeline-element).
+4. **Element stiffness by quadrature:** numerical quadrature
+   (@fig-pipeline-element).
+5. **Assembly and sparsity:** DOFs, sparsity and numbering
+   (@fig-pipeline-assembly).
+6. **Load vector:** load assembly (@fig-pipeline-loads).
+7. **Supports, partition, solve, reactions:** Dirichlet conditions
+   (@fig-pipeline-solve).
+
+In topology optimization this whole pipeline runs once per design iteration.
+Only the element scaling $g(\rho_e)$ changes between runs: the mesh, the
+shape functions, the quadrature points, the sparsity pattern and the
+design-independent loads are computed once and reused.
+
+::: {#fig-fea-pipeline}
+{{< video figures/fea/fea_pipeline.mp4 >}}
+
+**The whole pipeline again.** Domain → mesh → element stiffness by quadrature on the reference square → assembly → load assembly → Dirichlet DOFs → partition → substitution of $u_p=0$ and the solve → nodal displacements → deformed shape and support reactions. Every number computed with TopOpt.jl (plane strain, $E=1$, $\nu=0.3$, unit pressure); the same animation as @fig-fea-pipeline-preview.
 :::
 
 ## Notation
