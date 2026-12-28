@@ -655,7 +655,10 @@ class NLNewton(Scene):
         nr = np.array(d["newton_r"]) * 1000  # same residual component as the curve
         side = rounded_panel([5.25, -0.55], 3.5, 5.75)
         tt = T("|R| per iteration", 20, INK, BOLD).move_to([5.25, 1.85, 0])
-        self.add(head, panel, ax, zero, curve, side, tt)
+        key = M(f"<span foreground='{BLUE}'>blue: residual R(v)</span>\n<span foreground='{ORANGE}'>● R at the iterate</span>\n"
+                f"<span foreground='{ORANGE}'>— tangent step</span>\n● next iterate (tangent hits 0)", 15, INK)
+        key.next_to(c2p(0.165, 6.2), DR, buff=0)
+        self.add(head, panel, ax, zero, curve, side, tt, key)
         self.wait(0.5)
         rows = VGroup()
         for k in range(len(nv) - 1):
