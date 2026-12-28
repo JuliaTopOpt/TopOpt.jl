@@ -4,43 +4,43 @@
   "1 · The domain and its boundary conditions"
  ],
  [
-  11.96,
+  12.03,
   "2 · Mesh it: 8 straight-edged Q4 elements, 15 nodes"
  ],
  [
-  33.79,
+  35.6,
   "3 · Element stiffness by quadrature, then assembly"
  ],
  [
-  84.81,
+  101.8,
   "3c · assembly"
  ],
  [
-  125.64,
+  149.47,
   "4 · Load assembly: only elements with a loaded edge"
  ],
  [
-  161.8,
+  188.83,
   "5 · Dirichlet DOFs: the clamped nodes"
  ],
  [
-  178.4,
+  207.23,
   "6 · Partition: free DOFs first, prescribed DOFs last"
  ],
  [
-  193.8,
+  224.43,
   "7 · Read the blocks as two equations, then substitute $u_p=0$"
  ],
  [
-  292.2,
+  325.4,
   "8 · Each node moves by its two entries of u"
  ],
  [
-  313.44,
+  347.13,
   "9 · The result: deformed shape and support reactions"
  ],
  [
-  342.44,
+  376.13,
   "end"
  ]
 ]

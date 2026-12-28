@@ -31,6 +31,7 @@ PDOFS = [d - 1 for d in D["pdofs"]]               # 0-based
 LOADED = list(D["loaded"])
 FE = {int(k): np.array(v) for k, v in D["fe"].items()}
 PARTIAL = [np.array(p) for p in D["partial"]]
+DETJ = [float(v) for v in D["detJ"]]
 GXI = np.array(D["gauss_xi"])
 TH = D["theta"]
 NN = len(NODES)
@@ -66,20 +67,22 @@ def q4_shape(xi, eta):
 
 
 # --- placements -----------------------------------------------------------------------------
-BIG_C, BIG_S = np.array([-0.4, -0.2, 0.0]), 1.55
-SM_C, SM_S = np.array([-4.75, 1.0, 0.0]), 0.85
-CS = 0.125                                        # global matrix cell
-K0 = np.array([0.75, 1.95, 0.0])                   # top-left corner of the global matrix
+BIG_C, BIG_S = np.array([-0.4, 0.05, 0.0]), 1.75
+SM_C, SM_S = np.array([-4.75, 1.3, 0.0]), 0.85
+CS = 0.135                                        # global matrix cell
+K0 = np.array([0.75, 2.3, 0.0])                   # top-left corner of the global matrix
 UX, FX = K0[0] + ND * CS + 0.62, K0[0] + ND * CS + 1.5
-REF_C, REF_H = np.array([-3.75, -0.98, 0.0]), 0.55   # reference square centre, half side
-PHYS_C, PHYS_S = np.array([-5.9, -0.98, 0.0]), 1.15
-KE_C, KE_CS = np.array([-1.4, -1.8, 0.0]), 0.28
+REF_C, REF_H = np.array([-3.75, -0.68, 0.0]), 0.55   # reference square centre, half side
+PHYS_C, PHYS_S = np.array([-5.9, -0.68, 0.0]), 1.15
+KE_C, KE_CS = np.array([-1.4, -1.5, 0.0]), 0.28
 
+# Until the global matrix is needed (assembly of element 1) the mesh and the element workspace sit
+# LAYOUT_DX to the right, centred in the frame; show_matrix() slides them back and brings in K.
+LAYOUT_DX = np.array([2.6, 0.0, 0.0])
+SM_C, REF_C, PHYS_C, KE_C = SM_C + LAYOUT_DX, REF_C + LAYOUT_DX, PHYS_C + LAYOUT_DX, KE_C + LAYOUT_DX
 # PIPELINE_FRAGMENT=element renders only the element step (reference square, shape functions,
-# quadrature) for the chapter, without the global matrix and with the workspace moved to the centre.
+# quadrature) for the chapter, ending before the global matrix appears.
 FRAG = os.environ.get("PIPELINE_FRAGMENT", "")
-FRAG_DX = np.array([2.6, 0.0, 0.0]) if FRAG == "element" else np.zeros(3)
-SM_C, REF_C, PHYS_C, KE_C = SM_C + FRAG_DX, REF_C + FRAG_DX, PHYS_C + FRAG_DX, KE_C + FRAG_DX
 
 
 def Pbig(x):
@@ -126,6 +129,14 @@ def shape_tile(a, side):
     return im
 
 
+DY = 0.45                   # camera shift: world y = 4 − DY is the top of the frame
+STEP_Y = 3.05               # step label height (world coordinates)
+# final place of the colour legend (below K), offset from its original spot so that its caption
+# stays clear of the "rows, columns: global DOF numbers" note under Kₑ
+CB_D = np.array([1.0, -0.45, 0.0])
+TEXT_HOLD = 3.0   # seconds a written sentence stays (after it is fully written) before it may be erased
+
+
 class FEAPipeline(Scene):
     def step(self, text):
         self.marks.append((round(self.renderer.time, 2), text))
@@ -136,6 +147,7 @@ class FEAPipeline(Scene):
         if self._step_at[0] < 0:
             new.align_to(np.array([-6.95, 0, 0]), LEFT)
         if self._step is not None:
+            self.hold_text()
             self.play(FadeOut(self._step), run_time=0.3)
         self._step = new
         self.write_out(new, text)
@@ -148,6 +160,13 @@ class FEAPipeline(Scene):
         self.play(Create(box), run_time=0.35)
         self.play(Write(mob, rate_func=linear, run_time=max(0.8, len(plain) / 17)))
         self.play(FadeOut(box), run_time=0.3)
+        self._written_at = self.renderer.time
+
+    def hold_text(self, hold=TEXT_HOLD):
+        """Before erasing written text, make sure it has stayed on screen for `hold` seconds."""
+        left = getattr(self, "_written_at", -1e9) + hold - self.renderer.time
+        if left > 0:
+            self.wait(left)
 
     def cue(self, mob, hold=0.5, fast=False):
         """Draw a red box around a local change, hold it briefly, then remove it."""
@@ -158,10 +177,11 @@ class FEAPipeline(Scene):
 
     def note(self, text, at=None, size=17, color=INK):
         new = M(text, size, color) if "$" not in text else TL(text, size, color)
-        new.move_to(at if at is not None else [0, -3.72, 0])
-        if new.get_bottom()[1] < -3.9:                   # keep descenders clear of the frame edge
-            new.shift(UP * (-3.9 - new.get_bottom()[1]))
+        new.move_to(at if at is not None else [0, -3.72 - DY, 0])
+        if new.get_bottom()[1] < -3.9 - DY:              # keep descenders clear of the frame edge
+            new.shift(UP * (-3.9 - DY - new.get_bottom()[1]))
         if self._note is not None:
+            self.hold_text()
             self.play(FadeOut(self._note), run_time=0.25)
         self._note = new
         self.write_out(new, text)
@@ -169,6 +189,7 @@ class FEAPipeline(Scene):
 
     def clear_note(self):
         if self._note is not None:
+            self.hold_text()
             self.play(FadeOut(self._note), run_time=0.25)
             self._note = None
 
@@ -176,11 +197,11 @@ class FEAPipeline(Scene):
         self.camera.background_color = BG
         self._step, self._note = None, None
         self.marks = []                                   # step start times, for the chapter fragments
-        self._step_at = np.array([0, 2.35, 0])
-        self.hdr = header("From the domain to K u = f, step by step",
-                        "a 2D elastic body meshed with 4 × 2 Q4 (four-node quadrilateral) elements; computed with TopOpt.jl on Ferrite.jl "
-                        "(plane strain, E = 1, ν = 0.3, unit pressure)")
-        self.add(self.hdr)
+        self._step_at = np.array([0, STEP_Y, 0])
+        # no title or subtitle (they are in the figure caption); the frame is shifted down by DY so that
+        # the freed top band is used and the bottom band keeps the notes
+        self.camera.frame_center = np.array([0.0, -DY, 0.0])
+        self.hdr = VGroup()
         if FRAG:
             self.next_section("before", skip_animations=True)
         self.domain()
@@ -263,9 +284,8 @@ class FEAPipeline(Scene):
         self.clear_note()
         k = SM_S / BIG_S
         self.play(self.world.animate.scale(k, about_point=BIG_C).shift(SM_C - BIG_C), run_time=1.4)
-        self._step_at = np.array([-4.0, 2.42, 0])
-        new = self._step.copy().scale_to_fit_width(min(self._step.width, 6.9)).move_to(self._step_at).align_to(np.array([-6.95, 0, 0]), LEFT)
-        self.play(Transform(self._step, new), run_time=0.4)
+        self._step_at = np.array([0.0, STEP_Y, 0])         # centred until the global matrix appears
+        self.play(self._step.animate.move_to(self._step_at), run_time=0.4)
 
     def bring_forward_arrows(self):
         for m in (self.gd_curve, self.hatch, self.gn_curve, self.p_arrows):
@@ -292,19 +312,19 @@ class FEAPipeline(Scene):
         # colour scale
         n = 60
         bar = VGroup(*[Rectangle(width=2.6 / n, height=0.16, stroke_width=0, fill_opacity=1,
-                                 fill_color=heat(KMAX * np.sign(t) * t * t, KMAX)).move_to([1.35 + 2.6 * (i + 0.5) / n, -2.85, 0])
+                                 fill_color=heat(KMAX * np.sign(t) * t * t, KMAX)).move_to([1.35 + 2.6 * (i + 0.5) / n + CB_D[0], -2.85 + CB_D[1], 0])
                        for i, t in enumerate(np.linspace(-1, 1, n))])
         btick = VGroup(T(f"−{KMAX:.2f}", 15, MUTED).move_to([1.35, -3.12, 0]), T("0", 15, MUTED).move_to([2.65, -3.12, 0]),
                        T(f"+{KMAX:.2f}", 15, MUTED).move_to([3.95, -3.12, 0]),
                        T("entry colour (square-root scale), same for K and Kₑ", 15, MUTED).move_to([2.65, -2.6, 0]))
+        btick.shift(CB_D)
         self.kframe = VGroup(frame, lines, self.rlab, self.clab, title, uf, ulab)
-        if FRAG == "element":                         # no global matrix; the legend sits beside K_e
-            btick[3].become(T("entry colour of Kₑ\n(square-root scale)", 15, MUTED).move_to(btick[3]).shift(UP * 0.15))
-            VGroup(bar, btick).shift(np.array([KE_C[0] + 3.3 - 2.65, 1.0, 0]))
-        else:
-            self.play(FadeIn(frame), FadeIn(lines), FadeIn(title), FadeIn(self.rlab), FadeIn(self.clab), run_time=0.8)
-            self.play(FadeIn(axis_note), run_time=0.6)
-            self.play(FadeIn(uf), FadeIn(ulab), run_time=0.5)
+        self.kparts = (frame, lines, title, self.rlab, self.clab, axis_note, uf, ulab)
+        # while only K_e exists, the legend sits beside it
+        self.cb_caption_late = btick[3].copy()
+        btick[3].become(T("entry colour of Kₑ\n(square-root scale)", 15, MUTED).move_to(btick[3]).shift(UP * 0.15))
+        self.cb_shift = np.array([KE_C[0] + 3.3 - 2.65, 1.0, 0]) - CB_D   # beside Kₑ while K is not shown
+        VGroup(bar, btick).shift(self.cb_shift)
         self.colorbar = VGroup(bar, btick)
         self.cbar_shown = False
         self.axis_note = axis_note
@@ -313,6 +333,24 @@ class FEAPipeline(Scene):
         self.fcells = {}
 
     # ------------------------------------------------------------------------------------------
+    def show_matrix(self):
+        """Slide the mesh and the element workspace left, then bring in the global K, u and f."""
+        global SM_C, REF_C, PHYS_C, KE_C
+        keep = {id(m) for k in (self.hdr, self._step, self.colorbar) for m in k.get_family()}
+        movers = [m for m in self.mobjects if id(m) not in keep]
+        self._step_at = np.array([-4.0, STEP_Y, 0])
+        step_t = self._step.copy().align_to(np.array([-6.95, 0, 0]), LEFT).set_y(STEP_Y)
+        self.play(*[m.animate.shift(-LAYOUT_DX) for m in movers], self._step.animate.move_to(step_t), run_time=1.5)
+        SM_C, REF_C, PHYS_C, KE_C = SM_C - LAYOUT_DX, REF_C - LAYOUT_DX, PHYS_C - LAYOUT_DX, KE_C - LAYOUT_DX
+        # move the legend to its final place below K first, so it never overlaps the matrix
+        bar, btick = self.colorbar
+        self.play(bar.animate.shift(-self.cb_shift), btick[:3].animate.shift(-self.cb_shift),
+                  Transform(btick[3], self.cb_caption_late), run_time=1.0)
+        self.cue(btick[3], fast=True)
+        frame, lines, title, rlab, clab, axis_note, uf, ulab = self.kparts
+        self.play(FadeIn(frame), FadeIn(lines), FadeIn(title), FadeIn(rlab), FadeIn(clab), run_time=0.9)
+        self.play(FadeIn(axis_note), FadeIn(uf), FadeIn(ulab), run_time=0.6)
+
     def assemble(self):
         if FRAG == "element":
             self.next_section("element")
@@ -356,9 +394,9 @@ class FEAPipeline(Scene):
                          stroke_width=3, max_tip_length_to_length_ratio=0.25)
             mlab = TX(r"x(\xi)", 18, PURPLE).next_to(amap, UP, buff=0.06)
             tiles = Group()
-            tx0 = -6.55 + FRAG_DX[0]
+            tx0 = -6.55 + LAYOUT_DX[0]
             for a in range(4):
-                c = np.array([tx0 + 0.82 * a, -2.72, 0])
+                c = np.array([tx0 + 0.82 * a, -2.42, 0])
                 t = shape_tile(a, 0.55).move_to(c)
                 fr = Square(0.55, color=AXIS, stroke_width=1.2).move_to(c)
                 nd = Dot(c + 0.275 * np.array([corners[a][0], corners[a][1], 0]), radius=0.05, color=ROSE)
@@ -368,7 +406,7 @@ class FEAPipeline(Scene):
                 self.play(GrowArrow(amap), FadeIn(mlab), run_time=0.7)
                 self.play(LaggedStart(*[FadeIn(t) for t in tiles], lag_ratio=0.3), run_time=1.6)
                 self.note(r"$x(\xi)=\sum_a M_a(\xi)\,x_a$ maps the reference square onto the element;  "
-                          r"$M_a$: 1 (blue) at node $a$, 0 (white) at the other three", at=[0, -3.78, 0], size=16)
+                          r"$M_a$: 1 (blue) at node $a$, 0 (white) at the other three", at=[0, -3.78 - DY, 0], size=16)
                 self.wait(1.2)
                 xs1 = NODES[[n - 1 for n in nodes]]
                 tt = ValueTracker(0.0)
@@ -385,7 +423,7 @@ class FEAPipeline(Scene):
                 ptr = TracedPath(pdot.get_center, stroke_color=PURPLE, stroke_width=2.5)
                 self.add(rtr, ptr, rdot, pdot)
                 self.note(r"a point at $\xi$ in the reference square lands at $x(\xi)$ in the element: they move together",
-                          at=[0, -3.78, 0], size=16)
+                          at=[0, -3.78 - DY, 0], size=16)
                 self.play(tt.animate.set_value(1.0), run_time=5.0, rate_func=linear)
                 self.wait(0.5)
                 self.play(tt.animate.set_value(2.0), run_time=3.0, rate_func=linear)
@@ -403,7 +441,7 @@ class FEAPipeline(Scene):
         gphys = VGroup(*[Dot(pm(q4_shape(*x) @ xs), radius=0.06, color=ROSE) for x in GXI])
         if detail == 2:
             self.note(r"$K_e=\sum_{q=1}^{4} w_q\,B_q^{\mathsf T} C\,B_q\,\det J_q$ at 2 × 2 Gauss points (red; $w_q=1$, $\xi_q=\pm1/\sqrt3$)",
-                      at=[0, -3.78, 0], size=16)
+                      at=[0, -3.78 - DY, 0], size=16)
             self.play(FadeIn(gref), run_time=0.5)
             self.play(FadeIn(gphys), run_time=0.5)
         else:
@@ -427,20 +465,48 @@ class FEAPipeline(Scene):
         if detail == 2:
             cur = None
             qlab = None
+            TQ_CS = 0.2
+            tq_c = PHYS_C + np.array([-2.25, -0.2, 0])        # where each Gauss point's own term is shown
+
+            def tq_pos(a, b):
+                return tq_c + np.array([(b - 3.5) * TQ_CS, -(a - 3.5) * TQ_CS, 0.0])
+
+            tq_grid = VGroup(*[Square(TQ_CS, stroke_color=GRID, stroke_width=0.6).move_to(tq_pos(a, b)) for a in range(8) for b in range(8)])
+            self.play(FadeIn(tq_grid), run_time=0.4)
+            prev = np.zeros((8, 8))
             for q in range(4):
                 ring = VGroup(Circle(0.13, color=ROSE, stroke_width=3).move_to(gref[q]), Circle(0.13, color=ROSE, stroke_width=3).move_to(gphys[q]))
                 self.play(FadeIn(ring), run_time=0.3)
+                # this Gauss point's own contribution, grown out of its image in the element
+                term = PARTIAL[q] - prev
+                prev = PARTIAL[q]
+                tcells = VGroup(*[Square(TQ_CS * 0.94, stroke_width=0, fill_opacity=1, fill_color=heat(term[a, b], KMAX)).move_to(tq_pos(a, b))
+                                  for a in range(8) for b in range(8)])
+                tlab = VGroup(T(f"term of Gauss point {q + 1}", 15, ROSE),
+                              TL(r"$w_q B_q^{\mathsf T} C B_q \det J_q$", 15, INK),
+                              TL(rf"$w_q=1$,  $\det J_q={DETJ[q]:.3f}$", 15, MUTED)
+                              ).arrange(DOWN, buff=0.07).next_to(tq_grid, UP, buff=0.12)
+                src = gphys[q].get_center()
+                self.play(*[GrowFromPoint(c, src) for c in tcells], FadeIn(tlab), run_time=1.0)
+                self.cue(tlab, fast=True)
+                self.wait(0.6)
+                # the term flies into K_e and is added to the running sum
+                fly = tcells.copy()
+                self.play(*[fly[8 * a + b].animate.scale(KE_CS / TQ_CS).move_to(ke_pos(a, b)).set_opacity(0.6)
+                            for a in range(8) for b in range(8)], run_time=1.0)
                 new = cells_of(PARTIAL[q])
                 nl = T(f"sum after Gauss pt {q + 1} of 4", 15, ROSE).move_to(KE_C + np.array([0, 4 * KE_CS + 0.53, 0]))
                 if cur is None:
-                    self.play(FadeIn(new), FadeIn(nl), FadeIn(self.colorbar), run_time=0.9)
+                    self.play(FadeIn(new), FadeOut(fly), FadeIn(nl), FadeIn(self.colorbar), run_time=0.8)
                     self.cbar_shown = True
                 else:
-                    self.play(ReplacementTransform(cur, new), ReplacementTransform(qlab, nl), run_time=0.7)
+                    self.play(ReplacementTransform(cur, new), FadeOut(fly), ReplacementTransform(qlab, nl), run_time=0.8)
+                self.remove(fly, *fly)
                 cur, qlab = new, nl
                 self.cue(nl, fast=True)
-                self.wait(0.9)
-                self.play(FadeOut(ring), run_time=0.2)
+                self.wait(0.5)
+                self.play(FadeOut(ring), FadeOut(tcells), FadeOut(tlab), run_time=0.3)
+            self.play(FadeOut(tq_grid), run_time=0.3)
             cells = cur
             self.play(FadeOut(qlab), run_time=0.3)
             self.clear_note()
@@ -459,10 +525,11 @@ class FEAPipeline(Scene):
             self.marks.append((round(self.renderer.time, 2), "3c · assembly"))
             if FRAG == "element":
                 self.next_section("after", skip_animations=True)
+            self.show_matrix()
         self.play(FadeIn(bands), FadeIn(nodehl), run_time=0.6 * rt)
         if detail == 2:
             self.note("scatter-add: local entry (a, b) goes to global entry (dof[a], dof[b]); entries shared with earlier elements add up",
-                      at=[0, -3.78, 0], size=16)
+                      at=[0, -3.78 - DY, 0], size=16)
         flying = cells.copy()
         moves = []
         for a in range(8):
@@ -531,7 +598,7 @@ class FEAPipeline(Scene):
             self.play(FadeIn(gp), FadeIn(refl), run_time=0.4)
             if k == 0:
                 self.note(r"$f_e=\sum_{q=1}^{2} w_q\,N_q^{\mathsf T}\,\bar t\;\det J_q$  with $\bar t=-p\,n$ (pressure pushes inward)",
-                          at=[0, -3.78, 0], size=16)
+                          at=[0, -3.78 - DY, 0], size=16)
             # element load vector (8 entries, only the 4 edge DOFs are nonzero)
             dofs = gdofs(e)
             v = FE[e1]
@@ -763,7 +830,7 @@ class FEAPipeline(Scene):
         stage = VGroup(*[m for m in (self.body, self.gd_curve, self.hatch, self.gn_curve, self.p_arrows, self.bc_labels,
                                      self.polys, self.dots, self.nlab, self.elab, self.p_marks)])
         tgt = stage.copy().scale(k).move_to([cx, 0, 0])
-        tgt.shift(UP * (2.17 - tgt.get_top()[1]))
+        tgt.shift(UP * (2.6 - tgt.get_top()[1]))
         c_old, c_new = stage.get_center(), tgt.get_center()
         eq_t = eqs.copy().move_to([cx, 0, 0])
         eq_t.shift(UP * (tgt.get_bottom()[1] - 0.55 - eq_t.get_top()[1]))
@@ -809,6 +876,9 @@ class FEAPipeline(Scene):
                        self.bc_labels, self.dots, self.p_marks)
         C2, S2 = np.array([0.3, -0.35, 0.0]), 1.75
         self.play(stage.animate.shift(-SM_C).scale(S2 / SM_S, about_point=ORIGIN).shift(C2), run_time=2.0)
+        # the reaction arrow of the top clamped node comes in from the upper left: move the Γ_D label
+        # to the right so the arrow and its label stay clear of it
+        self.play(self.bc_labels[0].animate.shift(RIGHT * 1.1 + UP * 0.1), run_time=0.5)
 
         def Pst(x):
             return C2 + S2 * np.array([x[0], x[1], 0.0])
