@@ -251,6 +251,7 @@ class MarchingSquaresBoundary(Scene):
             M("cell shade = solid fraction α<sub>e</sub>", 18.5, INK, BOLD),
             M("L<sub>j</sub> = ½ (ℓ<sub>1</sub> + ℓ<sub>2</sub>)", 28, INK, BOLD),
             T("tributary length of boundary point j", 17, MUTED),
+            M("<span foreground='#2563EB'>●</span> node φ > 0   <span foreground='#B45309'>●</span> node φ < 0   <span foreground='#0F172A'>●</span> boundary point", 15, MUTED),
         ).arrange(DOWN, buff=0.18)
         notes.move_to([2.35, -0.15, 0])
 
@@ -411,6 +412,7 @@ class VelocityNewtonClamp(Scene):
         up_lim = DashedLine(c2q(-1.5, vmax), c2q(1.5, vmax), color=GRID, stroke_width=1.6)
         lo_lim = DashedLine(c2q(-1.5, -vmax), c2q(1.5, -vmax), color=GRID, stroke_width=1.6)
         clip_lab = T("clipped", 17.5, BLUE, BOLD).next_to(c2q(1.08, -vmax), UP, buff=0.08)
+        ref_lab = M("dashed: unclipped v = −z", 14, MUTED).next_to(c2q(-0.95, 0.95), RIGHT, buff=0.12)
         vmax_lab = M("+v<sub>max</sub>", 16.5, MUTED).next_to(c2q(1.5, vmax), RIGHT, buff=0.08)
         vmin_lab = M("−v<sub>max</sub>", 16.5, MUTED).next_to(c2q(1.5, -vmax), RIGHT, buff=0.08)
 
@@ -437,6 +439,7 @@ class VelocityNewtonClamp(Scene):
             clip_mid,
             clip_right,
             clip_lab,
+            ref_lab,
             vmax_lab,
             vmin_lab,
         )
