@@ -62,6 +62,7 @@ class GradientVsNewton(Scene):
         opt = Dot(c2p(0, 0), color=INK, radius=0.07)
         labs = VGroup(
             T("x₀", 16, INK, BOLD).next_to(c2p(*x0), LEFT, buff=0.1),
+            T("minimum x*", 15, INK).next_to(c2p(0, 0), DR, buff=0.08),
             T("Newton: one step", 16, BLUE, BOLD).move_to(c2p(-1.0, 0.62)),
             T("gradient descent, exact line search", 16, ORANGE, BOLD).move_to(c2p(-1.1, -0.72)),
         )
@@ -166,6 +167,10 @@ class SQPGeometry(Scene):
         update = M("x<sub>k+1</sub> = x<sub>k</sub> + d,  then relinearize", 18, BLUE, BOLD).move_to(
             [3.72, -1.18, 0]
         )
+        defs = VGroup(M("W<sub>k</sub>: Hessian of the Lagrangian at x<sub>k</sub>", 15, MUTED),
+                      M("A<sub>k</sub> = ∇h(x<sub>k</sub>)<sup>T</sup>: constraint Jacobian", 15, MUTED),
+                      M("the step leaves the curved h = 0; the next", 15, MUTED),
+                      M("linearization pulls the iterate back", 15, MUTED)).arrange(DOWN, buff=0.07).move_to([3.72, -2.05, 0])
 
         self.add(
             head,
@@ -187,6 +192,7 @@ class SQPGeometry(Scene):
             qp_obj,
             qp_con,
             update,
+            defs,
         )
 
 
@@ -343,6 +349,12 @@ class MMAApproximation(Scene):
             xk_r_dot,
             leg_r,
         )
+        for c2 in (c2p_l, c2p_r):
+            self.add(M("L = 0", 13, MUTED).next_to(c2(0, 4.2), UP, buff=0.05),
+                     M("U = 2", 13, MUTED).next_to(c2(2, 4.2), UP, buff=0.05),
+                     M("xᵏ", 15, INK).next_to(c2(1.0, 1.0), DR, buff=0.06))
+        d03 = lifted(0.3) - (-1 + 2 / 1.7); d15 = lifted(1.5) - (-1 + 2 / 0.5)
+        self.add(M(f"lift: +{d03:.2f} at x = 0.3,  +{d15:.2f} at x = 1.5", 14, PURPLE).move_to(c2p_r(1.0, -0.6)))
 
 
 # ---------------------------------------------------------------------------
@@ -514,7 +526,7 @@ class TrustRegionSteps(Scene):
         self.camera.background_color = BG
         head = header(
             "Trust-region steps on a quadratic model",
-            "Minimize m(d) = gᵀd + ½ dᵀBd over ‖d‖ ≤ Δ: three ways to pick the step (computed)",
+            "Minimize m(d) = gᵀd + ½ dᵀBd over ‖d‖ ≤ Δ (dotted: contours of m): three ways to pick the step (computed)",
         )
         cases = [
             (-3.55, "Convex model, Δ smaller than the Newton step", np.array([[1.0, 0.0], [0.0, 8.0]]), np.array([-1.6, -4.0]), 1.0),
@@ -656,8 +668,8 @@ class TrustRegionRun(Scene):
         for k, h in enumerate(hist[:-1]):
             if not h["ok"]:
                 out.add(Cross(scale_factor=0.08, stroke_color=ROSE, stroke_width=3).move_to(c2p(k + 0.5, np.log10(h["D"]))))
-        out.add(VGroup(legend_row("Δ", TEAL, font_size=13), VGroup(Cross(scale_factor=0.07, stroke_color=ROSE, stroke_width=3), T("rejected step (r < 0.1): shrink Δ", 13)).arrange(RIGHT, buff=0.12)).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to(c2p(n * 0.55, np.log10(1.9))))
-        out.add(T("Last iterations: full Newton steps inside the region, quadratic convergence", 13, MUTED).move_to([0, -3.3, 0]))
+        out.add(VGroup(legend_row("Δ", TEAL, font_size=13), VGroup(Cross(scale_factor=0.07, stroke_color=ROSE, stroke_width=3), T("rejected step (r < 0.1): shrink Δ", 13)).arrange(RIGHT, buff=0.12), T("drop without ×: step kept, but r < 0.25", 13, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to(c2p(n * 0.55, np.log10(1.9))))
+        out.add(T("Δ doubles only when r > 0.75 and the step hit the boundary; flat Δ at the end: full Newton steps inside the region", 13, MUTED).move_to([0, -3.3, 0]))
         self.add(head, out)
 
 
@@ -667,7 +679,7 @@ class TrustRegionRun(Scene):
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "05-optimizers"))
 import runs_data as RD  # noqa: E402
-from plotkit import field_image, polyline  # noqa: E402
+from plotkit import colorbar, field_image, polyline  # noqa: E402
 
 
 class MMAHistory(Scene):
@@ -683,6 +695,8 @@ class MMAHistory(Scene):
         self.add(DashedLine(c2p(0, np.log10(c[-1] * 1.01)), c2p(220, np.log10(c[-1] * 1.01)), color=MUTED, stroke_width=1.5))
         k1 = int(np.argmax(c < 1.01 * c[-1]))
         self.add(M(f"within 1% of the final c = {c[-1]:.1f} after {k1} iterations", 15, MUTED).move_to(c2p(118, 2.62)))
+        self.add(Circle(radius=0.1, color=INK, stroke_width=2.2).move_to(c2p(k1, np.log10(c[k1]))),
+                 Arrow(c2p(70, 2.585), c2p(k1 + 2, np.log10(c[k1]) + 0.02), buff=0.05, color=MUTED, stroke_width=2, tip_length=0.12))
         c2q, ax2 = make_plot_axes((-6.0, -3.55), 5.6, 1.7, (0, 220), (-4, 0), [0, 50, 100, 150, 200], [-4, -2, 0],
                                   ytick_labels=["10⁻⁴", "10⁻²", "1"], x_label=None, y_label="max |Δρ|")
         m = ch > 0
@@ -695,11 +709,12 @@ class MMAHistory(Scene):
             kk = int(k[-1]) if it == "final" else it
             self.add(field_image(s, w, (cx, cy), cmap="density", vmin=0, vmax=1, scale=6))
             self.add(M(f"iteration {lab}:  c = {c[kk]:.1f}", 15, INK).move_to([cx, cy + 0.75, 0]))
+        self.add(colorbar((3.9, -1.75), 2.2, "ρ = 0", "1", cmap="density", size=13))
         txt = VGroup(M("The topology is set in the first ~20 iterations;", 16, INK),
                      M("the long tail only sharpens gray edges.", 16, INK),
                      M("max |Δρ| falls slowly and noisily: a loose change", 15, MUTED),
                      M("tolerance stops early, a tight one runs long.", 15, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.08)
-        self.add(txt.move_to([3.9, -2.9, 0]))
+        self.add(txt.move_to([3.9, -2.95, 0]))
 
 
 class MMAVariants(Scene):
@@ -730,7 +745,7 @@ class MMAVariants(Scene):
         self.add(legend_block(rows, (4.2, 0.9), buff=0.09))
         res = [("MMA87 default", 294.72, 220), ("MMA02", 293.84, 301), ("s_incr = 1.5", 290.36, 301), ("s_decr = 0.9", 294.08, 301),
                ("OC", 295.12, 72), ("projected gradient", 302.95, 159)]
-        lines = [M("final c (iterations)", 15, INK, BOLD)] + [M(f"{a}: {b:.2f} ({n})", 14, INK) for a, b, n in res]
+        lines = [M("final c (iterations)", 15, INK, BOLD)] + [M(f"{a}: {b:.2f} ({n if n < 300 else 'cap'})", 14, INK) for a, b, n in res]
         self.add(VGroup(*lines).arrange(DOWN, aligned_edge=LEFT, buff=0.07).move_to([4.2, -2.1, 0]))
         self.add(M("Faster asymptote expansion (s_incr = 1.5) or weaker damping (s_decr = 0.9) causes compliance spikes; all end at 290–303.", 16, INK).move_to([0, -3.65, 0]))
 
@@ -768,8 +783,10 @@ class MMAOneD(Scene):
             self.add(Dot(c2p(xn, -0.4), radius=0.06, color=ORANGE))
             self.add(M(f"k = {k}: x = {xk:.2f}, σ = {sig:.2f}", 15, INK, BOLD).move_to([ox + size_w / 2, 2.35, 0]))
             self.add(M(f"→ x = {xn:.2f}", 14, ORANGE).move_to([ox + size_w / 2, -0.55, 0]))
-        self.add(legend_block([legend_row("f", GRID), legend_row("MMA model at xᵏ", BLUE),
-                               legend_row("asymptotes xᵏ ± σ", PURPLE, dashed=True)], (-4.6, -1.35)).arrange(RIGHT, buff=0.5).move_to([-2.2, -1.05, 0]))
+        dot_row = lambda col, txt: VGroup(Dot(radius=0.06, color=col), M(txt, 15, INK)).arrange(RIGHT, buff=0.15)
+        self.add(VGroup(legend_row("f", GRID), legend_row("MMA model at xᵏ", BLUE),
+                        legend_row("asymptotes xᵏ ± σ", PURPLE, dashed=True), dot_row(INK, "current xᵏ"),
+                        dot_row(ORANGE, "model minimizer = next iterate (on the axis)")).arrange(RIGHT, buff=0.4).move_to([0, -1.05, 0]))
         c2q, ax2 = make_plot_axes((-5.8, -3.3), 6.2, 1.6, (0, 11), (-1, 2), list(range(0, 12)), [-1, 0, 1, 2],
                                   tick_font=12, x_label="iteration k", y_label="xᵏ, σᵏ", label_font=15, x_label_buff=0.4, y_label_buff=0.6)
         ks = np.arange(len(H))
@@ -780,7 +797,7 @@ class MMAOneD(Scene):
             self.add(Dot(c2q(k, xk[k]), radius=0.04, color=INK))
         self.add(M("xᵏ", 15, INK).next_to(c2q(11, xk[-1]), RIGHT, buff=0.12).shift(UP * 0.13), M("σᵏ", 15, PURPLE).next_to(c2q(11, sg[-1]), RIGHT, buff=0.12).shift(DOWN * 0.13))
         txt = VGroup(M("Each model is convex and matches f and f′ at xᵏ;", 15, INK),
-                     M("its minimizer overshoots the optimum x* = 0.35.", 15, INK),
+                     M("its minimizer overshoots the optimum x* = 0.35 (dashed).", 15, INK),
                      M("While the steps keep the same sign σ grows (k = 2);", 15, INK),
                      M("once they alternate, σ mostly shrinks by 0.7", 15, INK),
                      M(f"(1.80 → {sg[-1]:.3f}) and the iterates close in.", 15, INK),
@@ -825,6 +842,10 @@ class LineSearchWolfe(Scene):
             return g
         okA = w["ok_armijo"]; okC = w["ok_curv"]; okS = np.abs(w["dphi"]) <= LS.C2 * abs(w["dphi0"])
         self.add(bands(okA & okC, GREEN, 0, ymax, 0.10), bands(okA & okS, GREEN, 0, 1.6, 0.45))
+        okW = np.where(okA & okC)[0]
+        aL, aR = a[okW[0]] * sc, a[okW[-1]] * sc
+        self.add(M("curvature holds →", 14, GREEN).next_to(c2p(aL, 28.3), RIGHT, buff=0.05))
+        self.add(M("← Armijo holds", 14, GREEN).next_to(c2p(aR, 28.3), LEFT, buff=0.05))
         self.add(DashedLine(c2p(a[0] * sc, w["armijo"][0]), c2p(a[-1] * sc, min(w["armijo"][-1], ymax)), color=ORANGE, stroke_width=2.6, dash_length=0.12))
         tl = np.array([0, 0.25e-3]); self.add(polyline(c2p, tl * sc, w["phi0"] + w["dphi0"] * tl, MUTED, 2))
         mph = phi <= ymax
@@ -877,6 +898,8 @@ class BFGSRosenbrock(Scene):
                 for q in p:
                     self.add(Dot(c2p(*q), radius=0.035, color=col))
         self.add(Dot(c2p(1, 1), radius=0.07, color=INK), Dot(c2p(-1.2, 1), radius=0.06, color=INK))
+        self.add(M("start", 14, INK).next_to(c2p(-1.2, 1), LEFT, buff=0.1),
+                 M("minimum (1, 1)", 14, INK).next_to(c2p(1, 1), UP, buff=0.12))
         c2q, ax2 = make_plot_axes((1.75, -2.75), 5.0, 4.7, (0, np.log10(4001)), (-21, 2), [0, 1, 2, 3], [-20, -15, -10, -5, 0],
                                   xtick_labels=["1", "10", "100", "1000"], ytick_labels=["10⁻²⁰", "10⁻¹⁵", "10⁻¹⁰", "10⁻⁵", "1"],
                                   x_label="iteration + 1 (log)", y_label="f(xᵏ)", tick_font=13)
@@ -929,6 +952,11 @@ class AffineInvariance(Scene):
             newton = z0 - np.linalg.solve(H, H @ z0)
             self.add(DashedLine(c2p(*z0), c2p(*newton), color=PURPLE, stroke_width=4, dash_length=0.12))
             self.add(Dot(c2p(*z0), radius=0.07, color=INK), Dot(c2p(0, 0), radius=0.06, color=INK))
+            v = "x" if cx < 0 else "y"
+            self.add(M(f"{v}₁", 16, MUTED).next_to(c2p(lim[1], lim[0] * 0.83), RIGHT, buff=0.1),
+                     M(f"{v}₂", 16, MUTED).next_to(c2p(lim[0], lim[1] * 0.83), UP, buff=0.08),
+                     M("start", 14, INK).next_to(c2p(*z0), DOWN, buff=0.1),
+                     M("minimum", 14, INK).next_to(c2p(0, 0), DR, buff=0.06))
             self.add(M(title, 17, INK, BOLD).move_to([cx, 2.25, 0]))
             self.add(M(f"gradient descent: {len(P) - 1} step{'s' if len(P) > 2 else ''} to ‖∇f‖ &lt; 10⁻⁶;  Newton: 1 step", 15, INK).move_to([cx, -2.85, 0]))
         self.add(legend_block([legend_row("gradient descent, exact line search", ORANGE), legend_row("Newton step", PURPLE)], (0, -3.4)).arrange(RIGHT, buff=0.6).move_to([0, -3.4, 0]))
@@ -980,22 +1008,28 @@ class SQPIterates(Scene):
         # right: values
         ks = np.arange(len(rows) - 1)
         lines = [M("k     f(xᵏ)     g(xᵏ)     step t     λᵏ", 14, INK, BOLD)]
-        for k in range(5):
+        for k in range(6):
             r = rows[k]
-            lines.append(M(f"{k}   {r['f']:.4f}   {r['g']:+.4f}   {r.get('t', 1.0):.2f}   {r['lam']:.4f}", 14, INK))
-        tab = VGroup(*lines).arrange(DOWN, aligned_edge=LEFT, buff=0.09).move_to([4.75, 0.95, 0])
+            gs = f"{r['g']:+.4f}" if abs(r['g']) >= 1e-3 else f"{r['g']:+.0e}"
+            lines.append(M(f"{k}   {r['f']:.4f}   {gs}   {r.get('t', 1.0):.2f}   {r['lam']:.4f}", 14, INK))
+        tab = VGroup(*lines).arrange(DOWN, aligned_edge=LEFT, buff=0.09).move_to([4.75, 1.05, 0])
         self.add(tab)
         txt = VGroup(M("Step 0 is halved by the ℓ₁ merit test.", 14, INK),
                      M("At iterate 1 the QP minimizes the model", 14, INK),
                      M("(orange; here f itself, since λ¹ = 0)", 14, INK),
                      M("on the tangent line of the constraint", 14, INK),
                      M("(teal) and lands outside the circle,", 14, INK),
-                     M("g = +0.074. The next linearization", 14, INK),
-                     M("pulls it back: g = 0.074, 0.011,", 14, INK),
-                     M("2·10⁻⁵, 8·10⁻¹¹.", 14, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.06)
+                     M("g = +0.074. Later linearizations pull", 14, INK),
+                     M("it back; g falls quadratically (table).", 14, INK)).arrange(DOWN, aligned_edge=LEFT, buff=0.06)
         if txt.width > 4.3:
             txt.scale_to_fit_width(4.3)
-        self.add(txt.move_to([4.75, -1.65, 0]))
+        self.add(txt.move_to([4.75, -1.55, 0]))
+        key = VGroup(legend_row("constraint x₁² + x₂² = 2", INK, font_size=14), legend_row("contours of f", GRID, font_size=14),
+                     legend_row("QP model at iterate 1", ORANGE, font_size=14), legend_row("linearized constraint", TEAL, dashed=True, font_size=14),
+                     legend_row("iterates", PURPLE, font_size=14)).arrange(RIGHT, buff=0.4).move_to([0, -3.5, 0])
+        if key.width > 13.5:
+            key.scale_to_fit_width(13.5)
+        self.add(key)
 
 
 class OCBisection(Scene):
@@ -1051,7 +1085,11 @@ class OCBisection(Scene):
             self.add(Dot(c2p(np.log10(lm_), v_), radius=0.05, color=ORANGE if k < len(mids) - 1 else ROSE))
         self.add(M("bisection starts at [0, 10⁹]: most steps", 13, MUTED).move_to(c2p(4.5, 0.25)))
         self.add(M("only halve the upper bound", 13, MUTED).move_to(c2p(4.5, 0.18)))
-        self.add(M("move limits ±0.2 bound the volume", 13, MUTED).move_to(c2p(0.6, 0.69)))
+        self.add(M("move limits ±0.2 cap the volume (min, max)", 13, MUTED).move_to(c2p(3.0, 0.725)))
+        self.add(M(f"max {vs[0]:.2f}", 13, BLUE).next_to(c2p(-6, vs[0]), UR, buff=0.06).shift(RIGHT * 0.15))
+        self.add(M(f"min {vs[-1]:.2f}", 13, BLUE).next_to(c2p(9, vs[-1]), UP, buff=0.08).shift(LEFT * 0.35))
+        self.add(M(f"final λ = {lam:.3g}", 13, ROSE).next_to(c2p(np.log10(lam), vf), LEFT, buff=0.15).shift(DOWN * 0.22))
+        self.add(M("V = 0.5", 13, MUTED).next_to(c2p(-6, vf), UR, buff=0.05).shift(RIGHT * 0.1))
         self.add(M(f"{len(mids)} bisection steps: λ = {lam:.3g}", 15, INK).move_to(c2p(3.0, 0.93)))
         self.add(M("each step costs only the closed-form update,", 13, MUTED).move_to(c2p(3.0, 0.86)))
         self.add(M("no new finite-element solve", 13, MUTED).move_to(c2p(3.0, 0.80)))
@@ -1079,7 +1117,10 @@ class MMATwoD(Scene):
         self.add(Dot(c2p(*xs_), radius=0.06, color=INK))
         self.add(legend_block([legend_row("true f contours", GRID), legend_row("true constraint g = 0", INK),
                                legend_row("MMA model of f (contours)", ORANGE), legend_row("MMA model of g = 0", TEAL),
-                               legend_row("asymptotes xᵏ ± σ", PURPLE, dashed=True)], (3.6, 1.2)))
+                               legend_row("asymptotes xᵏ ± σ", PURPLE, dashed=True),
+                               VGroup(Square(0.22, color=GRID, stroke_width=1.5), M("bounds 0 ≤ x ≤ 2", 16, INK)).arrange(RIGHT, buff=0.2),
+                               VGroup(Dot(radius=0.08, color=BLUE), M("current xᵏ (line: path so far)", 16, INK)).arrange(RIGHT, buff=0.2),
+                               VGroup(Dot(radius=0.06, color=INK), M("optimum x*", 16, INK)).arrange(RIGHT, buff=0.2)], (3.6, 0.95)))
         info = VGroup()
         self.add(info)
         dot = Dot(c2p(*H[0]["x"]), radius=0.08, color=BLUE)
