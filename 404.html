@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Page not found | TopOpt.jl</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+(function () {
+  var m = location.pathname.match(/^\/book(\/.*)?$/);
+  if (m) location.replace("/stable/book" + (m[1] || "/") + location.search + location.hash);
+})();
+</script>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+font:16px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#13201c;background:#f7f9f8}
+main{max-width:32rem;padding:2rem;text-align:center}
+a{color:#075e45;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>Page not found</h1>
+<p>This page does not exist. Try the <a href="/">TopOpt.jl home page</a>,
+the <a href="/stable/book/">book</a> or the <a href="/stable/">documentation</a>.</p>
+</main>
+</body>
+</html>
