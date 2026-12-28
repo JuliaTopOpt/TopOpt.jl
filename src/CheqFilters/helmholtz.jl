@@ -83,7 +83,8 @@ function HelmholtzFilterOperator(problem, rmin::Real)
     celltype = eltype(grid.cells)
     refshape = Ferrite.getrefshape(celltype)
     geo_ip = Ferrite.geometric_interpolation(celltype)
-    ip = Lagrange{refshape,Ferrite.getorder(geo_ip)}()
+    # Same space as the geometry (serendipity cells have no full Lagrange match).
+    ip = geo_ip
     dh = DofHandler(grid)
     add!(dh, :ρ, ip)
     close!(dh)

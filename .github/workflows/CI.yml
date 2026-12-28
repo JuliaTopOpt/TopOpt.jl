@@ -792,7 +792,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add robots.txt sitemap.xml index.html versions.json versions.js media
+          git add robots.txt sitemap.xml index.html versions.json versions.js media book/index.html 404.html
           if git diff --cached --quiet; then
             echo "SEO files and previews unchanged"
             exit 0

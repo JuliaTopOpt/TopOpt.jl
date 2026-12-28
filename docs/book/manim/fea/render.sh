@@ -36,12 +36,14 @@ render_anim() {
 # The data in julia_out/ are committed (TopOpt.jl and Ferrite.jl runs); set
 # RECOMPUTE=1 to recompute them with JULIA="julia --project=<repo root>".
 JULIA_CMD="${JULIA:-julia --project=$HERE/../../../..}"
-for script in galerkin_data weakform_data quadrature_data convergence_data; do
+for script in galerkin_data weakform_data quadrature_data convergence_data higherorder_data cantilever_solution_data; do
     case "$script" in
         galerkin_data) target=galerkin.json ;;
         weakform_data) target=weakform_bar.json ;;
         quadrature_data) target=quadrature.json ;;
         convergence_data) target=convergence.json ;;
+        higherorder_data) target=higherorder.json ;;
+        cantilever_solution_data) target=cantilever_solution.json ;;
     esac
     if [ "${RECOMPUTE:-0}" = 1 ] || [ ! -f "$HERE/julia_out/$target" ]; then
         $JULIA_CMD "$HERE/$script.jl" "$HERE/julia_out"
@@ -53,10 +55,16 @@ render_static bar_assembly BarAssembly
 render_static dirichlet_partition DirichletPartition
 render_static potential_energy_1d ComplianceEnergy
 render_static boundary_value_problem BoundaryValueProblem
+render_static equilibrium_piece EquilibriumPiece
+render_static nodal_balance NodalBalance
 render_static plane_stress_strain PlaneStressStrain
 render_static virtual_work VirtualWork
 render_static q4_shape_functions Q4ShapeFunctions
 render_static q4_eigenmodes Q4Eigenmodes extra_figures.py
+render_static quadrature_rules QuadratureRules
+render_static higher_order_bar HigherOrderBar
+render_static parametric_kinds ParametricKinds
+render_static stress_jumps StressJumps
 render_static gauss_quadrature GaussQuadrature
 render_static dof_numbering_spy DofNumberingSpy
 render_static bc_spectrum BCSpectrum

@@ -180,3 +180,46 @@ end
     @test getncells(qcant) == 8
     @test getncells(qmbb) == 8
 end
+
+@testset "ElasticityProblem: isoparametric serendipity and quadratic cells" begin
+    TP = TopOpt.TopOptProblems
+    q9 = Ferrite.generate_grid(QuadraticQuadrilateral, (2, 2), Vec(0.0, 0.0), Vec(1.0, 1.0))
+    q8 = Ferrite.Grid([SerendipityQuadraticQuadrilateral(c.nodes[1:8]) for c in q9.cells], q9.nodes)
+    cases = (
+        (q8, 16, 3, 3),
+        (Ferrite.generate_grid(SerendipityQuadraticHexahedron, (2, 2, 2), Vec(0.0, 0.0, 0.0), Vec(1.0, 1.0, 1.0)), 60, 3, 6),
+        (Ferrite.generate_grid(QuadraticTriangle, (2, 2), Vec(0.0, 0.0), Vec(1.0, 1.0)), 12, 3, 3),
+        (q9, 18, 3, 3),
+        (Ferrite.generate_grid(Quadrilateral, (2, 2), Vec(0.0, 0.0), Vec(1.0, 1.0)), 8, 2, 3),
+    )
+    for (grid, ndofs, qorder, nrigid) in cases
+        dim = Ferrite.getspatialdim(grid)
+        # Patch test: a linear displacement prescribed on the boundary must be
+        # reproduced exactly at every node.
+        lin(x) = if dim == 2
+            [1e-3 + 2e-3x[1] - 1e-3x[2], -5e-4 + 1e-3x[1] + 3e-3x[2]]
+        else
+            [1e-3 + 2e-3x[1] - 1e-3x[2] + 5e-4x[3], 2e-3x[1] + 3e-3x[2], -1e-3 + 1e-3x[3] - 2e-3x[1]]
+        end
+        onbnd(x) = any(xi -> isapprox(xi, 0; atol=1e-12) || isapprox(xi, 1; atol=1e-12), x)
+        p = ElasticityProblem(grid, 1.0, 0.3; supports=[(onbnd, 1:dim, (x, t) -> lin(x))], loads=[])
+        @test TP._default_quad_order(p) == qorder
+        s = FEASolver(DirectSolver, p; xmin=0.0)
+        fill!(s.vars, 1.0)
+        s()
+        err = 0.0
+        for cell in CellIterator(TP.getdh(p))
+            u = s.u[celldofs(cell)]
+            for (a, x) in enumerate(getcoordinates(cell))
+                err = max(err, norm(u[((a - 1) * dim + 1):(a * dim)] - lin(x)))
+            end
+        end
+        @test err < 1e-12
+        Ke = Matrix(TP.ElementFEAInfo(p).Kes[1])
+        @test size(Ke, 1) == ndofs
+        ev = eigvals(Symmetric(Ke))
+        @test count(abs.(ev) .< 1e-10 * maximum(abs.(ev))) == nrigid
+        F = TopOpt.CheqFilters.HelmholtzFilterOperator(p, 0.3)
+        @test all(isfinite, F * ones(getncells(p)))
+    end
+end

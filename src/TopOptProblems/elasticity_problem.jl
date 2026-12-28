@@ -66,6 +66,11 @@ getdomainmask(p::LBeam) = p.domain_mask
 function TopOptProblems.nnodespercell(p::ElasticityProblem)
     return nnodes(eltype(getdh(p).grid.cells))
 end
+# Geometric order from the cell type, so quadratic triangles, tetrahedra and
+# serendipity cells (6, 10, 8 and 20 nodes) get the full quadrature rule.
+function TopOptProblems.getgeomorder(p::ElasticityProblem)
+    return Ferrite.getorder(Ferrite.geometric_interpolation(eltype(getdh(p).grid.cells)))
+end
 
 _grid_dim(::AbstractGrid{dim}) where {dim} = dim
 _grid_dim(::Ferrite.AbstractGrid{dim}) where {dim} = dim
@@ -283,9 +288,11 @@ function ElasticityProblem(
 
     dh = DofHandler(ferrite_grid)
     refshape = Ferrite.getrefshape(eltype(ferrite_grid.cells))
-    geo_ip = Ferrite.geometric_interpolation(eltype(ferrite_grid.cells))
-    order = Ferrite.getorder(geo_ip)
-    ip = Lagrange{refshape,order}()
+    # Isoparametric: the displacement uses the cell's own geometric
+    # interpolation. This is Lagrange for Q4/Q9/T4/T10/H8/H27 and serendipity
+    # for 8-node quadrilaterals and 20-node hexahedra, whose node counts do
+    # not match a full Lagrange{refshape,2} space.
+    ip = Ferrite.geometric_interpolation(eltype(ferrite_grid.cells))
     add!(dh, :u, ip^dim)
     close!(dh)
 
