@@ -1,6 +1,7 @@
 module Algorithms
 
 using Nonconvex, ..Functions, Parameters
+using DifferentiationInterface: DifferentiationInterface
 using ..TopOpt: PseudoDensities
 using ..TopOptProblems: getdomainmask
 using ..CheqFilters:
@@ -28,8 +29,9 @@ abstract type TopOptAlgorithm end
 # Evaluate compliance on the filtered design and fill `sens` with the gradient
 # with respect to the unfiltered design variables. Linear density/sensitivity
 # filters propagate the gradient through their cached operators directly;
-# `NonconvexCore.value_gradient` handles general nonlinear filters using the
-# active AD backend.
+# `DifferentiationInterface.value_and_gradient` handles general nonlinear
+# filters using the active `NonconvexCore` AD backend with stateless multi-arg
+# `Constant` contexts.
 # BESO and GESO work on binary 0/1 designs. The density-weighted sensitivity
 # schemes (Sigmund 1997, Borrvall 2001) divide by max(ρ_e, ε) or by the local
 # density, which multiplies the sensitivity numbers of void elements by up to
@@ -56,6 +58,16 @@ function _evaluate_representation(comp::ComplianceFun, filter, representation, x
     return representation === nothing ? comp(filtered) : comp(representation(filtered.x))
 end
 
+function _eval_filtered_compliance(z, comp, filter, ::Nothing)
+    return comp(filter(PseudoDensities(z)))
+end
+function _eval_filtered_compliance(z, comp, filter, mask::AbstractVector)
+    return comp(PseudoDensities(filter(PseudoDensities(z)).x .* mask))
+end
+function _eval_filtered_compliance(z, comp, filter, representation)
+    return comp(representation(filter(PseudoDensities(z)).x))
+end
+
 function _filtered_compliance_sensitivity!(
     sens, comp::ComplianceFun, filter, x, representation
 )
@@ -75,19 +87,16 @@ function _filtered_compliance_sensitivity!(
             return val
         end
     end
-    f = if representation isa DensityRepresentation
-        mask = representation.mask
-        if mask === nothing
-            z -> comp(filter(PseudoDensities(z)))
-        else
-            z -> comp(PseudoDensities(filter(PseudoDensities(z)).x .* mask))
-        end
-    elseif representation === nothing
-        z -> comp(filter(PseudoDensities(z)))
-    else
-        z -> comp(representation(filter(PseudoDensities(z)).x))
-    end
-    val, g = Nonconvex.NonconvexCore.value_gradient(f, x)
+    ctx = representation isa DensityRepresentation ? representation.mask : representation
+    backend = Nonconvex.NonconvexCore.get_ad_backend()
+    val, g = DifferentiationInterface.value_and_gradient(
+        _eval_filtered_compliance,
+        backend,
+        x,
+        DifferentiationInterface.Constant(comp),
+        DifferentiationInterface.Constant(filter),
+        DifferentiationInterface.Constant(ctx),
+    )
     copyto!(sens, g)
     return val
 end

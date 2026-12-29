@@ -217,6 +217,9 @@ include(joinpath("OpenLSTO", "OpenLSTO.jl"))
 # Standard level-set and ersatz-material formulations on the shared TopOpt FEA.
 include(joinpath("LevelSet", "LevelSet.jl"))
 
+# Enzyme reverse-mode rules for solver, adjoint, heuristic, and assembly functors.
+include("enzyme_rules.jl")
+
 export TopOpt,
     simulate,
     SensFilterFun,

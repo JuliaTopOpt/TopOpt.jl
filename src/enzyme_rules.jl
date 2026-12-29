@@ -1,13 +1,14 @@
-module TopOptEnzymeCoreExt
+module _EnzymeRules
 
 using ChainRulesCore: ChainRulesCore, AbstractZero, Tangent, unthunk
-using EnzymeCore: EnzymeCore, Active, Annotation, Const, make_zero, make_zero!
+using EnzymeCore: EnzymeCore, Active, Annotation, Const, make_zero
 using EnzymeCore.EnzymeRules:
     EnzymeRules, AugmentedReturn, RevConfigWidth, needs_primal, needs_shadow
 using LinearAlgebra: Symmetric
-using TopOpt: PseudoDensities
-using TopOpt.CheqFilters: DensityFilterFun, HelmholtzKernel, SensFilterFun
-using TopOpt.Functions:
+using SparseArrays: SparseMatrixCSC
+using ..TopOpt: PseudoDensities
+using ..CheqFilters: DensityFilterFun, HelmholtzKernel, SensFilterFun
+using ..Functions:
     AssembleKFun,
     AssembleResidualFun,
     AssembleTangentFun,
@@ -61,48 +62,75 @@ end
 _to_cr_cotangent(shadow) = shadow
 _to_cr_cotangent(shadow::Symmetric) = shadow.data
 
+_unwrap_tangent_dst(x) = x
+_unwrap_tangent_dst(x::PseudoDensities) = x.x
+_unwrap_tangent_dst(x::DisplacementResult) = x.u
+_unwrap_tangent_dst(x::TemperatureResult) = x.data
+
+function _unwrap_cr_tangent(cr::Tangent)
+    if hasproperty(cr, :x)
+        return unthunk(cr.x)
+    elseif hasproperty(cr, :u)
+        return unthunk(cr.u)
+    elseif hasproperty(cr, :data)
+        return unthunk(cr.data)
+    end
+    return throw(
+        ArgumentError("TopOpt Enzyme rules: cannot unwrap tangent of type $(typeof(cr)).")
+    )
+end
+
 _accum_tangent!(dst, ::AbstractZero) = nothing
 _accum_tangent!(dst, ::Nothing) = nothing
-_accum_tangent!(dst::AbstractArray, cr::AbstractArray) = (dst .+= cr; nothing)
-function _accum_tangent!(
-    dst::AbstractVector{A}, cr::AbstractVector
-) where {A<:AbstractArray}
-    for i in eachindex(dst, cr)
-        ci = unthunk(cr[i])
-        (ci isa AbstractZero || ci === nothing) && continue
-        if ismutabletype(A)
-            _accum_tangent!(dst[i], ci)
-        else
-            dst[i] += ci
+function _accum_tangent!(dst, cr::Tangent)
+    return _accum_tangent!(dst, _unwrap_cr_tangent(cr))
+end
+function _accum_tangent!(dst, cr::AbstractArray)
+    arr = _unwrap_tangent_dst(dst)
+    if eltype(arr) <: AbstractArray
+        for i in eachindex(arr, cr)
+            ci = unthunk(cr[i])
+            (ci isa AbstractZero || ci === nothing) && continue
+            if ismutable(arr[i])
+                _accum_tangent!(arr[i], ci)
+            else
+                arr[i] += ci
+            end
         end
+    else
+        arr .+= cr
     end
     return nothing
 end
-_accum_tangent!(dst::PseudoDensities, cr::Tangent) = _accum_tangent!(dst.x, unthunk(cr.x))
-_accum_tangent!(dst::PseudoDensities, cr::AbstractArray) = _accum_tangent!(dst.x, cr)
-function _accum_tangent!(dst::DisplacementResult, cr::Tangent)
-    return _accum_tangent!(dst.u, unthunk(cr.u))
-end
-_accum_tangent!(dst::DisplacementResult, cr::AbstractArray) = _accum_tangent!(dst.u, cr)
-function _accum_tangent!(dst::TemperatureResult, cr::Tangent)
-    return _accum_tangent!(dst.data, unthunk(cr.data))
-end
-function _accum_tangent!(dst::TemperatureResult, cr::AbstractArray)
-    return _accum_tangent!(dst.data, cr)
-end
-function _accum_tangent!(dst::AbstractArray, cr::Tangent)
-    if hasproperty(cr, :x)
-        return _accum_tangent!(dst, unthunk(cr.x))
-    elseif hasproperty(cr, :u)
-        return _accum_tangent!(dst, unthunk(cr.u))
-    elseif hasproperty(cr, :data)
-        return _accum_tangent!(dst, unthunk(cr.data))
+
+_zero_shadow!(::Nothing) = nothing
+_zero_shadow!(s::PseudoDensities) = _zero_shadow!(s.x)
+_zero_shadow!(s::DisplacementResult) = _zero_shadow!(s.u)
+_zero_shadow!(s::TemperatureResult) = _zero_shadow!(s.data)
+_zero_shadow!(s::Symmetric) = _zero_shadow!(s.data)
+function _zero_shadow!(s::SparseMatrixCSC)
+    nz = s.nzval
+    for i in eachindex(nz)
+        nz[i] = zero(nz[i])
     end
-    return throw(
-        ArgumentError(
-            "TopOptEnzymeCoreExt: cannot accumulate tangent of type $(typeof(cr)) into $(typeof(dst)).",
-        ),
-    )
+    return nothing
+end
+function _zero_shadow!(s::AbstractArray)
+    if eltype(s) <: AbstractArray
+        for i in eachindex(s)
+            si = s[i]
+            if ismutable(si)
+                _zero_shadow!(si)
+            else
+                s[i] = zero(si)
+            end
+        end
+    else
+        for i in eachindex(s)
+            s[i] = zero(s[i])
+        end
+    end
+    return nothing
 end
 
 # ---------------------------------------------------------------------------
@@ -196,7 +224,7 @@ function EnzymeRules.reverse(
             _, dx_cr = tape.pb(_to_cr_cotangent(shadow))
             _accum_tangent!(x.dval, unthunk(dx_cr))
         end
-        make_zero!(shadow)
+        _zero_shadow!(shadow)
     end
     return (nothing,)
 end
@@ -226,7 +254,7 @@ function EnzymeRules.reverse(
             _, dx_cr = tape.pb(_to_cr_cotangent(shadow))
             _accum_tangent!(x.dval, unthunk(dx_cr))
         end
-        make_zero!(shadow)
+        _zero_shadow!(shadow)
     end
     return (nothing,)
 end
@@ -303,7 +331,7 @@ function EnzymeRules.reverse(
             !(u isa Const) && _accum_tangent!(u.dval, unthunk(du_cr))
             !(x isa Const) && _accum_tangent!(x.dval, unthunk(dx_cr))
         end
-        make_zero!(shadow)
+        _zero_shadow!(shadow)
     end
     return (nothing, nothing)
 end
