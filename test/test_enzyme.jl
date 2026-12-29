@@ -8,7 +8,6 @@ using ADTypes: AutoEnzyme
 using DifferentiationInterface
 const DI = DifferentiationInterface
 using LinearAlgebra: dot
-using NonconvexCore
 using Random: Random
 using SparseArrays: sparse
 using Test
@@ -21,8 +20,7 @@ const REV_RA = Enzyme.set_runtime_activity(Enzyme.Reverse)
 # context arguments (no closures or `function_annotation=Const` needed).
 function _check_enzyme_vs_zygote(f, x, ctx...; mode=REV, rtol=1e-10, atol=1e-12)
     gz = Zygote.gradient(z -> f(z, ctx...), x)[1]
-    dx = Enzyme.make_zero(x)
-    Enzyme.autodiff(mode, f, Active, Duplicated(copy(x), dx), map(Const, ctx)...)
+    dx = Enzyme.gradient(mode, f, copy(x), map(Const, ctx)...)[1]
     @test all(isfinite, dx)
     @test dx ≈ gz rtol = rtol atol = atol
     return dx
@@ -110,12 +108,12 @@ end
         end
 
         proj = HeavisideProjectionFun(5.0)
-        _check_enzyme_vs_zygote(_eval_pd_dot, x, proj, w; mode=REV_RA)
+        _check_enzyme_vs_zygote(_eval_pd_dot, x, proj, w)
 
         pflt = ProjectedDensityFilterFun(
             solver; rmin=2.0, projection=HeavisideProjectionFun(4.0)
         )
-        _check_enzyme_vs_zygote(_eval_pd_dot, x, pflt, w; mode=REV_RA)
+        _check_enzyme_vs_zygote(_eval_pd_dot, x, pflt, w)
 
         per = PerimeterFun(solver)
         _check_enzyme_vs_zygote(_eval_pd, x, per)
@@ -158,10 +156,7 @@ end
 
     @testset "Custom mutating user filter composed with ComplianceFun" begin
         comp = ComplianceFun(solver)
-        ge = Enzyme.make_zero(x)
-        Enzyme.autodiff(
-            REV, _mutating_filter_comp, Active, Duplicated(copy(x), ge), Const(comp)
-        )
+        ge = Enzyme.gradient(REV, _mutating_filter_comp, copy(x), Const(comp))[1]
         # Verify against centered finite differences (Zygote cannot trace mutation).
         h = 1e-6
         gfd = similar(x)
@@ -304,21 +299,20 @@ end
         @test val_v ≈ vol(px)
         @test g_v ≈ Zygote.gradient(z -> vol(PseudoDensities(z)), x)[1] rtol = 1e-10
 
-        # BESO with a nonlinear filter works under bare AutoEnzyme().
+        # BESO with nonlinear filters uses Enzyme.gradient directly.
         p_beso = PointLoadCantilever((6, 4), (1.0, 1.0), 1.0, 0.3, 1.0)
         s_beso = FEASolver(DirectSolver, p_beso; xmin=0.001)
         comp_b = ComplianceFun(s_beso)
         vol_b = VolumeFun(s_beso)
-        bflt = BilateralDensityFilterFun(s_beso; rmin=2.0)
-
-        old_backend = NonconvexCore.get_ad_backend()
-        try
-            NonconvexCore.set_ad_backend!(AutoEnzyme())
-            beso = BESO(comp_b, vol_b, 0.5, bflt; maxiter=3, tol=0.1, p=1.0)
+        for nl_flt in (
+            BilateralDensityFilterFun(s_beso; rmin=2.0),
+            ProjectedDensityFilterFun(
+                s_beso; rmin=2.0, projection=HeavisideProjectionFun(4.0)
+            ),
+        )
+            beso = BESO(comp_b, vol_b, 0.5, nl_flt; maxiter=3, tol=0.1, p=1.0)
             res = beso(fill(0.5, length(s_beso.vars)))
             @test isfinite(res.objval)
-        finally
-            NonconvexCore.set_ad_backend!(old_backend)
         end
     end
 end

@@ -107,7 +107,7 @@ end
 function (P::AbstractProjection)(x::PseudoDensities{I,T,F}) where {I,T,F}
     return PseudoDensities{I,T,F}(P(x.x))
 end
-(P::AbstractProjection)(x::AbstractArray) = map(P, x)
+(P::AbstractProjection)(x::AbstractArray) = P.(x)
 
 """
     HeavisideProjectionFun(β)

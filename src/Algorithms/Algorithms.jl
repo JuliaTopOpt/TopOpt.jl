@@ -1,7 +1,7 @@
 module Algorithms
 
 using Nonconvex, ..Functions, Parameters
-using DifferentiationInterface: DifferentiationInterface
+using Enzyme: Enzyme
 using ..TopOpt: PseudoDensities
 using ..TopOptProblems: getdomainmask
 using ..CheqFilters:
@@ -29,9 +29,8 @@ abstract type TopOptAlgorithm end
 # Evaluate compliance on the filtered design and fill `sens` with the gradient
 # with respect to the unfiltered design variables. Linear density/sensitivity
 # filters propagate the gradient through their cached operators directly;
-# `DifferentiationInterface.value_and_gradient` handles general nonlinear
-# filters using the active `NonconvexCore` AD backend with stateless multi-arg
-# `Constant` contexts.
+# `Enzyme.gradient` handles general nonlinear filters via stateless multi-arg
+# `Const` contexts.
 # BESO and GESO work on binary 0/1 designs. The density-weighted sensitivity
 # schemes (Sigmund 1997, Borrvall 2001) divide by max(ρ_e, ε) or by the local
 # density, which multiplies the sensitivity numbers of void elements by up to
@@ -88,17 +87,16 @@ function _filtered_compliance_sensitivity!(
         end
     end
     ctx = representation isa DensityRepresentation ? representation.mask : representation
-    backend = Nonconvex.NonconvexCore.get_ad_backend()
-    val, g = DifferentiationInterface.value_and_gradient(
+    res = Enzyme.gradient(
+        Enzyme.ReverseWithPrimal,
         _eval_filtered_compliance,
-        backend,
         x,
-        DifferentiationInterface.Constant(comp),
-        DifferentiationInterface.Constant(filter),
-        DifferentiationInterface.Constant(ctx),
+        Enzyme.Const(comp),
+        Enzyme.Const(filter),
+        Enzyme.Const(ctx),
     )
-    copyto!(sens, g)
-    return val
+    copyto!(sens, res.derivs[1])
+    return res.val
 end
 
 function _effective_white(problem, white, black, nel)
