@@ -41,10 +41,12 @@ WriteVTK = "64499a7a-5c06-52f2-abe2-ccb03c286192"
 Zygote = "e88e6eb3-aa80-5325-afca-941959d7151f"
 
 [weakdeps]
+EnzymeCore = "f151be2c-9106-41f4-ab19-57ee4f262869"
 Flux = "587475ba-b771-5e3f-ad9e-33799f191a9c"
 Makie = "ee78f7c6-11fb-53f2-987a-cfe4a2b5a57a"
 
 [extensions]
+TopOptEnzymeCoreExt = "EnzymeCore"
 TopOptFluxExt = "Flux"
 TopOptMakieExt = "Makie"
 
@@ -53,6 +55,7 @@ Arpack = "0.5"
 ChainRulesCore = "1"
 DifferentiationInterface = "0.7"
 Distributions = "0.25"
+EnzymeCore = "0.8"
 Ferrite = "1"
 FileIO = "1"
 Flux = "0.16"

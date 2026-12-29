@@ -144,6 +144,12 @@ if ACTUAL_GROUP in ("All", "Aqua_Tests")
     end
 end
 
+if ACTUAL_GROUP in ("All", "Enzyme_Tests")
+    @safetestset "Enzyme" begin
+        include("test_enzyme.jl")
+    end
+end
+
 # Tutorial tests are now run via Quarto render in CI (tutorials job)
 # Each .qmd file is executed during rendering, catching any execution errors.
 # No separate test runner needed - Quarto render serves as the test.

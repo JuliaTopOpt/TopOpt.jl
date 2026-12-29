@@ -87,7 +87,7 @@ function (o::ComplianceFun)(x::AbstractVector)
     @warn "A vector input was passed in to the compliance function. It will be assumed to be the filtered, unpenalised and uninterpolated pseudo-densities. Please use the `PseudoDensities` constructor to wrap the input vector to avoid ambiguity."
     return o(PseudoDensities(x))
 end
-function (o::ComplianceFun{T})(x::PseudoDensities) where {T}
+function (o::ComplianceFun{T})(x::PseudoDensities)::T where {T}
     @unpack cell_comp, solver, grad, has_body_force = o
     @unpack elementinfo, u, xmin = solver
     @unpack metadata, Kes, fes = elementinfo

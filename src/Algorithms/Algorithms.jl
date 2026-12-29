@@ -9,11 +9,9 @@ using Parameters: @unpack, @pack!
 using ..Utilities
 using LinearAlgebra: dot, rmul!
 using Random: rand, seed!
-using Zygote: pullback
 using Ferrite: getncells
 using StaticArrays: MVector
 using Ferrite
-using Zygote
 using Random
 
 export BESO, GESO, TopOptAlgorithm
@@ -29,8 +27,9 @@ abstract type TopOptAlgorithm end
 
 # Evaluate compliance on the filtered design and fill `sens` with the gradient
 # with respect to the unfiltered design variables. Linear density/sensitivity
-# filters propagate the gradient through their cached operators directly; the
-# Zygote pullback remains a fallback for general nonlinear filters.
+# filters propagate the gradient through their cached operators directly;
+# `NonconvexCore.value_gradient` handles general nonlinear filters using the
+# active AD backend.
 # BESO and GESO work on binary 0/1 designs. The density-weighted sensitivity
 # schemes (Sigmund 1997, Borrvall 2001) divide by max(ρ_e, ε) or by the local
 # density, which multiplies the sensitivity numbers of void elements by up to
@@ -76,16 +75,19 @@ function _filtered_compliance_sensitivity!(
             return val
         end
     end
-    f = z -> begin
-        filtered = filter(PseudoDensities(z))
-        if representation === nothing
-            comp(filtered)
+    f = if representation isa DensityRepresentation
+        mask = representation.mask
+        if mask === nothing
+            z -> comp(filter(PseudoDensities(z)))
         else
-            comp(representation(filtered.x))
+            z -> comp(PseudoDensities(filter(PseudoDensities(z)).x .* mask))
         end
+    elseif representation === nothing
+        z -> comp(filter(PseudoDensities(z)))
+    else
+        z -> comp(representation(filter(PseudoDensities(z)).x))
     end
-    val, pb = Zygote.pullback(f, x)
-    g = pb(one(val))[1]
+    val, g = Nonconvex.NonconvexCore.value_gradient(f, x)
     copyto!(sens, g)
     return val
 end

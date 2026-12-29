@@ -59,7 +59,7 @@ function compute_element_energy(
         ρe, dρe = get_ρ_dρ(x[i], penalty, xmin)
         cell_energy[i] = energy
         grad[i] = dρe * (2 * load_energy - energy)
-        obj += ρe * energy
+        obj += convert(T, ρe) * energy
     end
 
     return obj
