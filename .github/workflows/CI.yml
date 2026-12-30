@@ -164,6 +164,7 @@ jobs:
           - Core_Tests_1
           - Core_Tests_2
           - Aqua_Tests
+          - Enzyme_Tests
           - WCSMO14_1
           - WCSMO14_2
           - OpenLSTO_Tests

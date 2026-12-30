@@ -140,7 +140,7 @@ function _assign_dense!(dest::AbstractMatrix, src::AbstractMatrix)
     return dest
 end
 
-function (ec::MeanComplianceFun{T})(x::PseudoDensities) where {T}
+function (ec::MeanComplianceFun{T})(x::PseudoDensities)::T where {T}
     solver = ec.compliance.solver
     length(x.x) == length(solver.vars) || throw(
         DimensionMismatch(

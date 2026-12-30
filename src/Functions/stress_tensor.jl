@@ -154,7 +154,6 @@ function _stress_from_map_local(S::AbstractMatrix, u_local::AbstractVector)
     σ = zeros(Tout, 3, 3)
     for col in axes(S, 2)
         uj = u_local[col]
-        iszero(uj) && continue
         for row in axes(S, 1)
             i = (row - 1) % 3 + 1
             j = (row - 1) ÷ 3 + 1
@@ -171,7 +170,6 @@ function _stress_from_map_global(
     σ = zeros(Tout, 3, 3)
     for col in axes(S, 2)
         uj = u_global[cell_dofs[col, cellidx]]
-        iszero(uj) && continue
         for row in axes(S, 1)
             i = (row - 1) % 3 + 1
             j = (row - 1) ÷ 3 + 1

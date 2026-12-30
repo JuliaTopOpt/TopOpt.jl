@@ -1,6 +1,7 @@
 module Algorithms
 
 using Nonconvex, ..Functions, Parameters
+using Enzyme: Enzyme
 using ..TopOpt: PseudoDensities
 using ..TopOptProblems: getdomainmask
 using ..CheqFilters:
@@ -9,11 +10,9 @@ using Parameters: @unpack, @pack!
 using ..Utilities
 using LinearAlgebra: dot, rmul!
 using Random: rand, seed!
-using Zygote: pullback
 using Ferrite: getncells
 using StaticArrays: MVector
 using Ferrite
-using Zygote
 using Random
 
 export BESO, GESO, TopOptAlgorithm
@@ -29,8 +28,9 @@ abstract type TopOptAlgorithm end
 
 # Evaluate compliance on the filtered design and fill `sens` with the gradient
 # with respect to the unfiltered design variables. Linear density/sensitivity
-# filters propagate the gradient through their cached operators directly; the
-# Zygote pullback remains a fallback for general nonlinear filters.
+# filters propagate the gradient through their cached operators directly;
+# `Enzyme.gradient` handles general nonlinear filters via stateless multi-arg
+# `Const` contexts.
 # BESO and GESO work on binary 0/1 designs. The density-weighted sensitivity
 # schemes (Sigmund 1997, Borrvall 2001) divide by max(ρ_e, ε) or by the local
 # density, which multiplies the sensitivity numbers of void elements by up to
@@ -57,6 +57,16 @@ function _evaluate_representation(comp::ComplianceFun, filter, representation, x
     return representation === nothing ? comp(filtered) : comp(representation(filtered.x))
 end
 
+function _eval_filtered_compliance(z, comp, filter, ::Nothing)
+    return comp(filter(PseudoDensities(z)))
+end
+function _eval_filtered_compliance(z, comp, filter, mask::AbstractVector)
+    return comp(PseudoDensities(filter(PseudoDensities(z)).x .* mask))
+end
+function _eval_filtered_compliance(z, comp, filter, representation)
+    return comp(representation(filter(PseudoDensities(z)).x))
+end
+
 function _filtered_compliance_sensitivity!(
     sens, comp::ComplianceFun, filter, x, representation
 )
@@ -76,18 +86,17 @@ function _filtered_compliance_sensitivity!(
             return val
         end
     end
-    f = z -> begin
-        filtered = filter(PseudoDensities(z))
-        if representation === nothing
-            comp(filtered)
-        else
-            comp(representation(filtered.x))
-        end
-    end
-    val, pb = Zygote.pullback(f, x)
-    g = pb(one(val))[1]
-    copyto!(sens, g)
-    return val
+    ctx = representation isa DensityRepresentation ? representation.mask : representation
+    res = Enzyme.gradient(
+        Enzyme.ReverseWithPrimal,
+        _eval_filtered_compliance,
+        x,
+        Enzyme.Const(comp),
+        Enzyme.Const(filter),
+        Enzyme.Const(ctx),
+    )
+    copyto!(sens, res.derivs[1])
+    return res.val
 end
 
 function _effective_white(problem, white, black, nel)

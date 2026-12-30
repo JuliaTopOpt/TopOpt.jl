@@ -1,5 +1,8 @@
 module TopOpt
 
+# Load Enzyme before Nonconvex/Ferrite/ForwardDiff/Zygote so its precompiled
+# compiler caches are not invalidated by downstream method extensions.
+using Enzyme: Enzyme
 using Reexport, ChainRulesCore, Preferences
 
 """
@@ -216,6 +219,9 @@ include(joinpath("OpenLSTO", "OpenLSTO.jl"))
 
 # Standard level-set and ersatz-material formulations on the shared TopOpt FEA.
 include(joinpath("LevelSet", "LevelSet.jl"))
+
+# Enzyme reverse-mode rules for solver, adjoint, heuristic, and assembly functors.
+include("enzyme_rules.jl")
 
 export TopOpt,
     simulate,
