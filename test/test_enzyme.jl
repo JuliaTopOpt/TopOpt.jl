@@ -94,11 +94,6 @@ end
         vol = VolumeFun(solver)
         _check_enzyme_vs_zygote(_eval_pd, x, vol)
 
-        for kernel in (:two_stage, :cone, :gaussian, :constant)
-            flt = DensityFilterFun(solver; rmin=2.0, kernel)
-            _check_enzyme_vs_zygote(_eval_pd_dot, x, flt, w)
-        end
-
         bf = BilateralDensityFilterFun(solver; rmin=2.0)
         _check_enzyme_vs_zygote(_eval_pd_dot, x, bf, w)
 
@@ -171,12 +166,17 @@ end
         @test ge ≈ gfd rtol = 1e-5 atol = 1e-7
     end
 
-    @testset "Solver, adjoint, heuristic, and PDE-filter EnzymeRules" begin
+    @testset "Solver, adjoint, heuristic, and filter EnzymeRules" begin
         comp = ComplianceFun(solver)
         disp = DisplacementFun(solver)
         spf = StressPNormFun(solver; p=3.0)
         sf = SensFilterFun(solver; rmin=2.0)
         hf = DensityFilterFun(solver; rmin=2.0, kernel=:helmholtz)
+
+        for kernel in (:two_stage, :cone, :gaussian, :constant)
+            flt = DensityFilterFun(solver; rmin=2.0, kernel)
+            _check_enzyme_vs_zygote(_eval_pd_dot, x, flt, w)
+        end
 
         w_disp = randn(length(disp(px).u))
 

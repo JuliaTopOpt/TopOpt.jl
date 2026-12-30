@@ -7,7 +7,7 @@ using EnzymeCore.EnzymeRules:
 using LinearAlgebra: Symmetric
 using SparseArrays: SparseMatrixCSC
 using ..TopOpt: PseudoDensities
-using ..CheqFilters: DensityFilterFun, HelmholtzKernel, SensFilterFun
+using ..CheqFilters: DensityFilterFun, SensFilterFun
 using ..Functions:
     AssembleKFun,
     AssembleResidualFun,
@@ -136,12 +136,13 @@ end
 # ---------------------------------------------------------------------------
 # 1-argument solver, adjoint, heuristic, and PDE-filter functors
 # ---------------------------------------------------------------------------
-# Pure-Julia filters, projections, geometry maps, and level-set maps
-# (DensityFilterFun with non-Helmholtz kernels, VolumeFun, MorphologyFilterFun,
-# BilateralDensityFilterFun, HeavisideProjectionFun, PerimeterFun,
-# BSplineDensityMap, CapsuleDensityMap, MorphableComponentDensityMap,
-# LevelSetAreaFractionsFun, etc.) are differentiated natively by Enzyme without
-# custom rules.
+# Pure-Julia nonlinear filters, projections, geometry maps, and level-set maps
+# (VolumeFun, MorphologyFilterFun, BilateralDensityFilterFun,
+# HeavisideProjectionFun, PerimeterFun, BSplineDensityMap, CapsuleDensityMap,
+# MorphableComponentDensityMap, LevelSetAreaFractionsFun, etc.) are
+# differentiated natively by Enzyme without custom rules. Linear
+# `DensityFilterFun` uses its analytic transpose pullback so Enzyme does not
+# compile `SparseArrays.mul!` into LLVM IR.
 
 const _ScalarPseudoDensityFuns = Union{
     ComplianceFun,
@@ -169,12 +170,12 @@ const _ArrayPseudoDensityFuns = Union{
     ElementKFun,
     TangentStabilityFun,
     SensFilterFun,
-    DensityFilterFun{<:Any,<:Any,<:Any,<:HelmholtzKernel},
+    DensityFilterFun,
 }
 
 const _ArrayAssemblyFuns = Union{AssembleKFun,AssembleResidualFun,AssembleTangentFun}
 
-function EnzymeRules.augmented_primal(
+@noinline function EnzymeRules.augmented_primal(
     config::RevConfigWidth{1},
     func::Const{<:_ScalarPseudoDensityFuns},
     ::Type{RT},
@@ -185,7 +186,7 @@ function EnzymeRules.augmented_primal(
     return AugmentedReturn(primal, nothing, _CRTape(pb))
 end
 
-function EnzymeRules.reverse(
+@noinline function EnzymeRules.reverse(
     config::RevConfigWidth{1},
     func::Const{<:_ScalarPseudoDensityFuns},
     dret::Active,
@@ -199,7 +200,7 @@ function EnzymeRules.reverse(
     return (nothing,)
 end
 
-function EnzymeRules.augmented_primal(
+@noinline function EnzymeRules.augmented_primal(
     config::RevConfigWidth{1},
     func::Const{<:_ArrayPseudoDensityFuns},
     ::Type{RT},
@@ -211,7 +212,7 @@ function EnzymeRules.augmented_primal(
     return AugmentedReturn(primal, shadow, _CRArrayTape(pb, shadow))
 end
 
-function EnzymeRules.reverse(
+@noinline function EnzymeRules.reverse(
     config::RevConfigWidth{1},
     func::Const{<:_ArrayPseudoDensityFuns},
     ::Type{RT},
@@ -229,7 +230,7 @@ function EnzymeRules.reverse(
     return (nothing,)
 end
 
-function EnzymeRules.augmented_primal(
+@noinline function EnzymeRules.augmented_primal(
     config::RevConfigWidth{1},
     func::Const{<:_ArrayAssemblyFuns},
     ::Type{RT},
@@ -241,7 +242,7 @@ function EnzymeRules.augmented_primal(
     return AugmentedReturn(primal, shadow, _CRArrayTape(pb, shadow))
 end
 
-function EnzymeRules.reverse(
+@noinline function EnzymeRules.reverse(
     config::RevConfigWidth{1},
     func::Const{<:_ArrayAssemblyFuns},
     ::Type{RT},
@@ -275,7 +276,7 @@ const _TwoArgArrayFuns = Union{
     TangentStabilityFun,
 }
 
-function EnzymeRules.augmented_primal(
+@noinline function EnzymeRules.augmented_primal(
     config::RevConfigWidth{1},
     func::Const{<:_TwoArgScalarFuns},
     ::Type{RT},
@@ -287,7 +288,7 @@ function EnzymeRules.augmented_primal(
     return AugmentedReturn(primal, nothing, _CRTape(pb))
 end
 
-function EnzymeRules.reverse(
+@noinline function EnzymeRules.reverse(
     config::RevConfigWidth{1},
     func::Const{<:_TwoArgScalarFuns},
     dret::Active,
@@ -303,7 +304,7 @@ function EnzymeRules.reverse(
     return (nothing, nothing)
 end
 
-function EnzymeRules.augmented_primal(
+@noinline function EnzymeRules.augmented_primal(
     config::RevConfigWidth{1},
     func::Const{<:_TwoArgArrayFuns},
     ::Type{RT},
@@ -316,7 +317,7 @@ function EnzymeRules.augmented_primal(
     return AugmentedReturn(primal, shadow, _CRArrayTape(pb, shadow))
 end
 
-function EnzymeRules.reverse(
+@noinline function EnzymeRules.reverse(
     config::RevConfigWidth{1},
     func::Const{<:_TwoArgArrayFuns},
     ::Type{RT},

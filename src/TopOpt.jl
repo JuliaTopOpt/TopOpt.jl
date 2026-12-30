@@ -1,5 +1,8 @@
 module TopOpt
 
+# Load Enzyme before Nonconvex/Ferrite/ForwardDiff/Zygote so its precompiled
+# compiler caches are not invalidated by downstream method extensions.
+using Enzyme: Enzyme
 using Reexport, ChainRulesCore, Preferences
 
 """
